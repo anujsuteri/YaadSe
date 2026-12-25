@@ -176,7 +176,7 @@ export function DashboardPage() {
                   </span>
                 </h1>
                 <p className="text-[11.5px] text-[#5E5B54] leading-tight truncate">
-                  {snapshot.date_label} · Sample data
+                  {snapshot.date_label}
                 </p>
               </div>
             </div>

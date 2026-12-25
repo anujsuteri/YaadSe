@@ -243,14 +243,16 @@ export function HistoryPage() {
                   History
                 </h1>
                 <p className="text-[11.5px] text-[#5E5B54] leading-tight truncate">
-                  Past calls, newest first · Sample data
+                  Past calls, newest first
                 </p>
               </div>
             </div>
 
-            <span className="text-[11.5px] text-[#5E5B54] whitespace-nowrap shrink-0 tabular-nums">
-              {viewMode === 'default' ? `${filteredRows.length} calls` : 'Sample data'}
-            </span>
+            {viewMode === 'default' ? (
+              <span className="text-[11.5px] text-[#5E5B54] whitespace-nowrap shrink-0 tabular-nums">
+                {filteredRows.length} calls
+              </span>
+            ) : null}
           </div>
         </header>
 

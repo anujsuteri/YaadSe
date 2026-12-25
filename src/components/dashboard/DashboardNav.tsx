@@ -27,7 +27,7 @@ const NAV_ENTRIES: {
 export function DashboardNav({ activeSection, onSelectSection }: DashboardNavProps) {
   return (
     <>
-      {/* Compact Desktop Sidebar with filled icons and zero icon background boxes */}
+      {/* Compact Desktop Sidebar — cream rail with premium dark active button */}
       <aside
         aria-label="Dashboard navigation"
         className="hidden lg:flex lg:flex-col lg:justify-between lg:w-48 lg:shrink-0 lg:sticky lg:top-0 lg:h-screen bg-[#ECE9E1]/80 border-r border-[#141413]/9 px-3 py-4 shadow-[inset_-1px_0_0_rgba(255,255,255,0.45)]"
@@ -49,26 +49,18 @@ export function DashboardNav({ activeSection, onSelectSection }: DashboardNavPro
                   to={entry.to}
                   onClick={() => onSelectSection?.(entry.id)}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`h-9 px-3 rounded-lg flex items-center justify-between gap-2 text-[12.5px] transition-colors whitespace-nowrap ${
+                  className={`h-9.5 px-3 rounded-xl flex items-center gap-2.5 text-[12.5px] whitespace-nowrap ${
                     isActive
-                      ? 'text-[#141413] font-medium'
-                      : 'text-[#6A665E] hover:text-[#141413] hover:bg-[#E2DED4]/60 font-normal'
+                      ? 'yaadse-btn-dark font-medium'
+                      : 'text-[#6A665E] hover:text-[#141413] hover:bg-[#E2DED4]/60 font-normal transition-colors'
                   }`}
                 >
-                  <span className="inline-flex items-center gap-2.5">
-                    <FilledIcon
-                      name={entry.icon}
-                      size={15}
-                      className={isActive ? 'text-[#141413]' : 'text-[#6A665E]'}
-                    />
-                    <span>{entry.label}</span>
-                  </span>
-                  {isActive ? (
-                    <span
-                      aria-hidden="true"
-                      className="w-1.5 h-1.5 rounded-full bg-[#141413] shrink-0"
-                    />
-                  ) : null}
+                  <FilledIcon
+                    name={entry.icon}
+                    size={15}
+                    className={isActive ? 'text-[#F3F1EB]' : 'text-[#6A665E]'}
+                  />
+                  <span>{entry.label}</span>
                 </Link>
               );
             })}
@@ -86,12 +78,12 @@ export function DashboardNav({ activeSection, onSelectSection }: DashboardNavPro
         </div>
       </aside>
 
-      {/* Floating Pill-Shaped Mobile Bottom Navigation Bar — clean bg-free icons */}
+      {/* Glassmorphic Pill-Shaped Mobile Bottom Navigation Bar */}
       <nav
         aria-label="Mobile dashboard navigation"
         className="lg:hidden fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 pointer-events-none flex justify-center"
       >
-        <div className="pointer-events-auto w-full max-w-[336px] rounded-full bg-[#F3F1EB]/92 backdrop-blur-md border border-[#141413]/12 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_12px_28px_-10px_rgba(20,20,19,0.24)] px-2 py-1 grid grid-cols-4 gap-1">
+        <div className="pointer-events-auto w-full max-w-[336px] rounded-full bg-[#F3F1EB]/58 backdrop-blur-2xl backdrop-saturate-150 border border-white/65 ring-1 ring-[#141413]/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.92),inset_0_-1px_1px_rgba(20,20,19,0.05),0_14px_34px_-10px_rgba(20,20,19,0.28)] px-2 py-1 grid grid-cols-4 gap-1">
           {NAV_ENTRIES.map((entry) => {
             const isActive = activeSection === entry.id;
             return (
@@ -103,7 +95,7 @@ export function DashboardNav({ activeSection, onSelectSection }: DashboardNavPro
                 className={`min-h-[48px] flex flex-col items-center justify-center gap-1 px-1 transition-colors duration-150 ${
                   isActive
                     ? 'text-[#141413] font-medium'
-                    : 'text-[#6E6A62] hover:text-[#141413] font-normal'
+                    : 'text-[#5A564F]/85 hover:text-[#141413] font-normal'
                 }`}
               >
                 <motion.span
@@ -114,17 +106,11 @@ export function DashboardNav({ activeSection, onSelectSection }: DashboardNavPro
                   <FilledIcon
                     name={entry.icon}
                     size={18}
-                    className={isActive ? 'text-[#141413]' : 'text-[#6E6A62]'}
+                    className={isActive ? 'text-[#141413]' : 'text-[#5A564F]/80'}
                   />
                   <span className="text-[10.5px] leading-none whitespace-nowrap">
                     {entry.label}
                   </span>
-                  <span
-                    aria-hidden="true"
-                    className={`w-1 h-1 rounded-full bg-[#141413] transition-opacity duration-150 ${
-                      isActive ? 'opacity-100' : 'opacity-0'
-                    }`}
-                  />
                 </motion.span>
               </Link>
             );

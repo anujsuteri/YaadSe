@@ -40,7 +40,7 @@ export function DashboardWeeklyChart({ data }: DashboardWeeklyChartProps) {
             This week
           </h2>
           <p className="text-[12px] text-[#5E5B54] mt-0.5 tabular-nums">
-            {totals.taken} taken · {totals.missed} missed · Sample data
+            {totals.taken} taken · {totals.missed} missed
           </p>
         </div>
       </div>

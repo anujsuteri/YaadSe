@@ -57,12 +57,9 @@ export function CallFamilySection() {
                     <FilledIcon name="alert" size={18} className="text-[#C93B17]" />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11.5px] font-medium text-[#9A2D11]">
-                        When something is off
-                      </span>
-                      <span className="text-[11px] text-[#5E5B54]">Sample data</span>
-                    </div>
+                    <span className="text-[11.5px] font-medium text-[#9A2D11]">
+                      When something is off
+                    </span>
                     <h3 className="mt-1 text-[17px] font-medium text-[#141413] leading-snug">
                       Call Amma
                     </h3>
@@ -83,12 +80,9 @@ export function CallFamilySection() {
                     <FilledIcon name="heart" size={18} className="text-[#1E5C99]" />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11.5px] font-medium text-[#1E5C99]">
-                        When all is well
-                      </span>
-                      <span className="text-[11px] text-[#5E5B54]">Sample data</span>
-                    </div>
+                    <span className="text-[11.5px] font-medium text-[#1E5C99]">
+                      When all is well
+                    </span>
                     <h3 className="mt-1 text-[17px] font-medium text-[#141413] leading-snug">
                       Call Amma to say hello
                     </h3>

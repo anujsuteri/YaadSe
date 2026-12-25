@@ -248,7 +248,7 @@ export function SchedulePage() {
                   Schedule
                 </h1>
                 <p className="text-[11.5px] text-[#5E5B54] leading-tight truncate">
-                  Set up daily medicine calls · Sample data
+                  Set up daily medicine calls
                 </p>
               </div>
             </div>
@@ -288,9 +288,6 @@ export function SchedulePage() {
                   </p>
                 </div>
               </div>
-              <span className="text-[11.5px] text-[#5E5B54] self-start sm:self-center whitespace-nowrap">
-                Sample data
-              </span>
             </div>
           </section>
           </ScrollReveal>

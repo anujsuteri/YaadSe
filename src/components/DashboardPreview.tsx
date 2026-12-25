@@ -17,7 +17,6 @@ import { StatusBadge } from './StatusBadge';
 import { ScrollReveal, YAADSE_EASE } from './Reveal';
 
 type FilterOption = 'all' | 'taken' | 'not_taken' | 'no_answer';
-type ChartViewMode = 'stacked' | 'default';
 
 const FILTER_OPTIONS: { id: FilterOption; label: string }[] = [
   { id: 'all', label: 'All' },
@@ -56,7 +55,6 @@ const SERIES_LABELS: Record<string, string> = {
 export function DashboardPreview() {
   const [filter, setFilter] = useState<FilterOption>('all');
   const [selectedDoseId, setSelectedDoseId] = useState<string>(SAMPLE_DOSES[1].id);
-  const [stackMode, setStackMode] = useState<ChartViewMode>('stacked');
   const [selectedSeries, setSelectedSeries] = useState<string | null>(null);
   const [activeDay, setActiveDay] = useState<string | null>(null);
   const [chartResetKey, setChartResetKey] = useState(0);
@@ -101,9 +99,6 @@ export function DashboardPreview() {
       <div className="max-w-5xl mx-auto px-4 sm:px-6">
         <ScrollReveal className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 mb-7">
           <div>
-            <p className="text-[12px] font-medium text-[#5E5B54] mb-1">
-              Sample data
-            </p>
             <h2
               id="dashboard-heading"
               className="text-[28px] sm:text-[36px] font-normal leading-[1.1] tracking-[-0.025em] text-[#141413]"
@@ -115,7 +110,7 @@ export function DashboardPreview() {
           <LayoutGroup id="preview-dose-filters">
             <div
               role="group"
-              aria-label="Filter sample doses by status"
+              aria-label="Filter doses by status"
               className="flex flex-wrap items-center gap-1.5"
             >
               {FILTER_OPTIONS.map((opt) => {
@@ -155,7 +150,7 @@ export function DashboardPreview() {
               {/* Compact dose rows */}
               <div className="lg:col-span-7 p-4 sm:p-5 border-b lg:border-b-0 lg:border-r border-[#141413]/8">
                 <div className="flex items-center justify-between text-[12px] text-[#5E5B54] mb-3">
-                  <span>Amma&apos;s doses · Sample data</span>
+                  <span>Amma&apos;s doses</span>
                   <span className="tabular-nums">{filteredDoses.length} shown</span>
                 </div>
 
@@ -263,60 +258,15 @@ export function DashboardPreview() {
 
             {/* Interactive EvilCharts weekly bar chart */}
             <div className="px-4 py-5 sm:px-6 sm:py-6 border-t border-[#141413]/7 bg-[#FAF9F5]">
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <p className="text-[14px] font-medium text-[#141413] leading-snug">
-                      Weekly dose overview
-                    </p>
-                    <span className="text-[11px] font-medium text-[#5E5B54] px-2 py-0.5 rounded-full bg-[#ECE9E1]">
-                      Sample data
-                    </span>
-                  </div>
-                  <p className="text-[12px] text-[#5E5B54] mt-0.5">
-                    {inspectedDay
-                      ? `Showing ${inspectedDay.fullDay} counts — hover or pick another day below.`
-                      : 'Select any metric or bar to focus on a single call outcome.'}
-                  </p>
-                </div>
-
-                <LayoutGroup id="preview-chart-mode">
-                  <div
-                    role="group"
-                    aria-label="Chart layout"
-                    className="inline-flex items-center rounded-full bg-[#ECE9E1] p-0.5 border border-[#141413]/8 self-start sm:self-auto"
-                  >
-                    {(
-                      [
-                        { id: 'stacked', label: 'Stacked' },
-                        { id: 'default', label: 'Grouped' },
-                      ] as const
-                    ).map((mode) => {
-                      const isMode = stackMode === mode.id;
-                      return (
-                        <button
-                          key={mode.id}
-                          type="button"
-                          onClick={() => setStackMode(mode.id)}
-                          aria-pressed={isMode}
-                          className={`relative px-3.5 py-1 rounded-full text-[11.5px] font-medium cursor-pointer transition-colors duration-150 ${
-                            isMode ? 'text-[#F3F1EB]' : 'text-[#5E5B54] hover:text-[#141413]'
-                          }`}
-                        >
-                          {isMode ? (
-                            <motion.span
-                              layoutId="chart-mode-pill"
-                              aria-hidden="true"
-                              transition={{ type: 'spring', stiffness: 460, damping: 36, mass: 0.7 }}
-                              className="absolute inset-0 rounded-full bg-[#141413] pointer-events-none"
-                            />
-                          ) : null}
-                          <span className="relative z-10">{mode.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </LayoutGroup>
+              <div className="mb-4">
+                <p className="text-[14px] font-medium text-[#141413] leading-snug">
+                  Weekly dose overview
+                </p>
+                <p className="text-[12px] text-[#5E5B54] mt-0.5">
+                  {inspectedDay
+                    ? `Showing ${inspectedDay.fullDay} counts — hover or pick another day below.`
+                    : 'Select any metric or bar to focus on a single call outcome.'}
+                </p>
               </div>
 
               {/* Compact interactive KPI legend strip */}
@@ -366,19 +316,19 @@ export function DashboardPreview() {
               {/* Framed chart canvas */}
               <div className="rounded-xl bg-[#FFFFFF] border border-[#141413]/8 px-2.5 pt-4 pb-2 sm:px-4 sm:pt-5 sm:pb-3">
                 <EvilBarChart
-                  key={`${stackMode}-${chartResetKey}`}
+                  key={chartResetKey}
                   data={chartData}
                   config={LANDING_CHART_CONFIG}
-                  stackType={stackMode}
-                  barRadius={stackMode === 'stacked' ? 4 : 6}
-                  barGap={stackMode === 'stacked' ? 0 : 6}
-                  barCategoryGap={stackMode === 'stacked' ? 28 : 22}
+                  stackType="stacked"
+                  barRadius={4}
+                  barGap={0}
+                  barCategoryGap={28}
                   animationType={chartResetKey === 0 ? 'left-to-right' : 'none'}
                   defaultSelectedDataKey={selectedSeries}
                   onSelectionChange={setSelectedSeries}
                   className="h-[210px] sm:h-[240px] aspect-auto"
                   chartProps={{
-                    barSize: stackMode === 'stacked' ? 32 : 13,
+                    barSize: 32,
                     margin: { top: 8, right: 8, left: -24, bottom: 2 },
                     onMouseMove: (state: unknown) => {
                       const label =
@@ -407,21 +357,21 @@ export function DashboardPreview() {
                     isClickable
                     enableHoverHighlight
                     glowing={false}
-                    radius={stackMode === 'stacked' ? 4 : 6}
+                    radius={4}
                   />
                   <EvilBarChart.Bar
                     dataKey="notTaken"
                     isClickable
                     enableHoverHighlight
                     glowing={false}
-                    radius={stackMode === 'stacked' ? 4 : 6}
+                    radius={4}
                   />
                   <EvilBarChart.Bar
                     dataKey="noAnswer"
                     isClickable
                     enableHoverHighlight
                     glowing={false}
-                    radius={stackMode === 'stacked' ? 4 : 6}
+                    radius={4}
                   />
                 </EvilBarChart>
               </div>

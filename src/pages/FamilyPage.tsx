@@ -288,7 +288,7 @@ export function FamilyPage() {
                   Family
                 </h1>
                 <p className="text-[11.5px] text-[#5E5B54] leading-tight truncate">
-                  Manage who gets alerts · Sample data
+                  Manage who gets alerts
                 </p>
               </div>
             </div>
@@ -582,9 +582,11 @@ export function FamilyPage() {
               })}
             </div>
 
-            <span className="text-[12px] text-[#5E5B54] tabular-nums">
-              {viewMode === 'default' ? `${filteredMembers.length} shown` : 'Sample data'}
-            </span>
+            {viewMode === 'default' ? (
+              <span className="text-[12px] text-[#5E5B54] tabular-nums">
+                {filteredMembers.length} shown
+              </span>
+            ) : null}
           </div>
           </ScrollReveal>
 
