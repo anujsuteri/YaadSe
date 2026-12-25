@@ -31,7 +31,7 @@ export function LanguagesSection() {
           </p>
         </ScrollReveal>
 
-        {/* Compact white tile grid echoing reference's clean icon row */}
+        {/* Compact language selector grid */}
         <ScrollReveal delay={0.06}>
           <div
             role="group"

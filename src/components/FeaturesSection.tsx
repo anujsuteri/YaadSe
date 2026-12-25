@@ -1,4 +1,7 @@
+import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
+import { HugeiconsIcon } from '@hugeicons/react';
+import { ArrowRight01Icon } from '@hugeicons/core-free-icons';
 import { FEATURES } from '../data/content';
 import { StatusBadge } from './StatusBadge';
 import { FilledIcon } from './dashboard/FilledIcon';
@@ -29,7 +32,7 @@ export function FeaturesSection() {
           </p>
         </ScrollReveal>
 
-        {/* Reference-matched 2-up wide + narrow asymmetric rounded bento tiles */}
+        {/* Asymmetric 2-up rounded bento tiles */}
         <StaggerGroup className="grid grid-cols-1 md:grid-cols-12 gap-4">
           {FEATURES.map((feature) => {
             const colSpan =
@@ -160,6 +163,16 @@ export function FeaturesSection() {
             );
           })}
         </StaggerGroup>
+
+        <ScrollReveal delay={0.08} className="mt-7 text-center">
+          <Link
+            to="/features"
+            className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-[#141413] hover:underline underline-offset-4 transition-colors"
+          >
+            <span>Explore all features</span>
+            <HugeiconsIcon icon={ArrowRight01Icon} size={13} strokeWidth={2} aria-hidden="true" />
+          </Link>
+        </ScrollReveal>
       </div>
     </section>
   );

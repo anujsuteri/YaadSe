@@ -8,15 +8,15 @@ interface YaadSeLogoProps {
 }
 
 const MARK_SIZES = {
-  sm: 22,
-  md: 26,
-  lg: 34,
+  sm: 28,
+  md: 34,
+  lg: 44,
 } as const;
 
 const WORDMARK_CLASSES = {
-  sm: 'text-[14.5px]',
-  md: 'text-[16px]',
-  lg: 'text-[20px]',
+  sm: 'text-[16px]',
+  md: 'text-[18px]',
+  lg: 'text-[22px]',
 } as const;
 
 export function YaadSeLogo({

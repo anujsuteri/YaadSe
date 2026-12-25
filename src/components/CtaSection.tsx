@@ -15,7 +15,7 @@ export function CtaSection({ onOpenReminder }: CtaSectionProps) {
       className="pt-12 pb-10 sm:pt-16 sm:pb-14 ref-cta-gradient px-4 sm:px-6 overflow-x-clip"
     >
       <div className="max-w-4xl mx-auto relative">
-        {/* Exact reference floating tilted brand badge peeking top-left */}
+        {/* Floating tilted brand sticker peeking top-left */}
         <div className="hidden sm:block absolute -top-4 left-4 md:left-10 z-10 pointer-events-none">
           <ParallaxFloat offset={10} rotateOffset={3}>
             <Sticker
@@ -67,7 +67,7 @@ export function CtaSection({ onOpenReminder }: CtaSectionProps) {
           </div>
         </ScrollReveal>
 
-        {/* Exact reference small round accent sticker peeking bottom-right */}
+        {/* Small accent sticker peeking bottom-right */}
         <div className="hidden sm:block absolute -bottom-3 right-6 md:right-12 z-10 pointer-events-none">
           <ParallaxFloat offset={-10} rotateOffset={-3}>
             <Sticker

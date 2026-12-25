@@ -241,32 +241,40 @@ export function HowItWorksPage() {
                   Every call produces one clear status so you can scan the day without reading long transcripts.
                 </p>
 
-                <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                  <div className="rounded-xl bg-[#F8F6F1] border border-[#141413]/8 p-3.5 flex flex-col gap-2">
-                    <StatusBadge status="taken" />
-                    <p className="text-[12px] text-[#5E5B54] leading-snug">
-                      They answered and confirmed taking the scheduled dose.
-                    </p>
-                  </div>
-                  <div className="rounded-xl bg-[#F8F6F1] border border-[#141413]/8 p-3.5 flex flex-col gap-2">
-                    <StatusBadge status="not_taken" />
-                    <p className="text-[12px] text-[#5E5B54] leading-snug">
-                      They answered but skipped, delayed, or reported discomfort.
-                    </p>
-                  </div>
-                  <div className="rounded-xl bg-[#F8F6F1] border border-[#141413]/8 p-3.5 flex flex-col gap-2">
-                    <StatusBadge status="no_answer" />
-                    <p className="text-[12px] text-[#5E5B54] leading-snug">
-                      No answer after the initial call and retry window.
-                    </p>
-                  </div>
-                  <div className="rounded-xl bg-[#F8F6F1] border border-[#141413]/8 p-3.5 flex flex-col gap-2">
-                    <StatusBadge status="scheduled" />
-                    <p className="text-[12px] text-[#5E5B54] leading-snug">
-                      Queued for a later call time today.
-                    </p>
-                  </div>
-                </div>
+                <StaggerGroup className="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3" stagger={0.055}>
+                  <StaggerItem y={12}>
+                    <div className="h-full rounded-xl bg-[#F8F6F1] border border-[#141413]/8 p-3.5 flex flex-col gap-2">
+                      <StatusBadge status="taken" />
+                      <p className="text-[12px] text-[#5E5B54] leading-snug">
+                        They answered and confirmed taking the scheduled dose.
+                      </p>
+                    </div>
+                  </StaggerItem>
+                  <StaggerItem y={12}>
+                    <div className="h-full rounded-xl bg-[#F8F6F1] border border-[#141413]/8 p-3.5 flex flex-col gap-2">
+                      <StatusBadge status="not_taken" />
+                      <p className="text-[12px] text-[#5E5B54] leading-snug">
+                        They answered but skipped, delayed, or reported discomfort.
+                      </p>
+                    </div>
+                  </StaggerItem>
+                  <StaggerItem y={12}>
+                    <div className="h-full rounded-xl bg-[#F8F6F1] border border-[#141413]/8 p-3.5 flex flex-col gap-2">
+                      <StatusBadge status="no_answer" />
+                      <p className="text-[12px] text-[#5E5B54] leading-snug">
+                        No answer after the initial call and retry window.
+                      </p>
+                    </div>
+                  </StaggerItem>
+                  <StaggerItem y={12}>
+                    <div className="h-full rounded-xl bg-[#F8F6F1] border border-[#141413]/8 p-3.5 flex flex-col gap-2">
+                      <StatusBadge status="scheduled" />
+                      <p className="text-[12px] text-[#5E5B54] leading-snug">
+                        Queued for a later call time today.
+                      </p>
+                    </div>
+                  </StaggerItem>
+                </StaggerGroup>
               </div>
             </ScrollReveal>
           </div>

@@ -22,6 +22,7 @@ import {
 import { DashboardWeeklyChart } from '@/components/dashboard/DashboardWeeklyChart';
 import { DashboardSkeleton } from '@/components/dashboard/DashboardSkeleton';
 import { FilledIcon } from '@/components/dashboard/FilledIcon';
+import { ScrollReveal } from '@/components/Reveal';
 
 const VIEW_MODES: { id: DashboardViewMode; label: string }[] = [
   { id: 'alerts', label: 'With alerts' },
@@ -292,7 +293,8 @@ export function DashboardPage() {
 
           {!isLoading && !isError && !isEmpty ? (
             <>
-              {/* Top Status Card framed with fluted sunset-to-sky glass depth */}
+              {/* Top Status Card framed with matte sunset-to-sky gradient */}
+              <ScrollReveal y={14}>
               <section
                 id="today"
                 aria-labelledby="status-card-heading"
@@ -349,8 +351,10 @@ export function DashboardPage() {
                   </div>
                 </div>
               </section>
+              </ScrollReveal>
 
               {/* Alerts section with Call family member tel: link */}
+              <ScrollReveal y={14} delay={0.04}>
               <section
                 id="family"
                 aria-labelledby="alerts-heading"
@@ -448,8 +452,10 @@ export function DashboardPage() {
                   </div>
                 )}
               </section>
+              </ScrollReveal>
 
               {/* Today's Doses + Latest Call Summary */}
+              <ScrollReveal y={14} delay={0.06}>
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
                 <section
                   id="schedule"
@@ -582,11 +588,14 @@ export function DashboardPage() {
                   </section>
                 ) : null}
               </div>
+              </ScrollReveal>
 
               {/* Weekly Chart (EvilCharts Recharts Bar Chart) */}
+              <ScrollReveal y={14} delay={0.08}>
               <section id="history" aria-label="Weekly dose chart" className="scroll-mt-20">
                 <DashboardWeeklyChart data={snapshot.weekly_adherence} />
               </section>
+              </ScrollReveal>
             </>
           ) : null}
 

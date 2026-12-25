@@ -13,7 +13,7 @@ export function HowItWorks() {
       aria-labelledby="how-it-works-heading"
       className="py-14 sm:py-20 bg-[#EAE7DF] relative overflow-x-clip"
     >
-      {/* Subtle flat geometric shapes echoing reference brand sheet */}
+      {/* Subtle geometric accents */}
       <div
         aria-hidden="true"
         className="hidden sm:block absolute top-10 left-8 pointer-events-none"
@@ -48,7 +48,7 @@ export function HowItWorks() {
           </p>
         </ScrollReveal>
 
-        {/* Exact reference Sky-to-Coral gradient frame wrapping 3 tactile white cards */}
+        {/* Matte sky-to-coral gradient frame wrapping three step cards */}
         <ScrollReveal delay={0.05}>
           <div className="ref-frame-gradient rounded-[22px] p-2 sm:p-2.5">
             <StaggerGroup className="grid grid-cols-1 md:grid-cols-3 gap-2 sm:gap-2.5">

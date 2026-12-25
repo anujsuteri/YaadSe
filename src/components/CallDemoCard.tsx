@@ -115,7 +115,7 @@ export function CallDemoCard() {
 
   return (
     <div className="mx-auto w-full max-w-[336px] sm:max-w-[660px] rounded-2xl yaadse-card-elevated overflow-hidden">
-      {/* Slim app window chrome matching reference */}
+      {/* Slim app window chrome */}
       <div className="h-9 px-3.5 bg-gradient-to-b from-[#FFFFFF] to-[#F6F4EE] border-b border-[#141413]/8 flex items-center justify-between gap-2 text-[11px] text-[#5E5B54]">
         <div className="flex items-center gap-1.5">
           <span className="w-2.5 h-2.5 rounded-full bg-[#FF7850] shadow-[inset_0_-1px_1px_rgba(20,20,19,0.18)]" aria-hidden="true" />

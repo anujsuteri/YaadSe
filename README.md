@@ -29,6 +29,8 @@
   &nbsp;·&nbsp;
   <strong>Demo Video:</strong> <em>TODO — add demo link</em>
   &nbsp;·&nbsp;
+  <a href="https://yaadse.vercel.app/features"><strong>Features</strong></a>
+  &nbsp;·&nbsp;
   <a href="https://yaadse.vercel.app/dashboard"><strong>Dashboard Preview</strong></a>
   &nbsp;·&nbsp;
   <a href="https://yaadse.vercel.app/how-it-works"><strong>How It Works</strong></a>
@@ -77,8 +79,8 @@ Only features implemented in this repository are marked **Working**. Backend cal
 | Schedule builder (`/dashboard/schedule`) | **Working** | Uses **local React state**; `+91` phone validation, multi-time medicines, add/edit/delete with in-page confirmation, save feedback (`src/pages/SchedulePage.tsx`, `src/data/schedule.ts`) |
 | Call history (`/dashboard/history`) | **Working** | Uses **sample data**; grouped by date, `All` / `Missed` / `Problems` filters, mobile bottom sheet / desktop side panel, Load more (`src/pages/HistoryPage.tsx`, `src/data/history.ts`) |
 | Family & alert preferences (`/dashboard/family`) | **Working** | Uses **local React state**; add/edit/remove members, problem & no-answer toggles, notification permission UI states (`src/pages/FamilyPage.tsx`, `src/data/family.ts`) |
-| How it works, Privacy & Terms pages | **Working** | `/how-it-works`, `/privacy`, `/terms` (`/tos` redirects to `/terms`) with honest pre-launch placeholders (`src/pages/HowItWorksPage.tsx`, `src/pages/PrivacyPage.tsx`, `src/pages/TermsPage.tsx`) |
-| Scroll & micro animations | **Working** | `motion/react` reveals, `layoutId` pills, parallax accents, and `MotionConfig reducedMotion="user"` (`src/components/Reveal.tsx`, `src/App.tsx`) |
+| Features, How it works, Privacy & Terms pages | **Working** | `/features`, `/how-it-works`, `/privacy`, `/terms` (`/tos` redirects to `/terms`) with honest preview status and pre-launch placeholders (`src/pages/FeaturesPage.tsx`, `src/pages/HowItWorksPage.tsx`, `src/pages/PrivacyPage.tsx`, `src/pages/TermsPage.tsx`) |
+| Scroll & micro animations | **Working** | `motion/react` reveals, `layoutId` pills, parallax accents, and `MotionConfig reducedMotion="user"` across public & dashboard pages (`src/components/Reveal.tsx`, `src/App.tsx`) |
 | Outbound voice calls via Sarvam Samvaad | **Planned** | Not yet wired in this repository; requires backend scheduler, telephony, and webhook endpoint |
 | Past health-problem memory across calls | **Planned** | Mentioning previous call issues (e.g., dizziness or knee stiffness) during follow-up calls |
 | Supabase Postgres persistence & Auth | **Planned** | Current mock data in `src/data/*.ts` already uses `snake_case` row types shaped for Supabase tables |
@@ -168,7 +170,6 @@ These are the exact variables currently defined in [`.env.example`](./.env.examp
 
 | Variable | Description |
 | --- | --- |
-| `GEMINI_API_KEY` | Placeholder provided by the starter environment template. Not called by the frontend UI. |
 | `APP_URL` | Hosted URL of the app (e.g., `https://yaadse.vercel.app`) for self-referential links and future callbacks. |
 
 > **Note:** Never commit `.env` or real API keys. Production variables for **Supabase** and **Sarvam Samvaad** will be added to `.env.example` once those backend integrations are implemented.
@@ -192,7 +193,7 @@ These are the exact variables currently defined in [`.env.example`](./.env.examp
 - [x] Mobile-first landing page with interactive call script demo & language preview
 - [x] Family dashboard prototype (`/dashboard`, `/dashboard/schedule`, `/dashboard/history`, `/dashboard/family`)
 - [x] Interactive EvilCharts weekly charts on landing and dashboard
-- [x] Dedicated `/how-it-works`, `/privacy`, and `/terms` pages
+- [x] Dedicated `/features`, `/how-it-works`, `/privacy`, and `/terms` pages
 - [ ] Connect Supabase Auth, Postgres schema, and Row Level Security policies
 - [ ] Wire Sarvam Samvaad outbound voice calls + call summary webhook handler
 - [ ] Add past health-problem context retrieval before placing follow-up calls

@@ -17,6 +17,7 @@ import {
 } from '@/data/schedule';
 import { DashboardNav } from '@/components/dashboard/DashboardNav';
 import { FilledIcon } from '@/components/dashboard/FilledIcon';
+import { ScrollReveal } from '@/components/Reveal';
 
 type SaveStatus = 'idle' | 'saving' | 'success' | 'error';
 
@@ -267,7 +268,8 @@ export function SchedulePage() {
           id="schedule-main"
           className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 pt-4 pb-20 lg:pt-5 lg:pb-10 flex flex-col gap-3.5"
         >
-          {/* Live Summary Banner framed with sunset coral-to-sky gradient */}
+          {/* Live Summary Banner framed with matte coral-to-sky gradient */}
+          <ScrollReveal y={14}>
           <section
             aria-live="polite"
             aria-label="Daily call summary"
@@ -291,8 +293,10 @@ export function SchedulePage() {
               </span>
             </div>
           </section>
+          </ScrollReveal>
 
           {/* Elder Details Card */}
+          <ScrollReveal y={14} delay={0.04}>
           <section
             aria-labelledby="elder-details-heading"
             className="rounded-2xl yaadse-card p-4 sm:p-5"
@@ -396,6 +400,7 @@ export function SchedulePage() {
               </div>
             </div>
           </section>
+          </ScrollReveal>
 
           {/* Inline Add / Edit Medicine Form */}
           {formOpen ? (
@@ -530,6 +535,7 @@ export function SchedulePage() {
           ) : null}
 
           {/* Medicines List / Empty State */}
+          <ScrollReveal y={14} delay={0.06}>
           <section
             aria-labelledby="medicines-heading"
             className="rounded-2xl yaadse-card p-4 sm:p-5"
@@ -655,8 +661,10 @@ export function SchedulePage() {
               </ul>
             )}
           </section>
+          </ScrollReveal>
 
           {/* Save Schedule Bar */}
+          <ScrollReveal y={14} delay={0.08}>
           <section
             aria-label="Save schedule"
             className="rounded-2xl yaadse-card p-4 flex flex-col gap-2.5"
@@ -711,6 +719,7 @@ export function SchedulePage() {
               </div>
             </div>
           </section>
+          </ScrollReveal>
         </main>
       </div>
     </div>

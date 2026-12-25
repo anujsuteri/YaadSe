@@ -7,7 +7,7 @@ const SITE_URL = 'https://yaadse.vercel.app';
 
 const PRODUCT_LINKS = [
   { label: 'How it works', to: '/how-it-works', isRoute: true },
-  { label: 'Features', hash: '#features', isRoute: false },
+  { label: 'Features', to: '/features', isRoute: true },
   { label: 'Languages', hash: '#languages', isRoute: false },
   { label: 'FAQ', hash: '#faq', isRoute: false },
 ] as const;

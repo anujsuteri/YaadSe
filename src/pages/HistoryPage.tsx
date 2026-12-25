@@ -17,6 +17,7 @@ import {
 import { StatusBadge } from '@/components/StatusBadge';
 import { DashboardNav } from '@/components/dashboard/DashboardNav';
 import { FilledIcon } from '@/components/dashboard/FilledIcon';
+import { ScrollReveal } from '@/components/Reveal';
 
 const INITIAL_PAGE_SIZE = 6;
 const PAGE_STEP = 6;
@@ -258,6 +259,7 @@ export function HistoryPage() {
           className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 pt-4 pb-20 lg:pt-5 lg:pb-10 flex flex-col gap-3.5"
         >
           {/* Filters */}
+          <ScrollReveal y={14}>
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div
               role="group"
@@ -286,6 +288,7 @@ export function HistoryPage() {
               Tap any call row to inspect mood, food, and notes.
             </p>
           </div>
+          </ScrollReveal>
 
           {/* Loading skeleton */}
           {viewMode === 'loading' ? (
@@ -395,9 +398,9 @@ export function HistoryPage() {
                     : 'lg:col-span-12 flex flex-col gap-3.5'
                 }
               >
-                {groupedSections.map((group) => (
+                {groupedSections.map((group, idx) => (
+                  <ScrollReveal key={group.date_key} y={14} delay={Math.min(idx * 0.04, 0.12)}>
                   <section
-                    key={group.date_key}
                     aria-labelledby={`date-${group.date_key}`}
                     className="flex flex-col gap-1.5"
                   >
@@ -465,6 +468,7 @@ export function HistoryPage() {
                       })}
                     </div>
                   </section>
+                  </ScrollReveal>
                 ))}
 
                 {hasMore ? (
@@ -499,6 +503,7 @@ export function HistoryPage() {
           ) : null}
 
           {/* Quiet preview state controls */}
+          <ScrollReveal y={14} delay={0.04}>
           <div className="pt-3 border-t border-[#141413]/8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <p className="text-[11.5px] text-[#5E5B54]">Sample data preview states:</p>
             <div
@@ -527,6 +532,7 @@ export function HistoryPage() {
               })}
             </div>
           </div>
+          </ScrollReveal>
         </main>
       </div>
 

@@ -19,6 +19,7 @@ import {
 import { validateIndiaPhone } from '@/data/schedule';
 import { DashboardNav } from '@/components/dashboard/DashboardNav';
 import { FilledIcon } from '@/components/dashboard/FilledIcon';
+import { ScrollReveal } from '@/components/Reveal';
 
 interface MemberFormState {
   full_name: string;
@@ -308,6 +309,7 @@ export function FamilyPage() {
           className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 pt-4 pb-20 lg:pt-5 lg:pb-10 flex flex-col gap-3.5"
         >
           {/* Enable notifications on this device card (UI only) */}
+          <ScrollReveal y={14}>
           <section
             aria-labelledby="device-notif-heading"
             className="ref-frame-gradient rounded-2xl p-[5px]"
@@ -404,6 +406,7 @@ export function FamilyPage() {
               </div>
             </div>
           </section>
+          </ScrollReveal>
 
           {/* Inline Add / Edit Family Member Form */}
           {formOpen ? (
@@ -551,6 +554,7 @@ export function FamilyPage() {
           ) : null}
 
           {/* Filters */}
+          <ScrollReveal y={14} delay={0.04}>
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div
               role="group"
@@ -582,6 +586,7 @@ export function FamilyPage() {
               {viewMode === 'default' ? `${filteredMembers.length} shown` : 'Sample data'}
             </span>
           </div>
+          </ScrollReveal>
 
           {/* Loading skeleton */}
           {viewMode === 'loading' ? (
@@ -688,13 +693,12 @@ export function FamilyPage() {
           {/* Member list */}
           {viewMode === 'default' && members.length > 0 && !showNoResults ? (
             <ul className="flex flex-col gap-3">
-              {filteredMembers.map((member) => {
+              {filteredMembers.map((member, idx) => {
                 const isConfirming = confirmRemoveId === member.id;
                 return (
-                  <li
-                    key={member.id}
-                    className="rounded-2xl yaadse-card p-4 flex flex-col gap-3"
-                  >
+                  <li key={member.id}>
+                    <ScrollReveal y={14} delay={Math.min(idx * 0.04, 0.12)}>
+                    <div className="rounded-2xl yaadse-card p-4 flex flex-col gap-3">
                     <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2.5">
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
@@ -783,6 +787,8 @@ export function FamilyPage() {
                         </div>
                       </div>
                     ) : null}
+                    </div>
+                    </ScrollReveal>
                   </li>
                 );
               })}
@@ -790,6 +796,7 @@ export function FamilyPage() {
           ) : null}
 
           {/* Quiet preview state bar */}
+          <ScrollReveal y={14} delay={0.04}>
           <div className="pt-3 border-t border-[#141413]/8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <p className="text-[11.5px] text-[#5E5B54]">Sample data preview states:</p>
             <div
@@ -815,6 +822,7 @@ export function FamilyPage() {
               })}
             </div>
           </div>
+          </ScrollReveal>
         </main>
       </div>
     </div>

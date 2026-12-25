@@ -24,6 +24,7 @@ import { DashboardPage } from './pages/DashboardPage';
 import { SchedulePage } from './pages/SchedulePage';
 import { HistoryPage } from './pages/HistoryPage';
 import { FamilyPage } from './pages/FamilyPage';
+import { FeaturesPage } from './pages/FeaturesPage';
 import { HowItWorksPage } from './pages/HowItWorksPage';
 import { PrivacyPage } from './pages/PrivacyPage';
 import { TermsPage } from './pages/TermsPage';
@@ -178,7 +179,7 @@ function HomePage() {
               transition={{ duration: 0.65, delay: 0.2, ease: YAADSE_EASE }}
               className="relative mt-8 sm:mt-10 scroll-mt-20 ref-hero-gradient rounded-2xl sm:rounded-[26px] px-3 py-6 sm:px-8 sm:py-10 lg:py-12 border border-[#141413]/10 overflow-hidden"
             >
-              {/* Subtle translucent fluted glass band inspired by the sunset glass moodboard */}
+              {/* Translucent fluted glass texture overlay */}
               <div
                 aria-hidden="true"
                 className="absolute inset-0 glass-ribs opacity-45 pointer-events-none"
@@ -218,6 +219,7 @@ export default function App() {
         <ScrollToTop />
         <Routes>
           <Route path="/" element={<HomePage />} />
+          <Route path="/features" element={<FeaturesPage />} />
           <Route path="/how-it-works" element={<HowItWorksPage />} />
           <Route path="/privacy" element={<PrivacyPage />} />
           <Route path="/terms" element={<TermsPage />} />

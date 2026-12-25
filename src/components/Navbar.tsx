@@ -37,29 +37,31 @@ export function Navbar({ onOpenReminder }: NavbarProps) {
 
   const resolveHref = (label: string, href: string) => {
     if (label === 'Dashboard') return { to: '/dashboard', isRoute: true };
+    if (label === 'Features') return { to: '/features', isRoute: true };
     if (label === 'How it works') return { to: '/how-it-works', isRoute: true };
     return { to: isHome ? href : `/${href}`, isRoute: !isHome };
   };
 
   return (
     <header className="sticky top-0 z-40 bg-[#F3F1EB]/88 backdrop-blur-md border-b border-[#141413]/6">
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
-        <Link
-          to="/"
-          className="inline-flex items-center whitespace-nowrap shrink-0 py-1 pr-1 transition-transform hover:scale-[1.015] active:scale-[0.985]"
-        >
-          <YaadSeLogo size="sm" />
-        </Link>
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+          <Link
+            to="/"
+            className="inline-flex items-center whitespace-nowrap shrink-0 py-1 pr-1 transition-transform hover:scale-[1.015] active:scale-[0.985]"
+          >
+            <YaadSeLogo size="sm" />
+          </Link>
 
-        <nav
-          aria-label="Primary navigation"
-          className="hidden md:flex items-center gap-6"
-        >
-          {NAV_ITEMS.map((item) => {
-            const target = resolveHref(item.label, item.href);
-            const active =
-              (item.label === 'How it works' && pathname === '/how-it-works') ||
-              (item.label === 'Dashboard' && pathname.startsWith('/dashboard'));
+          <nav
+            aria-label="Primary navigation"
+            className="hidden md:flex items-center gap-6"
+          >
+            {NAV_ITEMS.map((item) => {
+              const target = resolveHref(item.label, item.href);
+              const active =
+                (item.label === 'Features' && pathname === '/features') ||
+                (item.label === 'How it works' && pathname === '/how-it-works') ||
+                (item.label === 'Dashboard' && pathname.startsWith('/dashboard'));
             const className = `text-[12.5px] transition-colors whitespace-nowrap shrink-0 py-1.5 hover:underline underline-offset-4 ${
               active
                 ? 'font-medium text-[#141413]'
