@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { LayoutGroup, motion, AnimatePresence } from 'motion/react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { VolumeHighIcon } from '@hugeicons/core-free-icons';
 import { LANGUAGES } from '../data/content';
@@ -33,47 +33,49 @@ export function LanguagesSection() {
 
         {/* Compact language selector grid */}
         <ScrollReveal delay={0.06}>
-          <div
-            role="group"
-            aria-label="Choose a language to preview"
-            className="mt-8 grid grid-cols-2 sm:grid-cols-5 gap-2.5 max-w-3xl mx-auto"
-          >
-            {LANGUAGES.map((lang) => {
-              const isSelected = lang.id === active.id;
-              return (
-                <motion.button
-                  key={lang.id}
-                  type="button"
-                  whileTap={{ scale: 0.97 }}
-                  onClick={() => setActiveId(lang.id)}
-                  aria-pressed={isSelected}
-                  className={`relative min-h-[54px] rounded-xl px-3 py-2.5 transition-colors cursor-pointer flex flex-col items-center justify-center ${
-                    isSelected
-                      ? 'text-[#F3F1EB]'
-                      : 'yaadse-card hover:-translate-y-[1px]'
-                  }`}
-                >
-                  {isSelected ? (
-                    <motion.span
-                      layoutId="active-language-tile"
-                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                      className="absolute inset-0 rounded-xl yaadse-btn-dark"
-                    />
-                  ) : null}
-                  <span className="relative z-10 text-[13.5px] font-medium leading-tight">
-                    {lang.nativeName}
-                  </span>
-                  <span
-                    className={`relative z-10 text-[11px] mt-0.5 ${
-                      isSelected ? 'text-[#F3F1EB]/75' : 'text-[#5E5B54]'
-                    }`}
+          <LayoutGroup id="languages-grid">
+            <div
+              role="group"
+              aria-label="Choose a language to preview"
+              className="mt-8 grid grid-cols-2 sm:grid-cols-5 gap-2.5 max-w-3xl mx-auto"
+            >
+              {LANGUAGES.map((lang) => {
+                const isSelected = lang.id === active.id;
+                return (
+                  <button
+                    key={lang.id}
+                    type="button"
+                    onClick={() => setActiveId(lang.id)}
+                    aria-pressed={isSelected}
+                    className="relative min-h-[56px] rounded-xl px-3 py-2.5 cursor-pointer flex flex-col items-center justify-center bg-[#FFFFFF] border border-[#141413]/9 shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_1px_2px_rgba(20,20,19,0.05)] hover:border-[#141413]/22 active:scale-[0.98] transition-[border-color,transform] duration-150"
                   >
-                    {lang.name}
-                  </span>
-                </motion.button>
-              );
-            })}
-          </div>
+                    {isSelected ? (
+                      <motion.span
+                        layoutId="active-language-tile"
+                        aria-hidden="true"
+                        transition={{ type: 'spring', stiffness: 460, damping: 36, mass: 0.7 }}
+                        className="absolute -inset-[1px] rounded-xl bg-[#141413] shadow-[0_8px_18px_-10px_rgba(20,20,19,0.45)] pointer-events-none"
+                      />
+                    ) : null}
+                    <span
+                      className={`relative z-10 text-[13.5px] font-medium leading-tight transition-colors duration-150 ${
+                        isSelected ? 'text-[#F3F1EB]' : 'text-[#141413]'
+                      }`}
+                    >
+                      {lang.nativeName}
+                    </span>
+                    <span
+                      className={`relative z-10 text-[11px] mt-0.5 transition-colors duration-150 ${
+                        isSelected ? 'text-[#F3F1EB]/75' : 'text-[#5E5B54]'
+                      }`}
+                    >
+                      {lang.name}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </LayoutGroup>
         </ScrollReveal>
 
         {/* Sleek centered preview note */}

@@ -98,10 +98,38 @@ export function DashboardPage() {
 
   const statusSummary =
     alertCount > 0
-      ? `${snapshot.elder.display_name} may need a quick check-in. ${alertCount} ${
+      ? `${snapshot.elder.display_name} may need to hear from you. ${alertCount} ${
           alertCount === 1 ? 'alert needs' : 'alerts need'
         } attention.`
       : `All good right now. ${snapshot.elder.display_name} is on track today.`;
+
+  const callNeedsAttention = Boolean(
+    alertCount > 0 || snapshot.latest_call?.problem
+  );
+
+  const callCardReason = (() => {
+    const latest = snapshot.latest_call;
+    if (latest?.problem) {
+      return `From latest call (${latest.called_at_label}): ${latest.problem}`;
+    }
+    if (alertCount > 0) {
+      return `${snapshot.alerts[0].title} (${snapshot.alerts[0].reported_at_label}).`;
+    }
+    if (latest) {
+      return `From latest check-in (${latest.called_at_label}): ${latest.mood}. Food: ${latest.food}.`;
+    }
+    return `No call summary recorded yet for ${snapshot.elder.display_name}.`;
+  })();
+
+  const callCardHeadline = callNeedsAttention
+    ? `Call ${snapshot.elder.display_name}`
+    : `Say hello to ${snapshot.elder.display_name}`;
+
+  const callCardSubnote = callNeedsAttention
+    ? `YaadSe does not replace your call — hear how ${snapshot.elder.display_name} is doing yourself.`
+    : snapshot.latest_call
+      ? `Everything looks steady today. A friendly call using what came up in the check-in makes a big difference.`
+      : `Whenever you have a free minute, a quick call lets ${snapshot.elder.display_name} hear your voice.`;
 
   return (
     <div className="dashboard-theme min-h-screen flex flex-col lg:flex-row">
@@ -238,7 +266,7 @@ export function DashboardPage() {
 
         <main
           id="dashboard-main"
-          className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 pt-4 pb-20 lg:pt-5 lg:pb-10 flex flex-col gap-3.5"
+          className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 pt-4 pb-24 lg:pt-5 lg:pb-10 flex flex-col gap-3.5"
         >
           {isLoading ? <DashboardSkeleton /> : null}
 
@@ -353,8 +381,57 @@ export function DashboardPage() {
               </section>
               </ScrollReveal>
 
-              {/* Alerts section with Call family member tel: link */}
-              <ScrollReveal y={14} delay={0.04}>
+              {/* Call Elder card — grounded strictly in the latest call summary or alert */}
+              <ScrollReveal y={14} delay={0.03}>
+              <section
+                aria-labelledby="call-elder-heading"
+                className={`rounded-2xl p-4 sm:p-5 border flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3.5 ${
+                  callNeedsAttention
+                    ? 'bg-[#FFF5F0] border-[#FF7850]/55 shadow-[0_10px_24px_-16px_rgba(255,120,80,0.28)]'
+                    : 'bg-[#F4F8FD] border-[#83BEF8]/60 shadow-[0_10px_24px_-16px_rgba(131,190,248,0.3)]'
+                }`}
+              >
+                <div className="flex items-start gap-3 min-w-0">
+                  <FilledIcon
+                    name={callNeedsAttention ? 'callRinging' : 'heart'}
+                    size={19}
+                    className={`mt-0.5 shrink-0 ${
+                      callNeedsAttention ? 'text-[#C93B17]' : 'text-[#1E5C99]'
+                    }`}
+                  />
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                      <h2
+                        id="call-elder-heading"
+                        className="text-[16px] font-medium text-[#141413] leading-snug"
+                      >
+                        {callCardHeadline}
+                      </h2>
+                      <span className="text-[11px] font-medium text-[#5E5B54]">
+                        {callNeedsAttention ? 'Check-in suggested' : 'Friendly call idea'}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-[13px] text-[#141413] leading-snug">
+                      {callCardReason}
+                    </p>
+                    <p className="mt-1 text-[12px] text-[#5E5B54] leading-snug">
+                      {callCardSubnote}
+                    </p>
+                  </div>
+                </div>
+
+                <a
+                  href={`tel:${snapshot.elder.phone_e164}`}
+                  className="h-9 px-4 rounded-full yaadse-btn-dark text-[12px] font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 self-start sm:self-center"
+                >
+                  <FilledIcon name="call" size={12} className="text-[#F3F1EB]" />
+                  <span>Call {snapshot.elder.display_name}</span>
+                </a>
+              </section>
+              </ScrollReveal>
+
+              {/* Alerts section ending with a clear prompt to call the parent */}
+              <ScrollReveal y={14} delay={0.05}>
               <section
                 id="family"
                 aria-labelledby="alerts-heading"
@@ -371,16 +448,16 @@ export function DashboardPage() {
                           Alerts ({alertCount})
                         </h2>
                         <p className="text-[12px] text-[#5E5B54]">
-                          Reported problems or unanswered calls
+                          Reported problems or unanswered calls — please check in with {snapshot.elder.display_name} directly.
                         </p>
                       </div>
 
                       <a
-                        href={`tel:${snapshot.family_contact.phone_e164}`}
+                        href={`tel:${snapshot.elder.phone_e164}`}
                         className="h-9 px-3.5 rounded-full yaadse-btn-dark text-[12px] font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 self-start sm:self-center"
                       >
                         <FilledIcon name="call" size={12} className="text-[#F3F1EB]" />
-                        <span>Call family member</span>
+                        <span>Call {snapshot.elder.display_name}</span>
                       </a>
                     </div>
 
@@ -413,7 +490,13 @@ export function DashboardPage() {
                                 </span>
                               </div>
                               <p className="text-[12.5px] text-[#141413]/85 mt-0.5 leading-snug">
-                                {alert.description}
+                                {alert.description}{' '}
+                                <a
+                                  href={`tel:${snapshot.elder.phone_e164}`}
+                                  className="font-medium text-[#141413] underline underline-offset-2 whitespace-nowrap"
+                                >
+                                  Please call {snapshot.elder.display_name}.
+                                </a>
                               </p>
                             </div>
                           </li>
@@ -437,17 +520,17 @@ export function DashboardPage() {
                           No alerts right now
                         </h2>
                         <p className="text-[12px] text-[#5E5B54]">
-                          No missed calls or problems reported today.
+                          No missed calls or problems reported today. Feel free to call {snapshot.elder.display_name} just to catch up.
                         </p>
                       </div>
                     </div>
 
                     <a
-                      href={`tel:${snapshot.family_contact.phone_e164}`}
-                      className="h-9 px-3.5 rounded-full yaadse-btn-dark text-[12px] font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 self-start sm:self-center"
+                      href={`tel:${snapshot.elder.phone_e164}`}
+                      className="h-9 px-3.5 rounded-full yaadse-btn-soft text-[12px] font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 self-start sm:self-center"
                     >
-                      <FilledIcon name="call" size={12} className="text-[#F3F1EB]" />
-                      <span>Call family member</span>
+                      <FilledIcon name="call" size={12} className="text-[#141413]" />
+                      <span>Call {snapshot.elder.display_name}</span>
                     </a>
                   </div>
                 )}

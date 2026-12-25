@@ -143,9 +143,9 @@ export const HOW_IT_WORKS_STEPS: StepItem[] = [
   {
     id: 'summary',
     number: '03',
-    title: 'You get the summary',
+    title: 'Know when to call',
     description:
-      'Right after the call, you see whether the dose was taken, how they sounded, or if a follow-up is needed.',
+      'After each check-in, see what was taken, how they sounded, and whether to pick up the phone yourself.',
     detailLabel: 'Family update',
   },
 ];
@@ -171,7 +171,7 @@ export const FEATURES: FeatureItem[] = [
     id: 'problem',
     title: 'Problem alerts',
     description:
-      'If they skip a dose or mention not feeling well, YaadSe highlights the call note for your family right away.',
+      'If they skip a dose or mention not feeling well, YaadSe highlights the exact reason and prompts you to call them.',
     size: 'narrow',
     surface: 'sand',
   },
@@ -179,7 +179,7 @@ export const FEATURES: FeatureItem[] = [
     id: 'missed',
     title: 'Missed-call alerts',
     description:
-      'No answer on the first ring? YaadSe tries again on a gentle retry window and alerts you if they still cannot be reached.',
+      'No answer on the first ring? YaadSe tries again on a gentle retry window and prompts you to call directly if they still cannot be reached.',
     size: 'wide',
     surface: 'cream',
   },
@@ -340,13 +340,19 @@ export const FAQ_ITEMS: FaqItem[] = [
     id: 'faq-no-answer',
     question: 'What happens if they do not pick up the call?',
     answer:
-      'YaadSe retries automatically after a short pause. If there is still no answer, the dose is marked "No answer" and your family receives a missed-call alert so you can check in directly.',
+      'YaadSe retries automatically after a short pause. If there is still no answer, the dose is marked "No answer" and your family receives a missed-call alert prompting you to call them directly.',
   },
   {
     id: 'faq-unwell',
     question: 'What if they say they feel unwell or skipped a dose?',
     answer:
-      'YaadSe notes their reply in plain language, marks the dose accordingly, and sends a problem alert to your family summary so you know right away.',
+      'YaadSe notes their reply in plain language, marks the dose accordingly, and surfaces a "Call" card with that exact reason so you know when and why to phone them yourself.',
+  },
+  {
+    id: 'faq-replace-family',
+    question: 'Does YaadSe replace calls from family?',
+    answer:
+      'No. YaadSe never replaces a child calling their parents. It handles the routine reminder and quick check-in, then tells you when your parents need to hear from you — or shares a small detail from the check-in to start a friendly call.',
   },
   {
     id: 'faq-medicine-change',

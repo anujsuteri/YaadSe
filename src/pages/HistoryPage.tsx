@@ -256,7 +256,7 @@ export function HistoryPage() {
 
         <main
           id="history-main"
-          className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 pt-4 pb-20 lg:pt-5 lg:pb-10 flex flex-col gap-3.5"
+          className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 pt-4 pb-24 lg:pt-5 lg:pb-10 flex flex-col gap-3.5"
         >
           {/* Filters */}
           <ScrollReveal y={14}>

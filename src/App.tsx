@@ -13,6 +13,7 @@ import { CallDemoCard } from './components/CallDemoCard';
 import { Sticker } from './components/Sticker';
 import { FeaturesSection } from './components/FeaturesSection';
 import { HowItWorks } from './components/HowItWorks';
+import { CallFamilySection } from './components/CallFamilySection';
 import { DashboardPreview } from './components/DashboardPreview';
 import { LanguagesSection } from './components/LanguagesSection';
 import { FaqAccordion } from './components/FaqAccordion';
@@ -141,7 +142,7 @@ function HomePage() {
                 transition={{ duration: 0.56, ease: YAADSE_EASE }}
                 className="text-[32px] sm:text-[44px] lg:text-[52px] font-normal leading-[1.05] tracking-[-0.032em] text-[#141413]"
               >
-                Every dose remembered. Every family reassured.
+                Every dose remembered. Every call that matters.
               </motion.h1>
 
               <motion.p
@@ -150,7 +151,7 @@ function HomePage() {
                 transition={{ duration: 0.54, delay: 0.08, ease: YAADSE_EASE }}
                 className="mt-3 text-[13.5px] sm:text-[14.5px] text-[#5E5B54] max-w-md mx-auto leading-relaxed"
               >
-                YaadSe calls your loved ones at medicine time, checks how they feel and keeps you updated.
+                YaadSe tells you when your parents need to hear from you. It reminds them about medicines, checks how they feel, and lets you know when and why to call.
               </motion.p>
 
               <motion.div
@@ -199,6 +200,7 @@ function HomePage() {
 
         <FeaturesSection />
         <HowItWorks />
+        <CallFamilySection />
         <DashboardPreview />
         <LanguagesSection />
         <FaqAccordion />

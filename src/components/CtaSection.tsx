@@ -44,12 +44,12 @@ export function CtaSection({ onOpenReminder }: CtaSectionProps) {
             </p>
             <h2
               id="cta-heading"
-              className="text-[28px] sm:text-[40px] lg:text-[44px] font-normal leading-[1.08] tracking-[-0.03em] text-[#141413] max-w-md mx-auto"
+              className="text-[28px] sm:text-[40px] lg:text-[44px] font-normal leading-[1.08] tracking-[-0.03em] text-[#141413] max-w-lg mx-auto"
             >
-              Care for them, even when you&apos;re away.
+              Know when your parents need to hear from you.
             </h2>
             <p className="mt-3 text-[13.5px] text-[#5E5B54] max-w-sm mx-auto leading-relaxed">
-              Set up a gentle reminder call in their language and get a clear summary after every dose.
+              Set up a gentle medicine reminder and check-in — YaadSe never replaces your call, it tells you when and why to make one.
             </p>
 
             <div className="mt-6 flex justify-center">

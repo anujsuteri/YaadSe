@@ -8,11 +8,11 @@
 
 <h1>YaadSe</h1>
 
-<p><strong>Timely calls. Peace of mind.</strong></p>
+<p><strong>YaadSe tells you when your parents need to hear from you.</strong></p>
 
 <p>
-  Voice-first medicine reminders and gentle wellness check-ins for elderly parents living away.<br />
-  No smartphone or app required on their side.
+  YaadSe does not replace family calls. It reminds parents about medicines, checks how they feel,<br />
+  and tells their children when and why to pick up the phone themselves. No smartphone required.
 </p>
 
 <p>
@@ -20,7 +20,7 @@
     <img src="https://img.shields.io/badge/Live_Site-yaadse.vercel.app-111111?style=flat-square&labelColor=EEEBE3&logoColor=111111" alt="Live site" />
   </a>
   <img src="https://img.shields.io/badge/Event-Sarvam_Year--End_Hackathon-FF7850?style=flat-square&labelColor=111111" alt="Sarvam Year-End Hackathon" />
-  <img src="https://img.shields.io/badge/Track-Hit_the_Gym-83BEF8?style=flat-square&labelColor=111111" alt="Track: Hit the Gym" />
+  <img src="https://img.shields.io/badge/Track-Call_Family_More-83BEF8?style=flat-square&labelColor=111111" alt="Track: Call Family More" />
   <img src="https://img.shields.io/badge/Stage-Interactive_Frontend_Prototype-FFAA55?style=flat-square&labelColor=111111" alt="Stage: Interactive Frontend Prototype" />
 </p>
 
@@ -42,11 +42,11 @@
 
 ## Problem & Solution
 
-**The problem.** Adult children living in another city worry about whether their parents took the right medicine on time and how they are feeling. Smartphone reminder apps rarely stick for older adults who are more comfortable answering a familiar phone call.
+**The problem.** Adult children living in another city often hesitate or miss the moment when their parents need a real call. Smartphone reminder apps rarely stick for older adults who are more comfortable answering a familiar phone call — and no automated bot should replace a family conversation.
 
-**The solution.** **YaadSe** is built around a simple daily habit loop: the family sets a medicine schedule once, YaadSe calls the parent on any mobile or landline in their preferred language, names the exact medicine and meal note, checks how they feel, remembers past reported problems across calls *(planned)*, and updates the family dashboard with plain-language statuses (`Taken`, `Not taken`, `No answer`, `Upcoming`).
+**The solution.** **YaadSe tells you when your parents need to hear from you.** It does not replace family calls. The family sets a medicine schedule once, YaadSe calls the parent on any mobile or landline in their preferred language to remind them by medicine name and check how they feel, remembers past reported problems across calls *(planned)*, and surfaces a clear **"Call Amma"** prompt with the exact reason from the summary — or a friendly check-in detail when all is well — so the child knows when and why to pick up the phone.
 
-> Built for the **Sarvam Year-End Hackathon (Dec 25–30, 2026)** — **Track: Hit the Gym** (building consistent daily health habits).
+> Built for the **Sarvam Year-End Hackathon (Dec 25–30, 2026)** — **Track: Call Family More** (using voice reminders to spark real, timely family phone calls).
 
 ---
 
@@ -75,7 +75,8 @@ Only features implemented in this repository are marked **Working**. Backend cal
 | Landing page with interactive call transcript demo | **Working** | Plays a sample call and flips status to `Taken` (`src/components/CallDemoCard.tsx`, `src/data/content.ts`) |
 | Multi-language greeting preview (10 languages) | **Working** | English, Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada, Punjabi, Spanish (`src/components/LanguagesSection.tsx`) |
 | Interactive EvilCharts bar chart (landing) | **Working** | Stacked/Grouped switch, clickable legend & bars, hover tooltips, day selector (`src/components/DashboardPreview.tsx`) |
-| Today dashboard (`/` -> `/dashboard`) | **Working** | Uses **sample data**; status card, alerts, `tel:` link, call summary, EvilCharts chart, and Loading / Empty / All-good / Error states (`src/pages/DashboardPage.tsx`) |
+| Call Family More section (landing) | **Working** | Explains that YaadSe never replaces family calls and shows sample check-in prompts (`src/components/CallFamilySection.tsx`) |
+| Today dashboard (`/dashboard`) | **Working** | Uses **sample data**; status card, `"Call [Elder]"` card grounded in the latest summary (plus friendly call note when all is well), alerts prompting direct `tel:` calls to the parent, call summary, EvilCharts chart, and Loading / Empty / All-good / Error states (`src/pages/DashboardPage.tsx`) |
 | Schedule builder (`/dashboard/schedule`) | **Working** | Uses **local React state**; `+91` phone validation, multi-time medicines, add/edit/delete with in-page confirmation, save feedback (`src/pages/SchedulePage.tsx`, `src/data/schedule.ts`) |
 | Call history (`/dashboard/history`) | **Working** | Uses **sample data**; grouped by date, `All` / `Missed` / `Problems` filters, mobile bottom sheet / desktop side panel, Load more (`src/pages/HistoryPage.tsx`, `src/data/history.ts`) |
 | Family & alert preferences (`/dashboard/family`) | **Working** | Uses **local React state**; add/edit/remove members, problem & no-answer toggles, notification permission UI states (`src/pages/FamilyPage.tsx`, `src/data/family.ts`) |

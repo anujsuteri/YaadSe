@@ -266,7 +266,7 @@ export function SchedulePage() {
 
         <main
           id="schedule-main"
-          className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 pt-4 pb-20 lg:pt-5 lg:pb-10 flex flex-col gap-3.5"
+          className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 pt-4 pb-24 lg:pt-5 lg:pb-10 flex flex-col gap-3.5"
         >
           {/* Live Summary Banner framed with matte coral-to-sky gradient */}
           <ScrollReveal y={14}>
