@@ -56,15 +56,15 @@
 
 | Feature | Status | Details & Location |
 | --- | --- | --- |
-| Landing page & interactive call transcript demo | **Working** | Sample call playback flipping dose status to `Taken` (`src/App.tsx`, `src/components/CallDemoCard.tsx`, `src/data/content.ts`) |
-| 10-language greeting preview | **Working** | English, Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada, Punjabi, Spanish (`src/components/LanguagesSection.tsx`) |
-| Interactive EvilCharts weekly bar chart | **Working** | Stacked bars, clickable metrics & day selector, tooltips (`src/components/DashboardPreview.tsx`, `src/components/evilcharts/`) |
-| Today dashboard (`/dashboard`) | **Working** | Uses sample data when Supabase is unset; status card, `"Call Amma"` card with `tel:` link, alerts, Urgent / Needs review / Test data badges, EvilCharts (`src/pages/DashboardPage.tsx`) |
-| Schedule builder (`/dashboard/schedule`) | **Working** | Local React state; `+91` validation, multi-time medicines, add/edit/delete with in-page confirm, daily call count (`src/pages/SchedulePage.tsx`, `src/data/schedule.ts`) |
-| Call history (`/dashboard/history`) | **Working** | Uses sample data when Supabase is unset; grouped by date, `All` / `Missed` / `Problems` filters, mobile bottom sheet / desktop side panel, transcript display, Load more (`src/pages/HistoryPage.tsx`, `src/data/history.ts`) |
-| Family & alert preferences (`/dashboard/family`) | **Working** | Local React state; member CRUD, per-member alert toggles, notification permission UI states (`src/pages/FamilyPage.tsx`, `src/data/family.ts`) |
-| Public info & legal pages | **Working** | `/features`, `/how-it-works`, `/privacy`, `/terms` (`/tos` redirects to `/terms`) (`src/pages/`) |
-| Call summary validation & urgent keyword check | **Working** | Strict JSON validator, Hindi/Hinglish/English urgent backup (chest pain, breathing difficulty, fainting, fall), 5 Hindi test transcripts (`src/lib/callSummaryLogic.ts`, `tests/callSummary.test.ts` — 10/10 passing) |
+| Landing page & interactive call transcript demo | **Complete** | Sample call playback flipping dose status to `Taken` (`src/App.tsx`, `src/components/CallDemoCard.tsx`, `src/data/content.ts`) |
+| 10-language greeting preview | **Complete** | English, Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada, Punjabi, Spanish (`src/components/LanguagesSection.tsx`) |
+| Interactive EvilCharts weekly bar chart | **Complete** | Stacked bars, clickable metrics & day selector, tooltips (`src/components/DashboardPreview.tsx`, `src/components/evilcharts/`) |
+| Today dashboard (`/dashboard`) | **Complete** | Uses sample data when Supabase is unset; status card, `"Call Amma"` card with `tel:` link, alerts, Urgent / Needs review / Test data badges, EvilCharts (`src/pages/DashboardPage.tsx`) |
+| Schedule builder (`/dashboard/schedule`) | **Complete** | Local React state; `+91` validation, multi-time medicines, add/edit/delete with in-page confirm, daily call count (`src/pages/SchedulePage.tsx`, `src/data/schedule.ts`) |
+| Call history (`/dashboard/history`) | **Complete** | Uses sample data when Supabase is unset; grouped by date, `All` / `Missed` / `Problems` filters, mobile bottom sheet / desktop side panel, transcript display, Load more (`src/pages/HistoryPage.tsx`, `src/data/history.ts`) |
+| Family & alert preferences (`/dashboard/family`) | **Complete** | Local React state; member CRUD, per-member alert toggles, notification permission UI states (`src/pages/FamilyPage.tsx`, `src/data/family.ts`) |
+| Public info & legal pages | **Complete** | `/features`, `/how-it-works`, `/privacy`, `/terms` (`/tos` redirects to `/terms`) (`src/pages/`) |
+| Call summary validation & urgent keyword check | **Complete** | Strict JSON validator, Hindi/Hinglish/English urgent backup (chest pain, breathing difficulty, fainting, fall), 5 Hindi test transcripts (`src/lib/callSummaryLogic.ts`, `tests/callSummary.test.ts` — 10/10 passing) |
 | Medicine-pack scan (**Sarvam Vision**) | **In progress** | Edge Function & Schedule UI written; needs live Supabase deployment, `SARVAM_API_KEY`, and end-to-end API testing (`supabase/functions/scan-medicine/index.ts`, `src/lib/scanMedicine.ts`, `src/components/dashboard/MedicineScanBox.tsx`) |
 | Call summaries (**Sarvam 105B**) & `calls` table | **In progress** | Edge Function, SQL migration, and Today/History reader written; needs DB migration, secrets, deployment, and live API testing (`supabase/functions/summarize-call/index.ts`, `supabase/migrations/20261225_create_calls_table.sql`, `src/lib/callsApi.ts`) |
 | Outbound reminder calls (**Sarvam Samvaad**) | **In progress** | Target call flow designed in UI & copy; telephony webhook and call scheduler not yet connected in this repo |
