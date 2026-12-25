@@ -1,343 +1,20 @@
 // Supabase Edge Function: summarize-call
-// Calls the official Sarvam 105B Chat Completions V2 API:
-//   POST https://api.sarvam.ai/v2/chat/completions
-//   model: "sarvam-105b"
-// Docs: https://docs.sarvam.ai/api-reference-docs/chat/completions-v2
-//
-// Required Supabase secrets (never prefix with VITE_):
-//   supabase secrets set SARVAM_API_KEY=<your-sarvam-api-key>
-//   supabase secrets set SUPABASE_URL=<your-project-url>
-//   supabase secrets set SUPABASE_SERVICE_ROLE_KEY=<your-service-role-key>
-// Optional:
-//   supabase secrets set ALLOWED_ORIGINS=https://yaadse.vercel.app,http://localhost:3000
+// Summarizes a call transcript via Sarvam 105B (POST /v2/chat/completions, model: "sarvam-105b").
+// Saves to public.calls scoped to the authenticated family owner (or service/cron call).
+// Also pauses future calls if stop_requested=true and updates open health_issues.
 
-const SARVAM_CHAT_V2_URL = 'https://api.sarvam.ai/v2/chat/completions';
-const SARVAM_MODEL_ID = 'sarvam-105b';
+import {
+  adminRest,
+  buildCorsHeaders,
+  getAuthenticatedUser,
+  isValidCronOrServiceCall,
+  jsonResponse,
+  parseAllowedOrigins,
+} from '../_shared/http.ts';
+import { summarizeTranscriptWithSarvam105B } from '../_shared/sarvam105b.ts';
+import { dispatchPushAlertsForOwner } from '../_shared/push.ts';
+
 const MAX_TRANSCRIPT_CHARS = 12000;
-const REQUEST_TIMEOUT_MS = 20000;
-
-const ALLOWED_ORIGINS_DEFAULT = [
-  'https://yaadse.vercel.app',
-  'http://localhost:3000',
-  'http://localhost:5173',
-];
-
-const SYSTEM_PROMPT = `You summarize a medicine-reminder phone call with an elderly parent for their family.
-Use ONLY facts explicitly stated by the elder in the transcript.
-If something was not clearly stated, use null (or "unclear" for medicine_taken).
-Do NOT diagnose, speculate, or give medicine or dosage advice.
-Write short, plain English values so family can read them quickly.
-
-Return ONLY a JSON object with these exact keys:
-- medicine_taken: "yes" | "no" | "unclear"
-- summary: concise 1-2 sentence factual summary of what the elder said, or null if unclear
-- mood: brief phrase describing how the elder said they feel, or null if not mentioned
-- food: brief phrase describing what the elder said they ate/did not eat, or null if not mentioned
-- problem: brief phrase describing any discomfort or problem explicitly mentioned by the elder, or null if none
-- urgent: boolean — MUST be true if the elder mentions chest pain, breathing difficulty, fainting, or a fall (in any language, including Hindi). Otherwise false.`;
-
-const CALL_SUMMARY_JSON_SCHEMA = {
-  name: 'yaadse_call_summary',
-  strict: true,
-  description: 'Factual family call summary extracted strictly from what the elder said.',
-  schema: {
-    type: 'object',
-    additionalProperties: false,
-    required: ['medicine_taken', 'summary', 'mood', 'food', 'problem', 'urgent'],
-    properties: {
-      medicine_taken: {
-        type: 'string',
-        enum: ['yes', 'no', 'unclear'],
-      },
-      summary: { type: ['string', 'null'] },
-      mood: { type: ['string', 'null'] },
-      food: { type: ['string', 'null'] },
-      problem: { type: ['string', 'null'] },
-      urgent: { type: 'boolean' },
-    },
-  },
-};
-
-type MedicineTakenValue = 'yes' | 'no' | 'unclear';
-
-interface CallSummaryOutput {
-  medicine_taken: MedicineTakenValue;
-  summary: string | null;
-  mood: string | null;
-  food: string | null;
-  problem: string | null;
-  urgent: boolean;
-}
-
-const URGENT_PHRASES: readonly string[] = [
-  'chest pain',
-  'chest tightness',
-  'pain in chest',
-  'heart pain',
-  'seene mein dard',
-  'seene me dard',
-  'sine me dard',
-  'chhati mein dard',
-  'chhati me dard',
-  'सीने में दर्द',
-  'सीने में जकड़न',
-  'छाती में दर्द',
-  'दिल में दर्द',
-  'सीना भारी',
-  'difficulty breathing',
-  'shortness of breath',
-  'trouble breathing',
-  'cannot breathe',
-  "can't breathe",
-  'breathless',
-  'breathing difficulty',
-  'saans lene mein dikkat',
-  'saans lene me dikkat',
-  'saans lene mein takleef',
-  'saans lene me takleef',
-  'saans phool',
-  'saans nahi aa',
-  'dam ghut',
-  'सांस लेने में दिक्कत',
-  'सांस लेने में तकलीफ',
-  'साँस लेने में दिक्कत',
-  'साँस लेने में तकलीफ',
-  'सांस फूल',
-  'साँस फूल',
-  'सांस नहीं आ',
-  'साँस नहीं आ',
-  'दम घुट',
-  'fainted',
-  'fainting',
-  'passed out',
-  'blacked out',
-  'unconscious',
-  'behosh',
-  'बेहोश',
-  'बेहोशी',
-  'चक्कर खाकर गिर',
-  'मूर्छित',
-  'fell down',
-  'i fell',
-  'had a fall',
-  'slipped and fell',
-  'gir gayi',
-  'gir gaya',
-  'gir gaye',
-  'gir padi',
-  'gir pada',
-  'gir pade',
-  'fisal kar gir',
-  'फिसल कर गिर',
-  'फिसलकर गिर',
-  'गिर गई',
-  'गिर गया',
-  'गिर गए',
-  'गिर पड़ी',
-  'गिर पड़ा',
-  'गिर पड़े',
-];
-
-function detectUrgentKeyword(transcript: string): string | null {
-  const normalized = transcript.toLowerCase().replace(/\s+/g, ' ');
-  for (const phrase of URGENT_PHRASES) {
-    if (normalized.includes(phrase.toLowerCase())) {
-      return phrase;
-    }
-  }
-  return null;
-}
-
-function parseAllowedOrigins(): Set<string> {
-  const raw = Deno.env.get('ALLOWED_ORIGINS')?.trim();
-  const list = raw
-    ? raw
-        .split(',')
-        .map((origin) => origin.trim())
-        .filter(Boolean)
-    : ALLOWED_ORIGINS_DEFAULT;
-  return new Set(list);
-}
-
-function buildCorsHeaders(origin: string | null, allowed: Set<string>): HeadersInit {
-  const allowOrigin = origin && allowed.has(origin) ? origin : '';
-  return {
-    ...(allowOrigin ? { 'Access-Control-Allow-Origin': allowOrigin } : {}),
-    'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-    'Access-Control-Max-Age': '86400',
-    Vary: 'Origin',
-  };
-}
-
-function jsonResponse(
-  body: Record<string, unknown>,
-  status: number,
-  corsHeaders: HeadersInit
-): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: {
-      ...corsHeaders,
-      'Content-Type': 'application/json; charset=utf-8',
-      'Cache-Control': 'no-store',
-    },
-  });
-}
-
-function extractJsonObjectString(raw: string): string {
-  const trimmed = raw.trim();
-  const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  if (fenced?.[1]) return fenced[1].trim();
-  const start = trimmed.indexOf('{');
-  const end = trimmed.lastIndexOf('}');
-  if (start !== -1 && end > start) return trimmed.slice(start, end + 1);
-  return trimmed;
-}
-
-function normalizeNullableString(value: unknown, maxLen: number): string | null | undefined {
-  if (value === null) return null;
-  if (typeof value !== 'string') return undefined;
-  const clean = value.replace(/\s+/g, ' ').trim();
-  if (!clean || clean.toLowerCase() === 'null') return null;
-  return clean.slice(0, maxLen);
-}
-
-function validateSummary(
-  input: unknown
-): { valid: true; data: CallSummaryOutput } | { valid: false; reason: string } {
-  if (!input || typeof input !== 'object' || Array.isArray(input)) {
-    return { valid: false, reason: 'Model output was not a JSON object.' };
-  }
-  const obj = input as Record<string, unknown>;
-  const med = obj.medicine_taken;
-  if (med !== 'yes' && med !== 'no' && med !== 'unclear') {
-    return { valid: false, reason: 'Invalid medicine_taken enum value.' };
-  }
-  const summary = normalizeNullableString(obj.summary, 400);
-  const mood = normalizeNullableString(obj.mood, 160);
-  const food = normalizeNullableString(obj.food, 160);
-  const problem = normalizeNullableString(obj.problem, 240);
-  if (summary === undefined || mood === undefined || food === undefined || problem === undefined) {
-    return { valid: false, reason: 'Expected string or null fields.' };
-  }
-  if (typeof obj.urgent !== 'boolean') {
-    return { valid: false, reason: 'Expected boolean urgent field.' };
-  }
-  return {
-    valid: true,
-    data: { medicine_taken: med, summary, mood, food, problem, urgent: obj.urgent },
-  };
-}
-
-async function callSarvam105B(
-  apiKey: string,
-  transcript: string,
-  medicineName: string | null,
-  attempt: number
-): Promise<{ ok: true; data: CallSummaryOutput } | { ok: false; reason: string }> {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-
-  const userContent = [
-    medicineName ? `Scheduled medicine: ${medicineName}` : null,
-    'Call transcript:',
-    transcript,
-    attempt > 1
-      ? '\nReminder: Reply with valid JSON matching the exact schema keys only.'
-      : null,
-  ]
-    .filter(Boolean)
-    .join('\n');
-
-  try {
-    const res = await fetch(SARVAM_CHAT_V2_URL, {
-      method: 'POST',
-      headers: {
-        'api-subscription-key': apiKey,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        model: SARVAM_MODEL_ID,
-        messages: [
-          { role: 'system', content: SYSTEM_PROMPT },
-          { role: 'user', content: userContent },
-        ],
-        temperature: 0.1,
-        max_tokens: 1500,
-        response_format: {
-          type: 'json_schema',
-          json_schema: CALL_SUMMARY_JSON_SCHEMA,
-        },
-      }),
-      signal: controller.signal,
-    });
-
-    if (!res.ok) {
-      return { ok: false, reason: `Sarvam API HTTP ${res.status}` };
-    }
-
-    const payload = (await res.json()) as {
-      choices?: Array<{ message?: { content?: unknown } }>;
-    };
-    const rawContent = payload?.choices?.[0]?.message?.content;
-    if (typeof rawContent !== 'string' || !rawContent.trim()) {
-      return { ok: false, reason: 'Empty message content from Sarvam 105B.' };
-    }
-
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(extractJsonObjectString(rawContent));
-    } catch {
-      return { ok: false, reason: 'Sarvam 105B output was not valid JSON.' };
-    }
-
-    const validated = validateSummary(parsed);
-    if (!validated.valid) {
-      return { ok: false, reason: validated.reason };
-    }
-
-    return { ok: true, data: validated.data };
-  } catch (err) {
-    if (err instanceof DOMException && err.name === 'AbortError') {
-      return { ok: false, reason: 'Sarvam 105B request timed out.' };
-    }
-    return { ok: false, reason: 'Network error calling Sarvam 105B.' };
-  } finally {
-    clearTimeout(timeout);
-  }
-}
-
-async function saveCallRecord(record: Record<string, unknown>): Promise<{
-  saved: boolean;
-  id: string | null;
-}> {
-  const supabaseUrl = Deno.env.get('SUPABASE_URL')?.trim().replace(/\/+$/, '');
-  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')?.trim();
-
-  if (!supabaseUrl || !serviceKey) {
-    return { saved: false, id: null };
-  }
-
-  try {
-    const res = await fetch(`${supabaseUrl}/rest/v1/calls`, {
-      method: 'POST',
-      headers: {
-        apikey: serviceKey,
-        Authorization: `Bearer ${serviceKey}`,
-        'Content-Type': 'application/json',
-        Prefer: 'return=representation',
-      },
-      body: JSON.stringify(record),
-    });
-    if (!res.ok) return { saved: false, id: null };
-    const rows = (await res.json()) as Array<{ id?: unknown }>;
-    const id = typeof rows?.[0]?.id === 'string' ? rows[0].id : null;
-    return { saved: true, id };
-  } catch {
-    return { saved: false, id: null };
-  }
-}
 
 Deno.serve(async (req: Request) => {
   const allowedOrigins = parseAllowedOrigins();
@@ -350,13 +27,17 @@ Deno.serve(async (req: Request) => {
     }
     return new Response(null, { status: 204, headers: corsHeaders });
   }
-
   if (req.method !== 'POST') {
     return jsonResponse({ ok: false, error: 'Use POST with JSON body.' }, 405, corsHeaders);
   }
-
   if (origin && !allowedOrigins.has(origin)) {
     return jsonResponse({ ok: false, error: 'Origin not allowed.' }, 403, corsHeaders);
+  }
+
+  const isService = isValidCronOrServiceCall(req);
+  const authUser = isService ? null : await getAuthenticatedUser(req);
+  if (!isService && !authUser) {
+    return jsonResponse({ ok: false, error: 'Authentication required.' }, 401, corsHeaders);
   }
 
   let body: Record<string, unknown>;
@@ -378,13 +59,41 @@ Deno.serve(async (req: Request) => {
     );
   }
 
-  const elderId =
-    typeof body.elder_id === 'string' && body.elder_id.trim()
-      ? body.elder_id.trim().slice(0, 64)
-      : 'elder_001';
+  const rawElderId = typeof body.elder_id === 'string' ? body.elder_id.trim() : '';
+  const elderUuid = /^[0-9a-f-]{36}$/i.test(rawElderId) ? rawElderId : null;
+  let ownerId: string | null = authUser?.id ?? (typeof body.owner_id === 'string' ? body.owner_id : null);
+  let elderDisplayName = 'your parent';
+
+  if (elderUuid) {
+    const er = await adminRest(
+      `elders?select=owner_id,display_name,full_name&id=eq.${encodeURIComponent(elderUuid)}&limit=1`,
+      { method: 'GET' }
+    );
+    if (er.ok) {
+      const rows = (await er.json()) as Array<{
+        owner_id: string;
+        display_name: string;
+        full_name: string;
+      }>;
+      const elder = rows[0];
+      if (!elder) {
+        return jsonResponse({ ok: false, error: 'Elder not found.' }, 404, corsHeaders);
+      }
+      if (authUser && elder.owner_id !== authUser.id) {
+        return jsonResponse({ ok: false, error: 'Access denied for this elder.' }, 403, corsHeaders);
+      }
+      ownerId = elder.owner_id;
+      elderDisplayName = elder.display_name || elder.full_name;
+    }
+  }
+
   const medicineName =
     typeof body.medicine_name === 'string' && body.medicine_name.trim()
       ? body.medicine_name.trim().slice(0, 120)
+      : null;
+  const lastProblem =
+    typeof body.last_problem === 'string' && body.last_problem.trim()
+      ? body.last_problem.trim().slice(0, 240)
       : null;
   const language =
     typeof body.language === 'string' && /^[a-z]{2}-[A-Z]{2}$/.test(body.language.trim())
@@ -406,78 +115,122 @@ Deno.serve(async (req: Request) => {
       : 1;
   const isTestData = body.is_test_data === true;
 
-  const urgentKeywordHit = detectUrgentKeyword(transcript);
-  const sarvamApiKey = Deno.env.get('SARVAM_API_KEY')?.trim();
+  const ai = await summarizeTranscriptWithSarvam105B({
+    transcript,
+    medicineName,
+    lastProblem,
+  });
 
-  let modelResult: CallSummaryOutput | null = null;
-  let lastError: string | null = null;
-
-  if (!sarvamApiKey) {
-    lastError = 'SARVAM_API_KEY secret is not configured.';
-  } else {
-    // Attempt 1 + 1 retry on error or invalid JSON
-    for (let attempt = 1; attempt <= 2; attempt++) {
-      const outcome = await callSarvam105B(sarvamApiKey, transcript, medicineName, attempt);
-      if (outcome.ok) {
-        modelResult = outcome.data;
-        lastError = null;
-        break;
-      }
-      lastError = outcome.reason;
+  let savedToDb = false;
+  let callId: string | null = null;
+  try {
+    const dbRes = await adminRest('calls', {
+      method: 'POST',
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify({
+        owner_id: ownerId,
+        elder_id: elderUuid ?? (rawElderId || 'unknown'),
+        elder_uuid: elderUuid,
+        medicine_name: medicineName,
+        transcript,
+        language,
+        called_at: calledAt,
+        duration_seconds: durationSeconds,
+        attempts,
+        attempt_number: 1,
+        call_status: 'completed',
+        medicine_taken: ai.output.medicine_taken,
+        summary: ai.output.summary,
+        mood: ai.output.mood,
+        food: ai.output.food,
+        problem: ai.output.problem,
+        urgent: ai.output.urgent,
+        urgent_keyword_hit: ai.urgentKeywordHit,
+        stop_requested: ai.output.stop_requested,
+        outputs_source: ai.reviewStatus === 'ready' ? 'sarvam_105b' : 'none',
+        review_status: ai.reviewStatus,
+        raw_model_error: ai.rawError,
+        is_test_data: isTestData,
+      }),
+    });
+    if (dbRes.ok) {
+      const rows = (await dbRes.json()) as Array<{ id?: string }>;
+      callId = rows?.[0]?.id ?? null;
+      savedToDb = Boolean(callId);
     }
+  } catch {
+    savedToDb = false;
   }
 
-  const reviewStatus: 'ready' | 'needs_review' = modelResult ? 'ready' : 'needs_review';
-  const finalSummary: CallSummaryOutput = modelResult
-    ? {
-        ...modelResult,
-        urgent: modelResult.urgent || urgentKeywordHit !== null,
-        problem:
-          modelResult.problem ??
-          (urgentKeywordHit
-            ? `Urgent phrase mentioned in transcript ("${urgentKeywordHit}").`
-            : null),
-      }
-    : {
-        medicine_taken: 'unclear',
-        summary: null,
-        mood: null,
-        food: null,
-        problem: urgentKeywordHit
-          ? `Urgent phrase mentioned in transcript ("${urgentKeywordHit}").`
-          : null,
-        urgent: urgentKeywordHit !== null,
-      };
+  if (ai.output.stop_requested && elderUuid) {
+    await adminRest(`elders?id=eq.${encodeURIComponent(elderUuid)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        calls_paused: true,
+        paused_reason: ai.stopKeywordHit
+          ? `Elder asked to stop calls ("${ai.stopKeywordHit}").`
+          : 'Elder asked to stop future calls during check-in.',
+        paused_at: new Date().toISOString(),
+      }),
+    });
+  }
 
-  const dbOutcome = await saveCallRecord({
-    elder_id: elderId,
-    medicine_name: medicineName,
-    transcript,
-    language,
-    called_at: calledAt,
-    duration_seconds: durationSeconds,
-    attempts,
-    medicine_taken: finalSummary.medicine_taken,
-    summary: finalSummary.summary,
-    mood: finalSummary.mood,
-    food: finalSummary.food,
-    problem: finalSummary.problem,
-    urgent: finalSummary.urgent,
-    urgent_keyword_hit: urgentKeywordHit,
-    review_status: reviewStatus,
-    raw_model_error: lastError,
-    is_test_data: isTestData,
-  });
+  if (ai.output.problem_resolved && elderUuid && ownerId) {
+    await adminRest(
+      `health_issues?elder_id=eq.${encodeURIComponent(elderUuid)}&owner_id=eq.${encodeURIComponent(ownerId)}&status=eq.open`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({
+          status: 'resolved',
+          resolved_at: new Date().toISOString(),
+          resolved_call_id: callId,
+          resolution_note: 'Elder confirmed feeling better on follow-up call.',
+        }),
+      }
+    );
+  }
+
+  if (ai.output.problem && elderUuid && ownerId) {
+    await adminRest('health_issues', {
+      method: 'POST',
+      body: JSON.stringify({
+        owner_id: ownerId,
+        elder_id: elderUuid,
+        source_call_id: callId,
+        summary: ai.output.problem,
+        severity: ai.output.urgent ? 'urgent' : 'problem',
+        status: 'open',
+        reported_at: calledAt,
+      }),
+    });
+  }
+
+  if ((ai.output.urgent || ai.output.problem) && ownerId && !isTestData) {
+    await dispatchPushAlertsForOwner({
+      ownerId,
+      elderId: elderUuid,
+      payload: {
+        title: ai.output.urgent
+          ? `Urgent: Call ${elderDisplayName} now`
+          : `Check in with ${elderDisplayName}`,
+        body: ai.output.problem ?? 'Urgent concern reported.',
+        url: '/dashboard',
+        urgency: 'high',
+        kind: ai.output.urgent ? 'urgent' : 'problem',
+      },
+    });
+  }
 
   return jsonResponse(
     {
-      ok: reviewStatus === 'ready',
-      call_id: dbOutcome.id,
-      saved_to_db: dbOutcome.saved,
-      review_status: reviewStatus,
-      urgent_keyword_hit: urgentKeywordHit,
-      result: finalSummary,
-      ...(lastError ? { error: lastError } : {}),
+      ok: ai.reviewStatus === 'ready',
+      call_id: callId,
+      saved_to_db: savedToDb,
+      review_status: ai.reviewStatus,
+      urgent_keyword_hit: ai.urgentKeywordHit,
+      stop_keyword_hit: ai.stopKeywordHit,
+      result: ai.output,
+      ...(ai.rawError ? { error: ai.rawError } : {}),
     },
     200,
     corsHeaders

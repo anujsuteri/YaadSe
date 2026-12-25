@@ -62,6 +62,8 @@ export interface CallSummaryRow {
   food: string;
   problem: string | null;
   urgent?: boolean;
+  stop_requested?: boolean;
+  call_status?: string;
   review_status?: 'ready' | 'needs_review';
   transcript?: string | null;
   is_test_data?: boolean;

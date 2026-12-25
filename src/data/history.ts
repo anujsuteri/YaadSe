@@ -25,6 +25,8 @@ export interface CallHistoryRow {
   language: string;
   attempts: number;
   urgent?: boolean;
+  stop_requested?: boolean;
+  call_status?: string;
   review_status?: 'ready' | 'needs_review';
   transcript?: string | null;
   is_test_data?: boolean;

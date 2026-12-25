@@ -126,6 +126,41 @@ export function detectUrgentKeyword(transcript: string): string | null {
   return null;
 }
 
+export const STOP_REQUEST_PHRASES: readonly string[] = [
+  'stop calling',
+  "don't call me",
+  'do not call me',
+  'stop these calls',
+  'cancel these calls',
+  'unsubscribe',
+  'call mat karo',
+  'call mat karna',
+  'phone mat karo',
+  'phone mat karna',
+  'call band karo',
+  'call band kar do',
+  'calls band karo',
+  'dubara call mat',
+  'दोबारा कॉल मत',
+  'कॉल मत करो',
+  'कॉल मत करना',
+  'फोन मत करो',
+  'फ़ोन मत करो',
+  'कॉल बंद करो',
+  'कॉल बंद कर दो',
+  'परेशान मत करो',
+];
+
+export function detectStopRequestKeyword(transcript: string): string | null {
+  const normalized = transcript.toLowerCase().replace(/\s+/g, ' ');
+  for (const phrase of STOP_REQUEST_PHRASES) {
+    if (normalized.includes(phrase.toLowerCase())) {
+      return phrase;
+    }
+  }
+  return null;
+}
+
 export function extractJsonObjectString(raw: string): string {
   const trimmed = raw.trim();
   const fencedMatch = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);

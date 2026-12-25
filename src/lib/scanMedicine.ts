@@ -98,12 +98,22 @@ export async function scanMedicinePhoto(
   formData.append('file', file);
   formData.append('language', languageCode);
 
+  const { getAccessToken } = await import('./supabaseClient');
+  const accessToken = await getAccessToken();
+  if (!accessToken) {
+    return {
+      ok: false,
+      error: 'unauthorized',
+      message: 'Please sign in before scanning a medicine photo.',
+    };
+  }
+
   let response: Response;
   try {
     response = await fetch(`${supabaseUrl}/functions/v1/scan-medicine`, {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${supabaseAnonKey}`,
+        Authorization: `Bearer ${accessToken}`,
         apikey: supabaseAnonKey,
       },
       body: formData,

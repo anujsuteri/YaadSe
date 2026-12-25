@@ -193,6 +193,46 @@ Deno.serve(async (req: Request) => {
     return errorResponse('origin_not_allowed', 'Origin not allowed.', 403, corsHeaders);
   }
 
+  const authHeader = req.headers.get('authorization') ?? '';
+  const bearer = authHeader.match(/^Bearer\s+(.+)$/i)?.[1]?.trim() ?? '';
+  const supabaseUrl = Deno.env.get('SUPABASE_URL')?.trim().replace(/\/+$/, '');
+  const supabaseApiKey =
+    Deno.env.get('SUPABASE_ANON_KEY')?.trim() ||
+    Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')?.trim();
+
+  if (!supabaseUrl || !supabaseApiKey) {
+    return errorResponse(
+      'missing_secret',
+      'Authentication service is not configured for medicine scan.',
+      503,
+      corsHeaders
+    );
+  }
+  if (!bearer) {
+    return errorResponse(
+      'unauthorized',
+      'Please sign in before scanning a medicine photo.',
+      401,
+      corsHeaders
+    );
+  }
+  try {
+    const userRes = await fetch(`${supabaseUrl}/auth/v1/user`, {
+      method: 'GET',
+      headers: { apikey: supabaseApiKey, Authorization: `Bearer ${bearer}` },
+    });
+    if (!userRes.ok) {
+      return errorResponse(
+        'unauthorized',
+        'Session expired. Please sign in again to scan a medicine photo.',
+        401,
+        corsHeaders
+      );
+    }
+  } catch {
+    return errorResponse('api_error', 'Could not verify sign-in right now.', 502, corsHeaders);
+  }
+
   const sarvamApiKey = Deno.env.get('SARVAM_API_KEY')?.trim();
   if (!sarvamApiKey) {
     return errorResponse(

@@ -1,41 +1,34 @@
 import type { CallRecordRow, MedicineTakenValue } from './callSummaryLogic';
 import type { CallHistoryRow, HistoryDoseStatus } from '@/data/history';
 import type { CallSummaryRow } from '@/data/dashboard';
+import { getSupabaseClient, isSupabaseConfigured } from './supabaseClient';
+import type { CallDbRecord } from './yaadseDb';
 
-export function isSupabaseConfigured(): boolean {
-  const url = import.meta.env.VITE_SUPABASE_URL?.trim();
-  const key = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim();
-  return Boolean(url && key);
-}
+export { isSupabaseConfigured };
 
 /**
- * Fetches summarized call records from the Supabase `calls` table.
- * Returns null if Supabase env vars are not configured or the request fails.
+ * Fetches summarized call records for the signed-in family owner via Supabase RLS.
  */
-export async function fetchCallsFromSupabase(elderId = 'elder_001'): Promise<CallRecordRow[] | null> {
-  const supabaseUrl = import.meta.env.VITE_SUPABASE_URL?.trim().replace(/\/+$/, '');
-  const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim();
-  if (!supabaseUrl || !anonKey) return null;
-
-  const query = new URLSearchParams({
-    select: '*',
-    elder_id: `eq.${elderId}`,
-    order: 'called_at.desc',
-    limit: '50',
-  });
+export async function fetchCallsFromSupabase(elderId?: string): Promise<CallRecordRow[] | null> {
+  const client = getSupabaseClient();
+  if (!client) return null;
 
   try {
-    const res = await fetch(`${supabaseUrl}/rest/v1/calls?${query.toString()}`, {
-      method: 'GET',
-      headers: {
-        apikey: anonKey,
-        Authorization: `Bearer ${anonKey}`,
-        Accept: 'application/json',
-      },
-    });
-    if (!res.ok) return null;
-    const rows = (await res.json()) as unknown;
-    return Array.isArray(rows) ? (rows as CallRecordRow[]) : null;
+    let q = client
+      .from('calls')
+      .select('*')
+      .order('called_at', { ascending: false })
+      .limit(50);
+    if (elderId) {
+      if (/^[0-9a-f-]{36}$/i.test(elderId)) {
+        q = q.or(`elder_uuid.eq.${elderId},elder_id.eq.${elderId}`);
+      } else {
+        q = q.eq('elder_id', elderId);
+      }
+    }
+    const { data, error } = await q;
+    if (error || !Array.isArray(data)) return null;
+    return data as CallRecordRow[];
   } catch {
     return null;
   }
@@ -63,13 +56,15 @@ function formatCallDateParts(iso: string): {
   if (Number.isNaN(d.getTime())) {
     return { date_key: '1970-01-01', date_label: 'Unknown date', time_label: '—' };
   }
-  const date_key = d.toISOString().slice(0, 10);
+  const date_key = d.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
   const date_label = d.toLocaleDateString('en-IN', {
+    timeZone: 'Asia/Kolkata',
     weekday: 'long',
     month: 'short',
     day: 'numeric',
   });
   const time_label = d.toLocaleTimeString('en-IN', {
+    timeZone: 'Asia/Kolkata',
     hour: 'numeric',
     minute: '2-digit',
     hour12: true,
@@ -77,8 +72,10 @@ function formatCallDateParts(iso: string): {
   return { date_key, date_label, time_label };
 }
 
-export function mapCallRecordToHistoryRow(row: CallRecordRow): CallHistoryRow {
+export function mapCallRecordToHistoryRow(row: CallRecordRow | CallDbRecord): CallHistoryRow {
   const parts = formatCallDateParts(row.called_at);
+  const callStatus = 'call_status' in row ? row.call_status : 'completed';
+  const stopRequested = 'stop_requested' in row ? Boolean(row.stop_requested) : false;
   const takenLabel =
     row.medicine_taken === 'yes'
       ? 'Taken'
@@ -86,9 +83,15 @@ export function mapCallRecordToHistoryRow(row: CallRecordRow): CallHistoryRow {
         ? 'Not taken'
         : 'Unclear';
   const summaryFallback =
-    row.review_status === 'needs_review'
-      ? 'Summary needs review — open to read the call transcript.'
-      : `Medicine status: ${takenLabel}.`;
+    callStatus === 'queued'
+      ? 'Queued — waiting for concurrency slot.'
+      : callStatus === 'dialing'
+        ? 'Dialing now via Samvaad.'
+        : callStatus === 'no_answer'
+          ? 'No answer on this call attempt.'
+          : row.review_status === 'needs_review'
+            ? 'Summary needs review — open to read the call transcript.'
+            : `Medicine status: ${takenLabel}.`;
 
   return {
     id: row.id,
@@ -104,17 +107,21 @@ export function mapCallRecordToHistoryRow(row: CallRecordRow): CallHistoryRow {
     food: row.food ?? 'Not mentioned',
     problem: row.problem,
     duration_label: formatDurationLabel(row.duration_seconds),
-    language: row.language === 'hi-IN' ? 'Hindi' : row.language,
+    language: row.language === 'hi-IN' ? 'Hindi' : row.language === 'en-IN' ? 'English' : row.language,
     attempts: row.attempts,
     urgent: row.urgent,
+    stop_requested: stopRequested,
+    call_status: callStatus,
     review_status: row.review_status,
     transcript: row.transcript,
     is_test_data: row.is_test_data,
   };
 }
 
-export function mapCallRecordToLatestSummary(row: CallRecordRow): CallSummaryRow {
+export function mapCallRecordToLatestSummary(row: CallRecordRow | CallDbRecord): CallSummaryRow {
   const parts = formatCallDateParts(row.called_at);
+  const callStatus = 'call_status' in row ? row.call_status : 'completed';
+  const stopRequested = 'stop_requested' in row ? Boolean(row.stop_requested) : false;
   const takenText =
     row.medicine_taken === 'yes'
       ? 'Taken'
@@ -126,12 +133,14 @@ export function mapCallRecordToLatestSummary(row: CallRecordRow): CallSummaryRow
     elder_id: row.elder_id,
     called_at_label: parts.time_label,
     duration_label: formatDurationLabel(row.duration_seconds),
-    language: row.language === 'hi-IN' ? 'Hindi' : row.language,
+    language: row.language === 'hi-IN' ? 'Hindi' : row.language === 'en-IN' ? 'English' : row.language,
     medicine: `${row.medicine_name ?? 'Medicine check-in'} — ${takenText}`,
     mood: row.mood ?? 'Not mentioned',
     food: row.food ?? 'Not mentioned',
     problem: row.problem,
     urgent: row.urgent,
+    stop_requested: stopRequested,
+    call_status: callStatus,
     review_status: row.review_status,
     transcript: row.transcript,
     is_test_data: row.is_test_data,

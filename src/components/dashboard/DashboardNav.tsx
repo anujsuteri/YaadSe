@@ -4,6 +4,7 @@ import { HugeiconsIcon } from '@hugeicons/react';
 import { ArrowLeft01Icon } from '@hugeicons/core-free-icons';
 import { FilledIcon, type FilledIconName } from './FilledIcon';
 import { YaadSeLogo } from '../YaadSeLogo';
+import { useAuth } from '../auth/AuthContext';
 
 export type DashboardSectionId = 'today' | 'schedule' | 'history' | 'family';
 
@@ -25,6 +26,7 @@ const NAV_ENTRIES: {
 ];
 
 export function DashboardNav({ activeSection, onSelectSection }: DashboardNavProps) {
+  const { user, signOut } = useAuth();
   return (
     <>
       {/* Compact Desktop Sidebar — cream rail with premium dark active button */}
@@ -67,7 +69,18 @@ export function DashboardNav({ activeSection, onSelectSection }: DashboardNavPro
           </nav>
         </div>
 
-        <div className="pt-3 border-t border-[#141413]/8">
+        <div className="pt-3 border-t border-[#141413]/8 flex flex-col gap-1">
+          {user ? (
+            <button
+              type="button"
+              onClick={() => void signOut()}
+              className="h-9 px-2.5 rounded-lg inline-flex items-center justify-between gap-1.5 text-[12px] font-medium text-[#5E5B54] hover:text-[#141413] hover:bg-[#E2DED4]/75 transition-colors w-full whitespace-nowrap cursor-pointer"
+              title={user.email ?? 'Signed in'}
+            >
+              <span className="truncate max-w-[100px]">{user.email ?? 'Account'}</span>
+              <span className="text-[#141413]">Sign out</span>
+            </button>
+          ) : null}
           <Link
             to="/"
             className="h-9 px-2.5 rounded-lg inline-flex items-center gap-1.5 text-[12px] font-medium text-[#5E5B54] hover:text-[#141413] hover:bg-[#E2DED4]/75 transition-colors w-full whitespace-nowrap"

@@ -29,6 +29,8 @@ import { FeaturesPage } from './pages/FeaturesPage';
 import { HowItWorksPage } from './pages/HowItWorksPage';
 import { PrivacyPage } from './pages/PrivacyPage';
 import { TermsPage } from './pages/TermsPage';
+import { AuthProvider } from './components/auth/AuthContext';
+import { AuthGate } from './components/auth/AuthGate';
 
 function ScrollToTop() {
   const { pathname, hash } = useLocation();
@@ -217,22 +219,24 @@ function HomePage() {
 export default function App() {
   return (
     <MotionConfig reducedMotion="user">
-      <BrowserRouter>
-        <ScrollToTop />
-        <Routes>
-          <Route path="/" element={<HomePage />} />
-          <Route path="/features" element={<FeaturesPage />} />
-          <Route path="/how-it-works" element={<HowItWorksPage />} />
-          <Route path="/privacy" element={<PrivacyPage />} />
-          <Route path="/terms" element={<TermsPage />} />
-          <Route path="/tos" element={<Navigate to="/terms" replace />} />
-          <Route path="/dashboard" element={<DashboardPage />} />
-          <Route path="/dashboard/schedule" element={<SchedulePage />} />
-          <Route path="/dashboard/history" element={<HistoryPage />} />
-          <Route path="/dashboard/family" element={<FamilyPage />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </BrowserRouter>
+      <AuthProvider>
+        <BrowserRouter>
+          <ScrollToTop />
+          <Routes>
+            <Route path="/" element={<HomePage />} />
+            <Route path="/features" element={<FeaturesPage />} />
+            <Route path="/how-it-works" element={<HowItWorksPage />} />
+            <Route path="/privacy" element={<PrivacyPage />} />
+            <Route path="/terms" element={<TermsPage />} />
+            <Route path="/tos" element={<Navigate to="/terms" replace />} />
+            <Route path="/dashboard" element={<AuthGate><DashboardPage /></AuthGate>} />
+            <Route path="/dashboard/schedule" element={<AuthGate><SchedulePage /></AuthGate>} />
+            <Route path="/dashboard/history" element={<AuthGate><HistoryPage /></AuthGate>} />
+            <Route path="/dashboard/family" element={<AuthGate><FamilyPage /></AuthGate>} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </BrowserRouter>
+      </AuthProvider>
     </MotionConfig>
   );
 }
