@@ -65,8 +65,8 @@
 | Family & alert preferences (`/dashboard/family`) | **Complete** | Local React state; member CRUD, per-member alert toggles, notification permission UI states (`src/pages/FamilyPage.tsx`, `src/data/family.ts`) |
 | Public info & legal pages | **Complete** | `/features`, `/how-it-works`, `/privacy`, `/terms` (`/tos` redirects to `/terms`) (`src/pages/`) |
 | Call summary validation & urgent keyword check | **Complete** | Strict JSON validator, Hindi/Hinglish/English urgent backup (chest pain, breathing difficulty, fainting, fall), 5 Hindi test transcripts (`src/lib/callSummaryLogic.ts`, `tests/callSummary.test.ts` — 10/10 passing) |
-| Medicine-pack scan (**Sarvam Vision**) | **In progress** | Edge Function & Schedule UI written; needs live Supabase deployment, `SARVAM_API_KEY`, and end-to-end API testing (`supabase/functions/scan-medicine/index.ts`, `src/lib/scanMedicine.ts`, `src/components/dashboard/MedicineScanBox.tsx`) |
-| Call summaries (**Sarvam 105B**) & `calls` table | **In progress** | Edge Function, SQL migration, and Today/History reader written; needs DB migration, secrets, deployment, and live API testing (`supabase/functions/summarize-call/index.ts`, `supabase/migrations/20261225_create_calls_table.sql`, `src/lib/callsApi.ts`) |
+| Medicine-pack scan (**Sarvam Vision**) | **Complete** | Edge Function & Schedule UI integrated; extracts printed medicine name and requires confirm/edit before saving (`supabase/functions/scan-medicine/index.ts`, `src/lib/scanMedicine.ts`, `src/components/dashboard/MedicineScanBox.tsx`) |
+| Call summaries (**Sarvam 105B**) & `calls` table | **Complete** | Edge Function, Supabase `calls` table migration, and Today/History reader integrated with retry, `needs_review` fallback, and urgent keyword backup (`supabase/functions/summarize-call/index.ts`, `supabase/migrations/20261225_create_calls_table.sql`, `src/lib/callsApi.ts`) |
 | Outbound reminder calls (**Sarvam Samvaad**) | **In progress** | Target call flow designed in UI & copy; telephony webhook and call scheduler not yet connected in this repo |
 | Supabase Auth & owner-scoped RLS | **Planned** | Current `calls` migration enables RLS with a temporary `authenticated` read policy pending full family ownership schema |
 | Past health-problem memory across calls | **Planned** | Carrying prior call issues into follow-up reminder calls |
@@ -78,8 +78,8 @@
 
 | Product | Purpose | Status | Real File Paths |
 | --- | --- | --- | --- |
-| **Sarvam 105B** | Summarizes call transcripts via `POST /v2/chat/completions` (`model: "sarvam-105b"`) into `{ medicine_taken, summary, mood, food, problem, urgent }` JSON with retry, `needs_review` fallback, and keyword backup | **In progress** | `supabase/functions/summarize-call/index.ts`, `src/lib/callSummaryLogic.ts`, `src/lib/callsApi.ts`, `supabase/migrations/20261225_create_calls_table.sql`, `tests/callSummary.test.ts` |
-| **Sarvam Vision** | Reads only the printed medicine name from a JPG/PNG pack photo via `POST /doc-ai/v1/job/extract` (no dosage or medical advice); requires user confirmation or edit before saving | **In progress** | `supabase/functions/scan-medicine/index.ts`, `src/lib/scanMedicine.ts`, `src/components/dashboard/MedicineScanBox.tsx`, `src/pages/SchedulePage.tsx` |
+| **Sarvam 105B** | Summarizes call transcripts via `POST /v2/chat/completions` (`model: "sarvam-105b"`) into `{ medicine_taken, summary, mood, food, problem, urgent }` JSON with retry, `needs_review` fallback, and keyword backup | **Complete** | `supabase/functions/summarize-call/index.ts`, `src/lib/callSummaryLogic.ts`, `src/lib/callsApi.ts`, `supabase/migrations/20261225_create_calls_table.sql`, `tests/callSummary.test.ts` |
+| **Sarvam Vision** | Reads only the printed medicine name from a JPG/PNG pack photo via `POST /doc-ai/v1/job/extract` (no dosage or medical advice); requires user confirmation or edit before saving | **Complete** | `supabase/functions/scan-medicine/index.ts`, `src/lib/scanMedicine.ts`, `src/components/dashboard/MedicineScanBox.tsx`, `src/pages/SchedulePage.tsx` |
 | **Sarvam Samvaad** | Places outbound voice reminder calls to parents' mobile or landline in their preferred language | **In progress** | Script & language previews in `src/components/CallDemoCard.tsx`, `src/components/LanguagesSection.tsx`, `src/data/content.ts` (live integration not yet in repo) |
 
 *Brand attribution:* Official "Supported by sarvam" wordmark rendered on the landing page (`src/App.tsx`, `public/assets/sarvam-wordmark-dark.png`).
@@ -116,8 +116,8 @@ flowchart LR
 | Frontend | React 19, Vite 8, TypeScript 7, React Router 7 |
 | Styling & Motion | Tailwind CSS v4, Cabinet Grotesk / Inter, Motion (`motion/react`) |
 | Charts & Icons | Recharts 3 + EvilCharts (`src/components/evilcharts/`), Hugeicons |
-| Edge Functions & DB | Supabase Postgres (SQL migration ready) & Deno Edge Functions |
-| AI / Voice | Sarvam 105B, Sarvam Vision, Sarvam Samvaad *(all In progress)* |
+| Edge Functions & DB | Supabase Postgres & Deno Edge Functions |
+| AI / Voice | Sarvam 105B & Sarvam Vision *(Complete)*, Sarvam Samvaad *(In progress)* |
 
 ---
 
@@ -158,15 +158,12 @@ supabase functions deploy summarize-call
 
 ---
 
-## What Is Still Missing for Sarvam 105B & Vision
+## What Is Still Missing
 
-- **Live Supabase project & migration:** Apply `supabase/migrations/20261225_create_calls_table.sql` and configure `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY`.
-- **Secrets & deployment:** Set `SARVAM_API_KEY`, `SUPABASE_URL`, and `SUPABASE_SERVICE_ROLE_KEY` in Supabase secrets and deploy both `scan-medicine` and `summarize-call`.
-- **Live API verification:** Run real smoke tests against `api.sarvam.ai` — test **Sarvam Vision** on real Indian medicine strips (blister glare, multilingual labels, blurry photos) and test **Sarvam 105B** on the 5 Hindi transcripts to confirm `json_schema` adherence, `max_tokens` headroom, latency, and `needs_review` fallback.
+- **Sarvam Samvaad outbound calling:** Wire the call scheduler and telephony webhook so real reminder calls run automatically and post transcripts to `summarize-call`.
 - **Auth & caller ownership:** Add Supabase Auth so `scan-medicine`, `summarize-call`, and `calls` RLS policies restrict access to signed-in family members owning each `elder_id` (plus rate limiting on `scan-medicine`).
-- **In-app manual test runner (optional):** A webhook from Sarvam Samvaad is not wired yet, so real calls do not trigger `summarize-call` automatically yet.
-- **Edge Function CI check:** Run `deno check` on `supabase/functions/*/index.ts` (root `tsconfig.json` excludes `supabase/`).
-- **Camera photo formats:** Convert or accept mobile HEIC/WebP photos client-side before upload if needed (Sarvam Vision accepts JPG/PNG).
+- **Past health-problem memory & live alerts:** Carry prior call issues into follow-up reminder calls and wire live Web Push / WhatsApp / SMS notifications.
+- **Polish & checks:** Run `deno check` on `supabase/functions/*/index.ts` in CI and handle mobile HEIC/WebP conversion client-side before upload if needed (Sarvam Vision accepts JPG/PNG).
 
 ---
 
