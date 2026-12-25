@@ -456,22 +456,31 @@ export async function triggerStartCall(params: {
     return { ok: false, error: 'Please sign in first.' };
   }
 
-  const res = await fetch(`${supabaseUrl}/functions/v1/start-call`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${token}`,
-      apikey: anonKey,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      elder_id: params.elderId,
-      medicine_name: params.medicineName,
-      medicine_note: params.medicineNote ?? '',
-      child_name: params.childName,
-      preferred_language: params.preferredLanguage,
-      is_test_data: params.isTestData === true,
-    }),
-  });
+  const currentOrigin = typeof window !== 'undefined' ? window.location.origin : '';
+  let res: Response;
+  try {
+    res = await fetch(`${supabaseUrl}/functions/v1/start-call`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        apikey: anonKey,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        elder_id: params.elderId,
+        medicine_name: params.medicineName,
+        medicine_note: params.medicineNote ?? '',
+        child_name: params.childName,
+        preferred_language: params.preferredLanguage,
+        is_test_data: params.isTestData === true,
+      }),
+    });
+  } catch {
+    return {
+      ok: false,
+      error: `Could not reach the start-call Edge Function. Make sure start-call is deployed in Supabase and ${currentOrigin || 'this site URL'} is added to the ALLOWED_ORIGINS secret.`,
+    };
+  }
 
   const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
   return {
@@ -490,20 +499,30 @@ export async function triggerTestPush(elderId?: string | null): Promise<{ ok: bo
   if (!supabaseUrl || !anonKey || !token) {
     return { ok: false, sent: 0, error: 'Please sign in first.' };
   }
-  const res = await fetch(`${supabaseUrl}/functions/v1/send-push`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${token}`,
-      apikey: anonKey,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      elder_id: elderId ?? null,
-      title: 'YaadSe test alert',
-      body: 'Web Push notifications are active on this device.',
-      kind: 'test',
-    }),
-  });
+  const currentOrigin = typeof window !== 'undefined' ? window.location.origin : '';
+  let res: Response;
+  try {
+    res = await fetch(`${supabaseUrl}/functions/v1/send-push`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        apikey: anonKey,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        elder_id: elderId ?? null,
+        title: 'YaadSe test alert',
+        body: 'Web Push notifications are active on this device.',
+        kind: 'test',
+      }),
+    });
+  } catch {
+    return {
+      ok: false,
+      sent: 0,
+      error: `Could not reach the send-push Edge Function. Make sure send-push is deployed in Supabase and ${currentOrigin || 'this site URL'} is added to ALLOWED_ORIGINS.`,
+    };
+  }
   const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
   return {
     ok: res.ok && data.ok === true,

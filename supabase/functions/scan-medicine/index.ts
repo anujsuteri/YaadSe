@@ -62,14 +62,15 @@ function parseAllowedOrigins(): Set<string> {
   const list = raw
     ? raw
         .split(',')
-        .map((origin) => origin.trim())
+        .map((origin) => origin.trim().replace(/\/+$/, ''))
         .filter(Boolean)
     : ALLOWED_ORIGINS_DEFAULT;
   return new Set(list);
 }
 
 function buildCorsHeaders(origin: string | null, allowed: Set<string>): HeadersInit {
-  const allowOrigin = origin && allowed.has(origin) ? origin : '';
+  const normalized = origin ? origin.trim().replace(/\/+$/, '') : '';
+  const allowOrigin = normalized && allowed.has(normalized) ? origin! : '';
   return {
     ...(allowOrigin ? { 'Access-Control-Allow-Origin': allowOrigin } : {}),
     'Access-Control-Allow-Methods': 'POST, OPTIONS',

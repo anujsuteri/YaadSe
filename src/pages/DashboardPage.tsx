@@ -258,6 +258,11 @@ export function DashboardPage() {
           text: result.reason ?? result.error ?? 'Could not start the test call.',
         });
       }
+    } catch (err) {
+      setTestCallMessage({
+        ok: false,
+        text: err instanceof Error ? err.message : 'Could not reach the call service.',
+      });
     } finally {
       setTestCallBusy(false);
     }
