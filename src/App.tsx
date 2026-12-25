@@ -49,13 +49,13 @@ function SupportedBySarvam() {
   const [imgError, setImgError] = useState(false);
 
   return (
-    <ScrollReveal y={10} delay={0.08} className="max-w-5xl mx-auto px-4 sm:px-6">
-      <div className="pt-8 pb-2 sm:pt-10 sm:pb-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-2">
-        <span className="text-[12px] font-normal tracking-[0.01em] text-[#5E5B54]">
+    <ScrollReveal y={8} delay={0.08} className="max-w-5xl mx-auto px-4 sm:px-6">
+      <div className="pt-5 pb-1 sm:pt-6 sm:pb-2 flex flex-wrap items-center justify-center gap-x-2 gap-y-1.5">
+        <span className="text-[10.5px] sm:text-[11px] font-normal tracking-[0.015em] text-[#5E5B54]">
           Supported by
         </span>
         {imgError ? (
-          <span className="text-[15px] font-medium tracking-[-0.02em] text-[#141413]">
+          <span className="text-[12.5px] font-medium tracking-[-0.02em] text-[#141413]">
             sarvam
           </span>
         ) : (
@@ -64,7 +64,7 @@ function SupportedBySarvam() {
             alt="Sarvam"
             referrerPolicy="no-referrer"
             onError={() => setImgError(true)}
-            className="h-[14px] sm:h-[16px] w-auto object-contain block"
+            className="h-[11px] sm:h-[12.5px] w-auto object-contain block opacity-90"
           />
         )}
       </div>
