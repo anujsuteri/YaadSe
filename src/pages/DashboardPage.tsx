@@ -23,6 +23,10 @@ import { DashboardWeeklyChart } from '@/components/dashboard/DashboardWeeklyChar
 import { DashboardSkeleton } from '@/components/dashboard/DashboardSkeleton';
 import { FilledIcon } from '@/components/dashboard/FilledIcon';
 import { ScrollReveal } from '@/components/Reveal';
+import {
+  fetchCallsFromSupabase,
+  mapCallRecordToLatestSummary,
+} from '@/lib/callsApi';
 
 const VIEW_MODES: { id: DashboardViewMode; label: string }[] = [
   { id: 'alerts', label: 'With alerts' },
@@ -36,15 +40,32 @@ export function DashboardPage() {
   const [viewMode, setViewMode] = useState<DashboardViewMode>('alerts');
   const [activeSection, setActiveSection] = useState<DashboardSectionId>('today');
   const [notifOpen, setNotifOpen] = useState(false);
+  const [liveLatestCall, setLiveLatestCall] = useState<DashboardSnapshot['latest_call']>(null);
   const bellRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
 
-  const snapshot: DashboardSnapshot =
+  useEffect(() => {
+    let active = true;
+    void fetchCallsFromSupabase('elder_001').then((rows) => {
+      if (!active || !rows || rows.length === 0) return;
+      setLiveLatestCall(mapCallRecordToLatestSummary(rows[0]));
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const baseSnapshot: DashboardSnapshot =
     viewMode === 'all_good'
       ? DASHBOARD_SNAPSHOT_ALL_GOOD
       : viewMode === 'empty'
         ? DASHBOARD_SNAPSHOT_EMPTY
         : DASHBOARD_SNAPSHOT_ALERTS;
+
+  const snapshot: DashboardSnapshot =
+    viewMode === 'alerts' && liveLatestCall
+      ? { ...baseSnapshot, latest_call: liveLatestCall }
+      : baseSnapshot;
 
   const isLoading = viewMode === 'loading';
   const isError = viewMode === 'error';
@@ -103,12 +124,22 @@ export function DashboardPage() {
         } attention.`
       : `All good right now. ${snapshot.elder.display_name} is on track today.`;
 
+  const isUrgentCall = Boolean(snapshot.latest_call?.urgent);
+  const isNeedsReviewCall = snapshot.latest_call?.review_status === 'needs_review';
   const callNeedsAttention = Boolean(
-    alertCount > 0 || snapshot.latest_call?.problem
+    isUrgentCall || isNeedsReviewCall || alertCount > 0 || snapshot.latest_call?.problem
   );
 
   const callCardReason = (() => {
     const latest = snapshot.latest_call;
+    if (latest?.urgent) {
+      return `Urgent concern from latest call (${latest.called_at_label}): ${
+        latest.problem ?? 'Please check on them immediately.'
+      }`;
+    }
+    if (latest?.review_status === 'needs_review') {
+      return `Latest call (${latest.called_at_label}) needs manual review. Open History to read the transcript.`;
+    }
     if (latest?.problem) {
       return `From latest call (${latest.called_at_label}): ${latest.problem}`;
     }
@@ -121,15 +152,19 @@ export function DashboardPage() {
     return `No call summary recorded yet for ${snapshot.elder.display_name}.`;
   })();
 
-  const callCardHeadline = callNeedsAttention
-    ? `Call ${snapshot.elder.display_name}`
-    : `Say hello to ${snapshot.elder.display_name}`;
+  const callCardHeadline = isUrgentCall
+    ? `Call ${snapshot.elder.display_name} now`
+    : callNeedsAttention
+      ? `Call ${snapshot.elder.display_name}`
+      : `Say hello to ${snapshot.elder.display_name}`;
 
-  const callCardSubnote = callNeedsAttention
-    ? `YaadSe does not replace your call — hear how ${snapshot.elder.display_name} is doing yourself.`
-    : snapshot.latest_call
-      ? `Everything looks steady today. A friendly call using what came up in the check-in makes a big difference.`
-      : `Whenever you have a free minute, a quick call lets ${snapshot.elder.display_name} hear your voice.`;
+  const callCardSubnote = isUrgentCall
+    ? 'Call directly right away. In a medical emergency, dial 112.'
+    : callNeedsAttention
+      ? `YaadSe does not replace your call — hear how ${snapshot.elder.display_name} is doing yourself.`
+      : snapshot.latest_call
+        ? `Everything looks steady today. A friendly call using what came up in the check-in makes a big difference.`
+        : `Whenever you have a free minute, a quick call lets ${snapshot.elder.display_name} hear your voice.`;
 
   return (
     <div className="dashboard-theme min-h-screen flex flex-col lg:flex-row">
@@ -400,16 +435,27 @@ export function DashboardPage() {
                     }`}
                   />
                   <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                    <div className="flex flex-wrap items-center gap-2">
                       <h2
                         id="call-elder-heading"
                         className="text-[16px] font-medium text-[#141413] leading-snug"
                       >
                         {callCardHeadline}
                       </h2>
-                      <span className="text-[11px] font-medium text-[#5E5B54]">
-                        {callNeedsAttention ? 'Check-in suggested' : 'Friendly call idea'}
-                      </span>
+                      {isUrgentCall ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#FF7850] text-[#141413] text-[11px] font-medium">
+                          <FilledIcon name="alert" size={11} className="text-[#141413]" />
+                          <span>Urgent</span>
+                        </span>
+                      ) : isNeedsReviewCall ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#CFBD3D]/40 text-[#141413] text-[11px] font-medium">
+                          <span>Needs review</span>
+                        </span>
+                      ) : (
+                        <span className="text-[11px] font-medium text-[#5E5B54]">
+                          {callNeedsAttention ? 'Check-in suggested' : 'Friendly call idea'}
+                        </span>
+                      )}
                     </div>
                     <p className="mt-1 text-[13px] text-[#141413] leading-snug">
                       {callCardReason}
@@ -602,12 +648,31 @@ export function DashboardPage() {
                     className="lg:col-span-5 rounded-2xl yaadse-card-sand p-4 sm:p-5"
                   >
                     <div className="mb-3">
-                      <h2
-                        id="summary-heading"
-                        className="text-[15.5px] font-medium text-[#141413] leading-snug"
-                      >
-                        Latest call summary
-                      </h2>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h2
+                          id="summary-heading"
+                          className="text-[15.5px] font-medium text-[#141413] leading-snug"
+                        >
+                          Latest call summary
+                        </h2>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {snapshot.latest_call.urgent ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#FF7850] text-[#141413] text-[10.5px] font-medium">
+                              Urgent
+                            </span>
+                          ) : null}
+                          {snapshot.latest_call.review_status === 'needs_review' ? (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#CFBD3D]/40 text-[#141413] text-[10.5px] font-medium">
+                              Needs review
+                            </span>
+                          ) : null}
+                          {snapshot.latest_call.is_test_data ? (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#ECE9E1] text-[#35332E] text-[10.5px] font-medium">
+                              Test data
+                            </span>
+                          ) : null}
+                        </div>
+                      </div>
                       <p className="text-[11.5px] text-[#5E5B54] mt-0.5 tabular-nums">
                         {snapshot.latest_call.called_at_label} ·{' '}
                         {snapshot.latest_call.duration_label} ·{' '}

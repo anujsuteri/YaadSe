@@ -18,6 +18,10 @@ import { StatusBadge } from '@/components/StatusBadge';
 import { DashboardNav } from '@/components/dashboard/DashboardNav';
 import { FilledIcon } from '@/components/dashboard/FilledIcon';
 import { ScrollReveal } from '@/components/Reveal';
+import {
+  fetchCallsFromSupabase,
+  mapCallRecordToHistoryRow,
+} from '@/lib/callsApi';
 
 const INITIAL_PAGE_SIZE = 6;
 const PAGE_STEP = 6;
@@ -49,8 +53,24 @@ function CallDetailContent({
     <div className="flex flex-col gap-3">
       <div className="flex items-start justify-between gap-2.5 pb-2.5 border-b border-[#141413]/8">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2 mb-1">
+          <div className="flex flex-wrap items-center gap-1.5 mb-1">
             <StatusBadge status={call.status} size="sm" />
+            {call.urgent ? (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#FF7850] text-[#141413] text-[10.5px] font-medium">
+                <FilledIcon name="alert" size={10} className="text-[#141413]" />
+                <span>Urgent</span>
+              </span>
+            ) : null}
+            {call.review_status === 'needs_review' ? (
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#CFBD3D]/40 text-[#141413] text-[10.5px] font-medium">
+                Needs review
+              </span>
+            ) : null}
+            {call.is_test_data ? (
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#ECE9E1] text-[#35332E] text-[10.5px] font-medium">
+                Test data
+              </span>
+            ) : null}
             <span className="text-[11.5px] text-[#5E5B54] tabular-nums">
               {call.attempts} {call.attempts === 1 ? 'attempt' : 'attempts'} ·{' '}
               {call.duration_label}
@@ -123,6 +143,17 @@ function CallDetailContent({
           </dd>
         </div>
       </dl>
+
+      {call.transcript ? (
+        <div className="pt-2 border-t border-[#141413]/8">
+          <p className="text-[11px] font-medium text-[#5E5B54] mb-1">
+            Call transcript{call.is_test_data ? ' (test data)' : ''}
+          </p>
+          <p className="rounded-xl bg-[#F3F1EB] p-2.5 text-[12px] text-[#141413] whitespace-pre-line leading-relaxed">
+            {call.transcript}
+          </p>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -132,12 +163,29 @@ export function HistoryPage() {
   const [filter, setFilter] = useState<HistoryFilter>('all');
   const [visibleCount, setVisibleCount] = useState<number>(INITIAL_PAGE_SIZE);
   const [selectedCallId, setSelectedCallId] = useState<string | null>(null);
+  const [liveCalls, setLiveCalls] = useState<CallHistoryRow[]>([]);
 
   const mobileCloseRef = useRef<HTMLButtonElement>(null);
   const lastTriggerRef = useRef<HTMLButtonElement | null>(null);
 
+  useEffect(() => {
+    let active = true;
+    void fetchCallsFromSupabase('elder_001').then((rows) => {
+      if (!active || !rows) return;
+      setLiveCalls(rows.map(mapCallRecordToHistoryRow));
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const allCalls = useMemo(() => {
+    if (liveCalls.length === 0) return SAMPLE_CALL_HISTORY;
+    return [...liveCalls, ...SAMPLE_CALL_HISTORY];
+  }, [liveCalls]);
+
   const sourceRows: CallHistoryRow[] =
-    viewMode === 'empty' || viewMode === 'no_results' ? [] : SAMPLE_CALL_HISTORY;
+    viewMode === 'empty' || viewMode === 'no_results' ? [] : allCalls;
 
   const filteredRows = useMemo(() => {
     if (viewMode === 'no_results') return [];
@@ -147,7 +195,12 @@ export function HistoryPage() {
       );
     }
     if (filter === 'problems') {
-      return sourceRows.filter((row) => row.problem !== null);
+      return sourceRows.filter(
+        (row) =>
+          row.urgent === true ||
+          row.review_status === 'needs_review' ||
+          row.problem !== null
+      );
     }
     return sourceRows;
   }, [sourceRows, filter, viewMode]);
@@ -162,7 +215,7 @@ export function HistoryPage() {
 
   const selectedCall =
     viewMode === 'default' && selectedCallId
-      ? SAMPLE_CALL_HISTORY.find((row) => row.id === selectedCallId) ?? null
+      ? allCalls.find((row) => row.id === selectedCallId) ?? null
       : null;
 
   useEffect(() => {
@@ -458,12 +511,28 @@ export function HistoryPage() {
                               <p className="text-[12px] text-[#5E5B54] line-clamp-1">
                                 {call.one_line_summary}
                               </p>
-                              {call.problem ? (
-                                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#B93A18] whitespace-nowrap shrink-0">
-                                  <FilledIcon name="alert" size={11} className="text-[#B93A18]" />
-                                  <span>Problem</span>
-                                </span>
-                              ) : null}
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                {call.is_test_data ? (
+                                  <span className="px-1.5 py-0.5 rounded-full bg-[#ECE9E1] text-[#35332E] text-[10.5px] font-medium whitespace-nowrap">
+                                    Test data
+                                  </span>
+                                ) : null}
+                                {call.urgent ? (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#FF7850] text-[#141413] text-[10.5px] font-medium whitespace-nowrap">
+                                    <FilledIcon name="alert" size={10} className="text-[#141413]" />
+                                    <span>Urgent</span>
+                                  </span>
+                                ) : call.review_status === 'needs_review' ? (
+                                  <span className="px-2 py-0.5 rounded-full bg-[#CFBD3D]/40 text-[#141413] text-[10.5px] font-medium whitespace-nowrap">
+                                    Needs review
+                                  </span>
+                                ) : call.problem ? (
+                                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#B93A18] whitespace-nowrap">
+                                    <FilledIcon name="alert" size={11} className="text-[#B93A18]" />
+                                    <span>Problem</span>
+                                  </span>
+                                ) : null}
+                              </div>
                             </div>
                           </button>
                         );

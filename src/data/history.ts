@@ -24,6 +24,10 @@ export interface CallHistoryRow {
   duration_label: string;
   language: string;
   attempts: number;
+  urgent?: boolean;
+  review_status?: 'ready' | 'needs_review';
+  transcript?: string | null;
+  is_test_data?: boolean;
 }
 
 export const SAMPLE_CALL_HISTORY: CallHistoryRow[] = [

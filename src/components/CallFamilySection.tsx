@@ -17,7 +17,7 @@ export function CallFamilySection() {
           <ScrollReveal className="lg:col-span-5">
             <div className="inline-flex items-center gap-2 text-[11.5px] font-medium uppercase tracking-[0.08em] text-[#5E5B54] mb-3">
               <span aria-hidden="true" className="w-2 h-2 rounded-full bg-[#FF7850]" />
-              <span>Call Family More</span>
+              <span>Open Initiative</span>
             </div>
 
             <h2

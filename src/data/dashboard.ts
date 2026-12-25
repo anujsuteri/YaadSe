@@ -61,6 +61,10 @@ export interface CallSummaryRow {
   mood: string;
   food: string;
   problem: string | null;
+  urgent?: boolean;
+  review_status?: 'ready' | 'needs_review';
+  transcript?: string | null;
+  is_test_data?: boolean;
 }
 
 export interface WeeklyAdherenceRow {

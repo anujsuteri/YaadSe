@@ -17,6 +17,7 @@ import {
 } from '@/data/schedule';
 import { DashboardNav } from '@/components/dashboard/DashboardNav';
 import { FilledIcon } from '@/components/dashboard/FilledIcon';
+import { MedicineScanBox } from '@/components/dashboard/MedicineScanBox';
 import { ScrollReveal } from '@/components/Reveal';
 
 type SaveStatus = 'idle' | 'saving' | 'success' | 'error';
@@ -47,6 +48,12 @@ export function SchedulePage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [medForm, setMedForm] = useState<MedicineFormState>(EMPTY_MED_FORM);
   const [medError, setMedError] = useState<string>('');
+  const [scanReview, setScanReview] = useState<{
+    originalName: string;
+    confirmed: boolean;
+    confidence: number | null;
+  } | null>(null);
+  const [scanBoxKey, setScanBoxKey] = useState(0);
 
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
@@ -63,6 +70,8 @@ export function SchedulePage() {
     setEditingId(null);
     setMedForm(EMPTY_MED_FORM);
     setMedError('');
+    setScanReview(null);
+    setScanBoxKey((prev) => prev + 1);
     setFormOpen(true);
     setConfirmDeleteId(null);
   };
@@ -75,6 +84,8 @@ export function SchedulePage() {
       note: med.note,
     });
     setMedError('');
+    setScanReview(null);
+    setScanBoxKey((prev) => prev + 1);
     setFormOpen(true);
     setConfirmDeleteId(null);
   };
@@ -83,6 +94,7 @@ export function SchedulePage() {
     setFormOpen(false);
     setEditingId(null);
     setMedError('');
+    setScanReview(null);
   };
 
   const updateTimeSlot = (index: number, value: string) => {
@@ -111,6 +123,15 @@ export function SchedulePage() {
     const trimmedName = medForm.medicine_name.trim();
     if (!trimmedName) {
       setMedError('Please enter a medicine name.');
+      return;
+    }
+
+    if (
+      scanReview &&
+      !scanReview.confirmed &&
+      trimmedName === scanReview.originalName.trim()
+    ) {
+      setMedError('Please confirm or edit the scanned medicine name before saving.');
       return;
     }
 
@@ -433,6 +454,24 @@ export function SchedulePage() {
                   </p>
                 ) : null}
 
+                <MedicineScanBox
+                  key={scanBoxKey}
+                  elderLanguage={language}
+                  onScanSuccess={(medicineName, confidence) => {
+                    setMedForm((prev) => ({ ...prev, medicine_name: medicineName }));
+                    setScanReview({
+                      originalName: medicineName,
+                      confirmed: false,
+                      confidence,
+                    });
+                    setMedError('');
+                  }}
+                  onClearScan={() => {
+                    setScanReview(null);
+                    setMedError('');
+                  }}
+                />
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="flex flex-col gap-1">
                     <label htmlFor="med-name" className="text-[12px] font-medium text-[#141413]">
@@ -446,9 +485,44 @@ export function SchedulePage() {
                         setMedForm((prev) => ({ ...prev, medicine_name: e.target.value }));
                         if (medError) setMedError('');
                       }}
+                      aria-describedby={scanReview ? 'med-scan-review' : undefined}
                       placeholder="For example, Vitamin D3 1000 IU"
-                      className="h-9 px-3 rounded-lg bg-[#FFFFFF] border border-[#141413]/12 text-[13px] text-[#141413] placeholder:text-[#5E5B54]/70"
+                      className={`h-9 px-3 rounded-lg bg-[#FFFFFF] border text-[13px] text-[#141413] placeholder:text-[#5E5B54]/70 ${
+                        scanReview &&
+                        !scanReview.confirmed &&
+                        medForm.medicine_name.trim() === scanReview.originalName.trim()
+                          ? 'border-[#1E5C99]'
+                          : 'border-[#141413]/12'
+                      }`}
                     />
+                    {scanReview ? (
+                      medForm.medicine_name.trim() !== scanReview.originalName.trim() ? (
+                        <p
+                          id="med-scan-review"
+                          className="mt-1 text-[11.5px] text-[#1E5C99] font-medium"
+                        >
+                          Edited from scan ({scanReview.originalName}) — ready to save.
+                        </p>
+                      ) : (
+                        <label
+                          id="med-scan-review"
+                          className="mt-1.5 min-h-[32px] inline-flex items-center gap-2 text-[12px] text-[#141413] cursor-pointer"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={scanReview.confirmed}
+                            onChange={(e) => {
+                              setScanReview((prev) =>
+                                prev ? { ...prev, confirmed: e.target.checked } : prev
+                              );
+                              if (medError) setMedError('');
+                            }}
+                            className="w-4 h-4 accent-[#141413] cursor-pointer shrink-0"
+                          />
+                          <span>I checked this medicine name against the pack</span>
+                        </label>
+                      )
+                    ) : null}
                   </div>
 
                   <div className="flex flex-col gap-1">
