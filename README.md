@@ -78,4 +78,5 @@ npm run build     # Production build
 
 ## Team
 
-`TODO: Add name, role, and GitHub / X link`
+**Anuj Suteri** — [GitHub](https://github.com/anujsuteri) · [X](https://x.com/anujsuteri)
+
