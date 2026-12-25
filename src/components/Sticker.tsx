@@ -31,7 +31,7 @@ export function Sticker({
 }: StickerProps) {
   return (
     <div
-      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-medium tracking-tight shadow-[0_8px_20px_rgba(20,20,19,0.12)] select-none whitespace-nowrap ${TONE_CLASSES[tone]} ${ROTATE_CLASSES[rotation]} ${className}`}
+      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11.5px] font-medium tracking-tight border border-[#141413]/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_10px_22px_-8px_rgba(20,20,19,0.28)] select-none whitespace-nowrap ${TONE_CLASSES[tone]} ${ROTATE_CLASSES[rotation]} ${className}`}
     >
       {icon ? (
         <HugeiconsIcon icon={icon} size={13} strokeWidth={1.9} aria-hidden="true" />

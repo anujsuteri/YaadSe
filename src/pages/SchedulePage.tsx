@@ -4,15 +4,7 @@ import { HugeiconsIcon } from '@hugeicons/react';
 import {
   ArrowLeft01Icon,
   PlusSignIcon,
-  Edit02Icon,
-  Delete02Icon,
-  Clock01Icon,
-  Medicine02Icon,
-  CheckmarkCircle02Icon,
-  Alert02Icon,
   TranslateIcon,
-  UserIcon,
-  TelephoneIcon,
   Cancel01Icon,
 } from '@hugeicons/core-free-icons';
 import { LANGUAGES } from '@/data/content';
@@ -24,6 +16,7 @@ import {
   type MedicineScheduleRow,
 } from '@/data/schedule';
 import { DashboardNav } from '@/components/dashboard/DashboardNav';
+import { FilledIcon } from '@/components/dashboard/FilledIcon';
 
 type SaveStatus = 'idle' | 'saving' | 'success' | 'error';
 
@@ -49,16 +42,13 @@ export function SchedulePage() {
 
   const [elderErrors, setElderErrors] = useState<{ name?: string; phone?: string }>({});
 
-  // Inline medicine add/edit form
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [medForm, setMedForm] = useState<MedicineFormState>(EMPTY_MED_FORM);
   const [medError, setMedError] = useState<string>('');
 
-  // In-page delete confirmation
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
-  // Save state
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
   const [saveMessage, setSaveMessage] = useState<string>('');
 
@@ -223,7 +213,7 @@ export function SchedulePage() {
     <div className="dashboard-theme min-h-screen flex flex-col lg:flex-row">
       <a
         href="#schedule-main"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:rounded-full focus:bg-[#141413] focus:text-[#F3F1EB] focus:text-[14px]"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-3.5 focus:py-2 focus:rounded-full focus:bg-[#141413] focus:text-[#F3F1EB] focus:text-[12.5px]"
       >
         Skip to schedule content
       </a>
@@ -233,30 +223,30 @@ export function SchedulePage() {
       <div className="flex-1 min-w-0 flex flex-col relative overflow-x-clip">
         <div
           aria-hidden="true"
-          className="hidden lg:block absolute top-20 right-0 w-40 h-24 ruled-lines-subtle pointer-events-none"
+          className="hidden lg:block absolute top-16 right-0 w-40 h-20 ruled-lines-subtle pointer-events-none"
         />
 
-        {/* Header matching landing page proportions */}
-        <header className="sticky top-0 z-30 bg-[#F3F1EB]/92 backdrop-blur-md border-b border-[#141413]/8">
-          <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2 min-w-0">
+        {/* Slim header matched to landing page h-14 */}
+        <header className="sticky top-0 z-30 bg-[#F3F1EB]/88 backdrop-blur-md border-b border-[#141413]/7">
+          <div className="max-w-4xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-1.5 min-w-0">
               <Link
                 to="/dashboard"
                 aria-label="Back to Today dashboard"
-                className="lg:hidden w-11 h-11 -ml-2 rounded-full inline-flex items-center justify-center text-[#141413] hover:bg-[#E8E5DC] transition-colors shrink-0"
+                className="lg:hidden w-9 h-9 -ml-2 rounded-full inline-flex items-center justify-center text-[#141413] hover:bg-[#E6E3DA] transition-colors shrink-0"
               >
                 <HugeiconsIcon
                   icon={ArrowLeft01Icon}
-                  size={19}
-                  strokeWidth={1.8}
+                  size={17}
+                  strokeWidth={2}
                   aria-hidden="true"
                 />
               </Link>
               <div className="min-w-0">
-                <h1 className="text-[20px] sm:text-[24px] leading-tight text-[#141413] truncate">
+                <h1 className="text-[16px] sm:text-[17px] leading-tight text-[#141413] font-medium truncate">
                   Schedule
                 </h1>
-                <p className="text-[13px] text-[#5E5B54] leading-tight truncate">
+                <p className="text-[11.5px] text-[#5E5B54] leading-tight truncate">
                   Set up daily medicine calls · Sample data
                 </p>
               </div>
@@ -265,9 +255,9 @@ export function SchedulePage() {
             <button
               type="button"
               onClick={openAddForm}
-              className="min-h-[44px] px-4 rounded-full bg-[#141413] text-[#F3F1EB] text-[13px] font-medium inline-flex items-center justify-center gap-1.5 hover:bg-[#2E2D2A] active:scale-[0.98] transition-[background-color,transform] whitespace-nowrap shrink-0 cursor-pointer"
+              className="h-9 px-3.5 rounded-full yaadse-btn-dark text-[12px] font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <HugeiconsIcon icon={PlusSignIcon} size={15} strokeWidth={2} aria-hidden="true" />
+              <HugeiconsIcon icon={PlusSignIcon} size={13} strokeWidth={2.2} aria-hidden="true" />
               <span>Add medicine</span>
             </button>
           </div>
@@ -275,30 +265,29 @@ export function SchedulePage() {
 
         <main
           id="schedule-main"
-          className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-5 pb-24 lg:pt-7 lg:pb-12 flex flex-col gap-5"
+          className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 pt-4 pb-20 lg:pt-5 lg:pb-10 flex flex-col gap-3.5"
         >
-          {/* Live Summary Banner framed with locked Coral-to-Sky ring */}
+          {/* Live Summary Banner framed with sunset coral-to-sky gradient */}
           <section
             aria-live="polite"
             aria-label="Daily call summary"
-            className="ref-frame-gradient rounded-2xl p-[6px]"
+            className="ref-frame-gradient rounded-2xl p-[5px]"
           >
-            <div className="rounded-[12px] bg-[#FFFFFF] px-4 py-4 sm:px-6 sm:py-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
-              <div className="flex items-center gap-3 min-w-0">
-                <span className="w-9 h-9 rounded-xl bg-[#CFBD3D] text-[#141413] inline-flex items-center justify-center shrink-0">
-                  <HugeiconsIcon icon={Clock01Icon} size={18} strokeWidth={1.9} aria-hidden="true" />
-                </span>
+            <div className="rounded-[12px] yaadse-card px-4 py-3.5 sm:px-5 sm:py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <FilledIcon name="clock" size={18} className="text-[#917F08]" />
                 <div className="min-w-0">
-                  <p className="text-[19px] sm:text-[22px] font-normal text-[#141413] leading-snug tabular-nums">
+                  <p className="text-[17px] sm:text-[19px] font-normal text-[#141413] leading-snug tabular-nums">
                     {summaryLabel}
                   </p>
-                  <p className="text-[14px] text-[#5E5B54] truncate">
-                    {elderName.trim() || 'Elder'} · {language} voice calls · Sample data
+                  <p className="text-[12px] text-[#5E5B54] truncate">
+                    {elderName.trim() || 'Elder'} · {language} voice calls · {medicines.length}{' '}
+                    {medicines.length === 1 ? 'medicine' : 'medicines'}
                   </p>
                 </div>
               </div>
-              <span className="text-[13px] font-medium text-[#141413] bg-[#EAE7DF] px-3 py-1 rounded-full self-start sm:self-center whitespace-nowrap tabular-nums">
-                {medicines.length} {medicines.length === 1 ? 'medicine' : 'medicines'}
+              <span className="text-[11.5px] text-[#5E5B54] self-start sm:self-center whitespace-nowrap">
+                Sample data
               </span>
             </div>
           </section>
@@ -306,22 +295,22 @@ export function SchedulePage() {
           {/* Elder Details Card */}
           <section
             aria-labelledby="elder-details-heading"
-            className="rounded-2xl bg-[#FFFFFF] border border-[#141413]/8 p-5 sm:p-6"
+            className="rounded-2xl yaadse-card p-4 sm:p-5"
           >
             <h2
               id="elder-details-heading"
-              className="text-[20px] font-normal text-[#141413] mb-4"
+              className="text-[15.5px] font-medium text-[#141413] mb-3"
             >
               Elder details
             </h2>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              <div className="flex flex-col gap-1.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              <div className="flex flex-col gap-1">
                 <label
                   htmlFor="elder-name"
-                  className="text-[14px] font-medium text-[#141413] inline-flex items-center gap-1.5"
+                  className="text-[12px] font-medium text-[#141413] inline-flex items-center gap-1.5"
                 >
-                  <HugeiconsIcon icon={UserIcon} size={14} strokeWidth={1.8} aria-hidden="true" />
+                  <FilledIcon name="user" size={12} className="text-[#5E5B54]" />
                   <span>Name</span>
                 </label>
                 <input
@@ -337,23 +326,23 @@ export function SchedulePage() {
                   aria-invalid={Boolean(elderErrors.name)}
                   aria-describedby={elderErrors.name ? 'elder-name-error' : undefined}
                   placeholder="Kamala Devi (Amma)"
-                  className={`min-h-[46px] px-3.5 rounded-xl bg-[#F3F1EB] border text-[15px] text-[#141413] placeholder:text-[#5E5B54]/70 ${
-                    elderErrors.name ? 'border-[#9E3213]' : 'border-[#141413]/12'
+                  className={`h-9 px-3 rounded-lg yaadse-well text-[13px] text-[#141413] placeholder:text-[#5E5B54]/70 ${
+                    elderErrors.name ? '!border-[#9E3213]' : ''
                   }`}
                 />
                 {elderErrors.name ? (
-                  <p id="elder-name-error" className="text-[13px] text-[#8F2D14]">
+                  <p id="elder-name-error" className="text-[11.5px] text-[#8F2D14]">
                     {elderErrors.name}
                   </p>
                 ) : null}
               </div>
 
-              <div className="flex flex-col gap-1.5">
+              <div className="flex flex-col gap-1">
                 <label
                   htmlFor="elder-phone"
-                  className="text-[14px] font-medium text-[#141413] inline-flex items-center gap-1.5"
+                  className="text-[12px] font-medium text-[#141413] inline-flex items-center gap-1.5"
                 >
-                  <HugeiconsIcon icon={TelephoneIcon} size={14} strokeWidth={1.8} aria-hidden="true" />
+                  <FilledIcon name="phone" size={12} className="text-[#5E5B54]" />
                   <span>Phone (+91)</span>
                 </label>
                 <input
@@ -369,34 +358,34 @@ export function SchedulePage() {
                   aria-invalid={Boolean(elderErrors.phone)}
                   aria-describedby={elderErrors.phone ? 'elder-phone-error' : 'elder-phone-hint'}
                   placeholder="+91 98765 43210"
-                  className={`min-h-[46px] px-3.5 rounded-xl bg-[#F3F1EB] border text-[15px] text-[#141413] placeholder:text-[#5E5B54]/70 tabular-nums ${
-                    elderErrors.phone ? 'border-[#9E3213]' : 'border-[#141413]/12'
+                  className={`h-9 px-3 rounded-lg yaadse-well text-[13px] text-[#141413] placeholder:text-[#5E5B54]/70 tabular-nums ${
+                    elderErrors.phone ? '!border-[#9E3213]' : ''
                   }`}
                 />
                 {elderErrors.phone ? (
-                  <p id="elder-phone-error" className="text-[13px] text-[#8F2D14]">
+                  <p id="elder-phone-error" className="text-[11.5px] text-[#8F2D14]">
                     {elderErrors.phone}
                   </p>
                 ) : (
-                  <p id="elder-phone-hint" className="text-[12px] text-[#5E5B54]">
+                  <p id="elder-phone-hint" className="text-[11px] text-[#5E5B54]">
                     Any Indian mobile or +91 number
                   </p>
                 )}
               </div>
 
-              <div className="flex flex-col gap-1.5 sm:col-span-2 lg:col-span-1">
+              <div className="flex flex-col gap-1 sm:col-span-2 lg:col-span-1">
                 <label
                   htmlFor="elder-language"
-                  className="text-[14px] font-medium text-[#141413] inline-flex items-center gap-1.5"
+                  className="text-[12px] font-medium text-[#141413] inline-flex items-center gap-1.5"
                 >
-                  <HugeiconsIcon icon={TranslateIcon} size={14} strokeWidth={1.8} aria-hidden="true" />
+                  <HugeiconsIcon icon={TranslateIcon} size={12} strokeWidth={2} aria-hidden="true" className="text-[#5E5B54]" />
                   <span>Call language</span>
                 </label>
                 <select
                   id="elder-language"
                   value={language}
                   onChange={(e) => setLanguage(e.target.value)}
-                  className="min-h-[46px] px-3.5 rounded-xl bg-[#F3F1EB] border border-[#141413]/12 text-[15px] text-[#141413]"
+                  className="h-9 px-3 rounded-lg yaadse-well text-[13px] text-[#141413]"
                 >
                   {LANGUAGES.map((lang) => (
                     <option key={lang.id} value={lang.name}>
@@ -412,12 +401,12 @@ export function SchedulePage() {
           {formOpen ? (
             <section
               aria-labelledby="med-form-heading"
-              className="rounded-2xl bg-[#E8E5DC] border border-[#141413]/10 p-5 sm:p-6"
+              className="rounded-2xl yaadse-card-sand p-4 sm:p-5"
             >
-              <div className="flex items-center justify-between gap-2 mb-4">
+              <div className="flex items-center justify-between gap-2 mb-3">
                 <h2
                   id="med-form-heading"
-                  className="text-[19px] font-normal text-[#141413]"
+                  className="text-[15px] font-medium text-[#141413]"
                 >
                   {editingId ? 'Edit medicine' : 'Add medicine'}
                 </h2>
@@ -425,26 +414,26 @@ export function SchedulePage() {
                   type="button"
                   onClick={closeMedForm}
                   aria-label="Close medicine form"
-                  className="w-11 h-11 -mr-2 rounded-full inline-flex items-center justify-center text-[#141413] hover:bg-[#FFFFFF]/70 transition-colors cursor-pointer"
+                  className="w-8 h-8 -mr-1 rounded-full inline-flex items-center justify-center text-[#141413] hover:bg-[#FFFFFF]/70 transition-colors cursor-pointer"
                 >
-                  <HugeiconsIcon icon={Cancel01Icon} size={18} strokeWidth={1.8} aria-hidden="true" />
+                  <HugeiconsIcon icon={Cancel01Icon} size={15} strokeWidth={2} aria-hidden="true" />
                 </button>
               </div>
 
-              <form onSubmit={handleSaveMedicine} noValidate className="flex flex-col gap-4">
+              <form onSubmit={handleSaveMedicine} noValidate className="flex flex-col gap-3">
                 {medError ? (
                   <p
                     role="alert"
-                    className="rounded-xl bg-[#FF7850]/22 border border-[#FF7850] text-[#141413] px-3.5 py-2.5 text-[14px] font-medium flex items-center gap-2"
+                    className="rounded-lg bg-[#FF7850]/20 border border-[#FF7850]/80 text-[#141413] px-3 py-2 text-[12.5px] font-medium flex items-center gap-2"
                   >
-                    <HugeiconsIcon icon={Alert02Icon} size={16} strokeWidth={2} aria-hidden="true" className="shrink-0" />
+                    <FilledIcon name="alert" size={14} className="text-[#B93A18]" />
                     <span>{medError}</span>
                   </p>
                 ) : null}
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="flex flex-col gap-1.5">
-                    <label htmlFor="med-name" className="text-[14px] font-medium text-[#141413]">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="flex flex-col gap-1">
+                    <label htmlFor="med-name" className="text-[12px] font-medium text-[#141413]">
                       Medicine name
                     </label>
                     <input
@@ -456,12 +445,12 @@ export function SchedulePage() {
                         if (medError) setMedError('');
                       }}
                       placeholder="For example, Vitamin D3 1000 IU"
-                      className="min-h-[46px] px-3.5 rounded-xl bg-[#FFFFFF] border border-[#141413]/12 text-[15px] text-[#141413] placeholder:text-[#5E5B54]/70"
+                      className="h-9 px-3 rounded-lg bg-[#FFFFFF] border border-[#141413]/12 text-[13px] text-[#141413] placeholder:text-[#5E5B54]/70"
                     />
                   </div>
 
-                  <div className="flex flex-col gap-1.5">
-                    <label htmlFor="med-note" className="text-[14px] font-medium text-[#141413]">
+                  <div className="flex flex-col gap-1">
+                    <label htmlFor="med-note" className="text-[12px] font-medium text-[#141413]">
                       Optional note
                     </label>
                     <input
@@ -472,14 +461,13 @@ export function SchedulePage() {
                         setMedForm((prev) => ({ ...prev, note: e.target.value }))
                       }
                       placeholder="After food"
-                      className="min-h-[46px] px-3.5 rounded-xl bg-[#FFFFFF] border border-[#141413]/12 text-[15px] text-[#141413] placeholder:text-[#5E5B54]/70"
+                      className="h-9 px-3 rounded-lg bg-[#FFFFFF] border border-[#141413]/12 text-[13px] text-[#141413] placeholder:text-[#5E5B54]/70"
                     />
                   </div>
                 </div>
 
-                {/* One or more call times */}
-                <div className="flex flex-col gap-2">
-                  <span className="text-[14px] font-medium text-[#141413]">
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-[12px] font-medium text-[#141413]">
                     Call times
                   </span>
 
@@ -494,14 +482,14 @@ export function SchedulePage() {
                           type="time"
                           value={timeValue}
                           onChange={(e) => updateTimeSlot(index, e.target.value)}
-                          className="flex-1 sm:flex-none sm:w-44 min-h-[46px] px-3.5 rounded-xl bg-[#FFFFFF] border border-[#141413]/12 text-[15px] text-[#141413] tabular-nums"
+                          className="flex-1 sm:flex-none sm:w-36 h-9 px-3 rounded-lg bg-[#FFFFFF] border border-[#141413]/12 text-[13px] text-[#141413] tabular-nums"
                         />
                         {medForm.call_times.length > 1 ? (
                           <button
                             type="button"
                             onClick={() => removeTimeSlot(index)}
                             aria-label={`Remove call time ${index + 1}`}
-                            className="min-h-[46px] px-3.5 rounded-xl bg-[#FFFFFF] border border-[#141413]/12 text-[#141413] text-[13px] font-medium hover:bg-[#FF7850]/18 transition-colors cursor-pointer whitespace-nowrap"
+                            className="h-9 px-3 rounded-lg yaadse-btn-soft text-[12px] font-medium cursor-pointer whitespace-nowrap"
                           >
                             Remove
                           </button>
@@ -514,25 +502,25 @@ export function SchedulePage() {
                     <button
                       type="button"
                       onClick={addTimeSlot}
-                      className="min-h-[44px] px-4 rounded-full border border-[#141413]/18 bg-[#FFFFFF] text-[#141413] text-[13px] font-medium inline-flex items-center gap-1.5 hover:bg-[#F3F1EB] transition-colors cursor-pointer"
+                      className="h-8 px-3 rounded-full yaadse-btn-soft text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
                     >
-                      <HugeiconsIcon icon={PlusSignIcon} size={14} strokeWidth={2} aria-hidden="true" />
+                      <HugeiconsIcon icon={PlusSignIcon} size={12} strokeWidth={2.2} aria-hidden="true" />
                       <span>Add another time</span>
                     </button>
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2.5 pt-2">
+                <div className="flex flex-wrap items-center gap-2 pt-1">
                   <button
                     type="submit"
-                    className="min-h-[46px] px-5 rounded-full bg-[#141413] text-[#F3F1EB] text-[14px] font-medium hover:bg-[#2E2D2A] active:scale-[0.98] transition-[background-color,transform] cursor-pointer"
+                    className="h-9 px-4 rounded-full yaadse-btn-dark text-[12.5px] font-medium cursor-pointer"
                   >
                     {editingId ? 'Update medicine' : 'Add to schedule'}
                   </button>
                   <button
                     type="button"
                     onClick={closeMedForm}
-                    className="min-h-[46px] px-5 rounded-full border border-[#141413]/16 bg-[#FFFFFF] text-[#141413] text-[14px] font-medium hover:bg-[#F3F1EB] transition-colors cursor-pointer"
+                    className="h-9 px-4 rounded-full yaadse-btn-soft text-[12.5px] font-medium cursor-pointer"
                   >
                     Cancel
                   </button>
@@ -544,12 +532,12 @@ export function SchedulePage() {
           {/* Medicines List / Empty State */}
           <section
             aria-labelledby="medicines-heading"
-            className="rounded-2xl bg-[#FFFFFF] border border-[#141413]/8 p-5 sm:p-6"
+            className="rounded-2xl yaadse-card p-4 sm:p-5"
           >
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
               <h2
                 id="medicines-heading"
-                className="text-[20px] font-normal text-[#141413]"
+                className="text-[15.5px] font-medium text-[#141413]"
               >
                 Medicines
               </h2>
@@ -557,83 +545,67 @@ export function SchedulePage() {
                 <button
                   type="button"
                   onClick={openAddForm}
-                  className="min-h-[44px] px-4 rounded-full bg-[#E8E5DC] text-[#141413] text-[13px] font-medium inline-flex items-center gap-1.5 hover:bg-[#DBD6C9] transition-colors cursor-pointer"
+                  className="h-8 px-3 rounded-full yaadse-btn-soft text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
                 >
-                  <HugeiconsIcon icon={PlusSignIcon} size={14} strokeWidth={2} aria-hidden="true" />
+                  <HugeiconsIcon icon={PlusSignIcon} size={12} strokeWidth={2.2} aria-hidden="true" />
                   <span>Add medicine</span>
                 </button>
               ) : null}
             </div>
 
             {medicines.length === 0 ? (
-              <div className="rounded-2xl bg-[#F3F1EB] p-8 text-center">
-                <span className="w-11 h-11 mx-auto rounded-xl bg-[#E8E5DC] text-[#141413] inline-flex items-center justify-center mb-3">
-                  <HugeiconsIcon icon={Medicine02Icon} size={20} strokeWidth={1.8} aria-hidden="true" />
-                </span>
-                <h3 className="text-[20px] font-normal text-[#141413]">
+              <div className="rounded-xl yaadse-well p-6 text-center">
+                <FilledIcon name="medicine" size={22} className="mx-auto text-[#141413] mb-2" />
+                <h3 className="text-[15.5px] font-medium text-[#141413]">
                   Add the first medicine
                 </h3>
-                <p className="mt-1.5 text-[15px] text-[#5E5B54] max-w-sm mx-auto">
+                <p className="mt-1 text-[12.5px] text-[#5E5B54] max-w-sm mx-auto">
                   Enter a medicine name and at least one daily call time to set up reminders.
                 </p>
                 <button
                   type="button"
                   onClick={openAddForm}
-                  className="mt-5 min-h-[46px] px-6 rounded-full bg-[#141413] text-[#F3F1EB] text-[14px] font-medium inline-flex items-center justify-center gap-1.5 hover:bg-[#2E2D2A] transition-colors cursor-pointer"
+                  className="mt-4 h-9 px-4 rounded-full yaadse-btn-dark text-[12.5px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer"
                 >
-                  <HugeiconsIcon icon={PlusSignIcon} size={15} strokeWidth={2} aria-hidden="true" />
+                  <HugeiconsIcon icon={PlusSignIcon} size={13} strokeWidth={2.2} aria-hidden="true" />
                   <span>Add medicine</span>
                 </button>
               </div>
             ) : (
-              <ul className="flex flex-col gap-3">
+              <ul className="divide-y divide-[#141413]/7">
                 {medicines.map((med) => {
                   const isConfirming = confirmDeleteId === med.id;
                   return (
                     <li
                       key={med.id}
-                      className="rounded-2xl bg-[#F3F1EB] border border-[#141413]/7 p-4 flex flex-col gap-3"
+                      className="py-3 first:pt-1 last:pb-1 flex flex-col gap-2.5"
                     >
-                      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                        <div className="flex items-start gap-3 min-w-0">
-                          <span className="w-10 h-10 rounded-xl bg-[#FFFFFF] border border-[#141413]/8 text-[#141413] inline-flex items-center justify-center shrink-0 mt-0.5">
-                            <HugeiconsIcon
-                              icon={Medicine02Icon}
-                              size={18}
-                              strokeWidth={1.8}
-                              aria-hidden="true"
-                            />
-                          </span>
+                      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+                        <div className="flex items-start gap-2.5 min-w-0">
+                          <FilledIcon
+                            name="medicine"
+                            size={15}
+                            className="text-[#2669AE] mt-0.5"
+                          />
                           <div className="min-w-0">
-                            <p className="text-[16px] font-medium text-[#141413] leading-snug">
+                            <p className="text-[13.5px] font-medium text-[#141413] leading-snug">
                               {med.medicine_name}
                             </p>
-                            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13.5px] text-[#141413] tabular-nums">
-                              {med.call_times.map((t) => (
-                                <span
-                                  key={t}
-                                  className="px-2.5 py-0.5 rounded-full bg-[#83BEF8]/30 text-[#141413] font-medium"
-                                >
-                                  {formatTime12Hour(t)}
-                                </span>
-                              ))}
-                            </div>
-                            {med.note ? (
-                              <p className="mt-1.5 text-[14px] text-[#5E5B54]">
-                                {med.note}
-                              </p>
-                            ) : null}
+                            <p className="mt-0.5 text-[12px] text-[#5E5B54] tabular-nums">
+                              {med.call_times.map(formatTime12Hour).join(' · ')}
+                              {med.note ? ` · ${med.note}` : ''}
+                            </p>
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-2 shrink-0">
+                        <div className="flex items-center gap-1.5 shrink-0">
                           <button
                             type="button"
                             onClick={() => openEditForm(med)}
                             aria-label={`Edit ${med.medicine_name}`}
-                            className="min-h-[44px] px-3.5 rounded-full bg-[#FFFFFF] border border-[#141413]/12 text-[#141413] text-[13px] font-medium inline-flex items-center gap-1.5 hover:bg-[#E8E5DC] transition-colors cursor-pointer"
+                            className="h-8 px-3 rounded-full yaadse-btn-soft text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
                           >
-                            <HugeiconsIcon icon={Edit02Icon} size={14} strokeWidth={1.8} aria-hidden="true" />
+                            <FilledIcon name="edit" size={12} className="text-[#141413]" />
                             <span>Edit</span>
                           </button>
 
@@ -642,36 +614,35 @@ export function SchedulePage() {
                             onClick={() => setConfirmDeleteId(isConfirming ? null : med.id)}
                             aria-label={`Delete ${med.medicine_name}`}
                             aria-expanded={isConfirming}
-                            className="min-h-[44px] px-3.5 rounded-full bg-[#FFFFFF] border border-[#141413]/12 text-[#141413] text-[13px] font-medium inline-flex items-center gap-1.5 hover:bg-[#FF7850]/22 transition-colors cursor-pointer"
+                            className="h-8 px-3 rounded-full yaadse-btn-soft hover:!bg-[#FF7850]/18 text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
                           >
-                            <HugeiconsIcon icon={Delete02Icon} size={14} strokeWidth={1.8} aria-hidden="true" />
+                            <FilledIcon name="delete" size={12} className="text-[#B93A18]" />
                             <span>Delete</span>
                           </button>
                         </div>
                       </div>
 
-                      {/* In-page delete confirmation */}
                       {isConfirming ? (
                         <div
                           role="region"
                           aria-label={`Confirm deleting ${med.medicine_name}`}
-                          className="rounded-xl bg-[#FF7850]/20 border border-[#FF7850] px-3.5 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5"
+                          className="rounded-xl bg-[#FF7850]/16 border border-[#FF7850]/75 px-3 py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"
                         >
-                          <p className="text-[14px] font-medium text-[#141413]">
+                          <p className="text-[12.5px] font-medium text-[#141413]">
                             Remove {med.medicine_name} from the daily schedule?
                           </p>
-                          <div className="flex items-center gap-2 shrink-0">
+                          <div className="flex items-center gap-1.5 shrink-0">
                             <button
                               type="button"
                               onClick={() => setConfirmDeleteId(null)}
-                              className="min-h-[44px] px-4 rounded-full bg-[#FFFFFF] border border-[#141413]/14 text-[#141413] text-[13px] font-medium hover:bg-[#F3F1EB] transition-colors cursor-pointer"
+                              className="h-8 px-3 rounded-full yaadse-btn-soft text-[12px] font-medium cursor-pointer"
                             >
                               Keep
                             </button>
                             <button
                               type="button"
                               onClick={() => handleConfirmDelete(med.id)}
-                              className="min-h-[44px] px-4 rounded-full bg-[#141413] text-[#F3F1EB] text-[13px] font-medium hover:bg-[#2E2D2A] transition-colors cursor-pointer"
+                              className="h-8 px-3 rounded-full yaadse-btn-dark text-[12px] font-medium cursor-pointer"
                             >
                               Remove
                             </button>
@@ -685,17 +656,17 @@ export function SchedulePage() {
             )}
           </section>
 
-          {/* Save Schedule Bar + Saving / Success / Error Feedback */}
+          {/* Save Schedule Bar */}
           <section
             aria-label="Save schedule"
-            className="rounded-2xl bg-[#FFFFFF] border border-[#141413]/8 p-5 flex flex-col gap-3"
+            className="rounded-2xl yaadse-card p-4 flex flex-col gap-2.5"
           >
             {saveStatus === 'success' && saveMessage ? (
               <p
                 role="status"
-                className="rounded-xl bg-[#CFBD3D]/28 border border-[#CFBD3D] px-3.5 py-2.5 text-[14px] font-medium text-[#141413] flex items-center gap-2"
+                className="rounded-lg bg-[#CFBD3D]/26 border border-[#CFBD3D] px-3 py-2 text-[12.5px] font-medium text-[#141413] flex items-center gap-2"
               >
-                <HugeiconsIcon icon={CheckmarkCircle02Icon} size={17} strokeWidth={2} aria-hidden="true" className="shrink-0" />
+                <FilledIcon name="checkCircle" size={14} className="text-[#6E5F04]" />
                 <span>{saveMessage}</span>
               </p>
             ) : null}
@@ -703,19 +674,19 @@ export function SchedulePage() {
             {saveStatus === 'error' && saveMessage ? (
               <p
                 role="alert"
-                className="rounded-xl bg-[#FF7850]/22 border border-[#FF7850] px-3.5 py-2.5 text-[14px] font-medium text-[#141413] flex items-center gap-2"
+                className="rounded-lg bg-[#FF7850]/20 border border-[#FF7850]/80 px-3 py-2 text-[12.5px] font-medium text-[#141413] flex items-center gap-2"
               >
-                <HugeiconsIcon icon={Alert02Icon} size={17} strokeWidth={2} aria-hidden="true" className="shrink-0" />
+                <FilledIcon name="alert" size={14} className="text-[#B93A18]" />
                 <span>{saveMessage}</span>
               </p>
             ) : null}
 
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
               <div>
-                <p className="text-[15px] font-medium text-[#141413] tabular-nums">
+                <p className="text-[13px] font-medium text-[#141413] tabular-nums">
                   {summaryLabel}
                 </p>
-                <p className="text-[13px] text-[#5E5B54]">
+                <p className="text-[11.5px] text-[#5E5B54]">
                   Sample data only — saved locally in this preview.
                 </p>
               </div>
@@ -724,7 +695,7 @@ export function SchedulePage() {
                 <button
                   type="button"
                   onClick={() => handleSaveSchedule(true)}
-                  className="min-h-[44px] px-4 rounded-full border border-[#141413]/14 bg-[#F3F1EB] text-[#141413] text-[13px] font-medium hover:bg-[#E8E5DC] transition-colors cursor-pointer whitespace-nowrap"
+                  className="h-9 px-3.5 rounded-full yaadse-btn-soft text-[12px] font-medium cursor-pointer whitespace-nowrap"
                 >
                   Test error
                 </button>
@@ -733,7 +704,7 @@ export function SchedulePage() {
                   type="button"
                   onClick={() => handleSaveSchedule(false)}
                   disabled={saveStatus === 'saving'}
-                  className="min-h-[46px] px-6 rounded-full bg-[#141413] text-[#F3F1EB] text-[14px] font-medium inline-flex items-center justify-center gap-2 hover:bg-[#2E2D2A] disabled:opacity-65 active:scale-[0.98] transition-[background-color,transform,opacity] cursor-pointer whitespace-nowrap"
+                  className="h-9 px-4 rounded-full yaadse-btn-dark text-[12.5px] font-medium inline-flex items-center justify-center gap-1.5 disabled:opacity-65 cursor-pointer whitespace-nowrap"
                 >
                   {saveStatus === 'saving' ? 'Saving…' : 'Save schedule'}
                 </button>

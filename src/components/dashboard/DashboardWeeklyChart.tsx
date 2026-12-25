@@ -33,13 +33,13 @@ export function DashboardWeeklyChart({ data }: DashboardWeeklyChartProps) {
   const chartData = data.map((row) => ({ ...row }));
 
   return (
-    <div className="rounded-2xl bg-[#FFFFFF] border border-[#141413]/8 p-5 sm:p-6">
-      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2 mb-4">
+    <div className="rounded-2xl yaadse-card p-4 sm:p-5">
+      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-1.5 mb-3">
         <div>
-          <h2 className="text-[20px] sm:text-[22px] font-normal text-[#141413] leading-snug">
+          <h2 className="text-[15.5px] font-medium text-[#141413] leading-snug">
             This week
           </h2>
-          <p className="text-[14px] text-[#5E5B54] mt-0.5 tabular-nums">
+          <p className="text-[12px] text-[#5E5B54] mt-0.5 tabular-nums">
             {totals.taken} taken · {totals.missed} missed · Sample data
           </p>
         </div>
@@ -51,10 +51,10 @@ export function DashboardWeeklyChart({ data }: DashboardWeeklyChartProps) {
       <EvilBarChart
         data={chartData}
         config={CHART_CONFIG}
-        barRadius={6}
-        barGap={6}
+        barRadius={5}
+        barGap={5}
         animationType="none"
-        className="h-[220px] sm:h-[250px] aspect-auto"
+        className="h-[190px] sm:h-[212px] aspect-auto"
         chartProps={{
           margin: { top: 4, right: 4, left: -24, bottom: 0 },
         }}
@@ -62,11 +62,11 @@ export function DashboardWeeklyChart({ data }: DashboardWeeklyChartProps) {
         <EvilBarChart.Grid stroke="#E6E3DA" strokeDasharray="3 3" vertical={false} />
         <EvilBarChart.XAxis
           dataKey="day_short"
-          tick={{ fill: '#5E5B54', fontSize: 12 }}
+          tick={{ fill: '#5E5B54', fontSize: 11.5 }}
         />
         <EvilBarChart.YAxis
           allowDecimals={false}
-          tick={{ fill: '#5E5B54', fontSize: 12 }}
+          tick={{ fill: '#5E5B54', fontSize: 11.5 }}
         />
         <EvilBarChart.Legend
           align="right"
@@ -78,13 +78,13 @@ export function DashboardWeeklyChart({ data }: DashboardWeeklyChartProps) {
           dataKey="taken_count"
           animationType="none"
           glowing={false}
-          radius={6}
+          radius={5}
         />
         <EvilBarChart.Bar
           dataKey="missed_count"
           animationType="none"
           glowing={false}
-          radius={6}
+          radius={5}
         />
       </EvilBarChart>
     </div>

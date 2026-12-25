@@ -1,13 +1,8 @@
 import { Link } from 'react-router-dom';
 import { HugeiconsIcon } from '@hugeicons/react';
-import {
-  Home01Icon,
-  Calendar03Icon,
-  Clock04Icon,
-  UserGroupIcon,
-  Call02Icon,
-  ArrowLeft01Icon,
-} from '@hugeicons/core-free-icons';
+import { ArrowLeft01Icon } from '@hugeicons/core-free-icons';
+import { FilledIcon, type FilledIconName } from './FilledIcon';
+import { YaadSeLogo } from '../YaadSeLogo';
 
 export type DashboardSectionId = 'today' | 'schedule' | 'history' | 'family';
 
@@ -20,36 +15,31 @@ const NAV_ENTRIES: {
   id: DashboardSectionId;
   label: string;
   to: string;
-  icon: typeof Home01Icon;
+  icon: FilledIconName;
 }[] = [
-  { id: 'today', label: 'Today', to: '/dashboard', icon: Home01Icon },
-  { id: 'schedule', label: 'Schedule', to: '/dashboard/schedule', icon: Calendar03Icon },
-  { id: 'history', label: 'History', to: '/dashboard#history', icon: Clock04Icon },
-  { id: 'family', label: 'Family', to: '/dashboard#family', icon: UserGroupIcon },
+  { id: 'today', label: 'Today', to: '/dashboard', icon: 'home' },
+  { id: 'schedule', label: 'Schedule', to: '/dashboard/schedule', icon: 'calendar' },
+  { id: 'history', label: 'History', to: '/dashboard/history', icon: 'history' },
+  { id: 'family', label: 'Family', to: '/dashboard/family', icon: 'family' },
 ];
 
 export function DashboardNav({ activeSection, onSelectSection }: DashboardNavProps) {
   return (
     <>
-      {/* Desktop Sidebar matching locked landing page theme */}
+      {/* Compact Desktop Sidebar matched to landing page scale with filled icons and zero icon boxes */}
       <aside
         aria-label="Dashboard navigation"
-        className="hidden lg:flex lg:flex-col lg:justify-between lg:w-56 lg:shrink-0 lg:sticky lg:top-0 lg:h-screen bg-[#EAE7DF]/65 border-r border-[#141413]/8 px-3.5 py-5"
+        className="hidden lg:flex lg:flex-col lg:justify-between lg:w-48 lg:shrink-0 lg:sticky lg:top-0 lg:h-screen bg-[#ECE9E1]/80 border-r border-[#141413]/9 px-3 py-4 shadow-[inset_-1px_0_0_rgba(255,255,255,0.45)]"
       >
         <div>
           <Link
             to="/"
-            className="inline-flex items-center gap-2 px-2.5 py-1.5 text-[#141413] rounded-lg hover:bg-[#E8E5DC] transition-colors"
+            className="inline-flex items-center px-2 py-1.5 text-[#141413] rounded-lg hover:bg-[#E2DED4] transition-colors"
           >
-            <span className="w-6 h-6 rounded-md bg-gradient-to-br from-[#FF7850] to-[#FFAA55] text-[#141413] inline-flex items-center justify-center shrink-0">
-              <HugeiconsIcon icon={Call02Icon} size={13} strokeWidth={2} aria-hidden="true" />
-            </span>
-            <span className="text-[15px] font-medium tracking-tight">
-              YaadSe
-            </span>
+            <YaadSeLogo size="sm" />
           </Link>
 
-          <nav aria-label="Primary dashboard sections" className="mt-7 flex flex-col gap-1">
+          <nav aria-label="Primary dashboard sections" className="mt-5 flex flex-col gap-1">
             {NAV_ENTRIES.map((entry) => {
               const isActive = activeSection === entry.id;
               return (
@@ -58,17 +48,16 @@ export function DashboardNav({ activeSection, onSelectSection }: DashboardNavPro
                   to={entry.to}
                   onClick={() => onSelectSection?.(entry.id)}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`min-h-[44px] px-3.5 rounded-full flex items-center gap-2.5 text-[14px] font-medium transition-colors whitespace-nowrap ${
+                  className={`h-9 px-3 rounded-full flex items-center gap-2.5 text-[12.5px] font-medium transition-all whitespace-nowrap ${
                     isActive
-                      ? 'bg-[#141413] text-[#F3F1EB]'
-                      : 'text-[#5E5B54] hover:bg-[#E8E5DC] hover:text-[#141413]'
+                      ? 'yaadse-btn-dark'
+                      : 'text-[#5E5B54] hover:bg-[#E2DED4]/80 hover:text-[#141413]'
                   }`}
                 >
-                  <HugeiconsIcon
-                    icon={entry.icon}
-                    size={17}
-                    strokeWidth={1.7}
-                    aria-hidden="true"
+                  <FilledIcon
+                    name={entry.icon}
+                    size={15}
+                    className={isActive ? 'text-[#F3F1EB]' : 'text-[#5E5B54]'}
                   />
                   <span>{entry.label}</span>
                 </Link>
@@ -77,23 +66,23 @@ export function DashboardNav({ activeSection, onSelectSection }: DashboardNavPro
           </nav>
         </div>
 
-        <div className="pt-4 border-t border-[#141413]/8">
+        <div className="pt-3 border-t border-[#141413]/8">
           <Link
             to="/"
-            className="min-h-[44px] px-3 rounded-lg inline-flex items-center gap-2 text-[13px] font-medium text-[#5E5B54] hover:text-[#141413] hover:bg-[#E8E5DC] transition-colors w-full"
+            className="h-9 px-2.5 rounded-lg inline-flex items-center gap-1.5 text-[12px] font-medium text-[#5E5B54] hover:text-[#141413] hover:bg-[#E2DED4]/75 transition-colors w-full whitespace-nowrap"
           >
-            <HugeiconsIcon icon={ArrowLeft01Icon} size={15} strokeWidth={1.8} aria-hidden="true" />
+            <HugeiconsIcon icon={ArrowLeft01Icon} size={13} strokeWidth={2} aria-hidden="true" />
             <span>Back to home</span>
           </Link>
         </div>
       </aside>
 
-      {/* Mobile Bottom Navigation Bar */}
+      {/* Compact Mobile Bottom Navigation Bar — filled icons, zero boxes */}
       <nav
         aria-label="Mobile dashboard navigation"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-[#F3F1EB]/95 backdrop-blur-md border-t border-[#141413]/10 px-2 pb-[env(safe-area-inset-bottom)]"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-[#F3F1EB]/94 backdrop-blur-md border-t border-[#141413]/10 shadow-[0_-6px_20px_-10px_rgba(20,20,19,0.16)] px-2 pb-[env(safe-area-inset-bottom)]"
       >
-        <div className="grid grid-cols-4 gap-1 max-w-lg mx-auto py-1.5">
+        <div className="grid grid-cols-4 gap-1 max-w-md mx-auto py-1">
           {NAV_ENTRIES.map((entry) => {
             const isActive = activeSection === entry.id;
             return (
@@ -102,19 +91,18 @@ export function DashboardNav({ activeSection, onSelectSection }: DashboardNavPro
                 to={entry.to}
                 onClick={() => onSelectSection?.(entry.id)}
                 aria-current={isActive ? 'page' : undefined}
-                className={`min-h-[50px] rounded-xl flex flex-col items-center justify-center gap-1 transition-colors px-1 ${
+                className={`min-h-[44px] rounded-lg flex flex-col items-center justify-center gap-1 transition-colors px-1 ${
                   isActive
-                    ? 'bg-[#E8E5DC] text-[#141413] font-medium'
-                    : 'text-[#5E5B54] hover:text-[#141413] font-normal'
+                    ? 'text-[#141413] font-medium'
+                    : 'text-[#6A665E] hover:text-[#141413] font-normal'
                 }`}
               >
-                <HugeiconsIcon
-                  icon={entry.icon}
-                  size={19}
-                  strokeWidth={isActive ? 2 : 1.7}
-                  aria-hidden="true"
+                <FilledIcon
+                  name={entry.icon}
+                  size={17}
+                  className={isActive ? 'text-[#141413]' : 'text-[#6A665E]'}
                 />
-                <span className="text-[11px] leading-none">{entry.label}</span>
+                <span className="text-[10.5px] leading-none">{entry.label}</span>
               </Link>
             );
           })}

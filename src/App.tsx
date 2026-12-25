@@ -3,8 +3,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useState } from 'react';
-import { BrowserRouter, Route, Routes, Navigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { BrowserRouter, Route, Routes, Navigate, useLocation } from 'react-router-dom';
+import { MotionConfig, motion } from 'motion/react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { Call02Icon, TelephoneIcon } from '@hugeicons/core-free-icons';
 import { Navbar } from './components/Navbar';
@@ -18,8 +19,58 @@ import { FaqAccordion } from './components/FaqAccordion';
 import { CtaSection } from './components/CtaSection';
 import { Footer } from './components/Footer';
 import { ReminderModal } from './components/ReminderModal';
+import { ParallaxFloat, ScrollReveal, YAADSE_EASE } from './components/Reveal';
 import { DashboardPage } from './pages/DashboardPage';
 import { SchedulePage } from './pages/SchedulePage';
+import { HistoryPage } from './pages/HistoryPage';
+import { FamilyPage } from './pages/FamilyPage';
+import { HowItWorksPage } from './pages/HowItWorksPage';
+import { PrivacyPage } from './pages/PrivacyPage';
+import { TermsPage } from './pages/TermsPage';
+
+function ScrollToTop() {
+  const { pathname, hash } = useLocation();
+
+  useEffect(() => {
+    if (hash) {
+      const target = document.getElementById(hash.slice(1));
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth' });
+        return;
+      }
+    }
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, [pathname, hash]);
+
+  return null;
+}
+
+function SupportedBySarvam() {
+  const [imgError, setImgError] = useState(false);
+
+  return (
+    <ScrollReveal y={10} delay={0.08} className="max-w-5xl mx-auto px-4 sm:px-6">
+      <div className="pt-8 pb-2 sm:pt-10 sm:pb-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-2">
+        <span className="text-[12px] font-normal tracking-[0.01em] text-[#5E5B54]">
+          Supported by
+        </span>
+        {imgError ? (
+          <span className="text-[15px] font-medium tracking-[-0.02em] text-[#141413]">
+            sarvam
+          </span>
+        ) : (
+          <img
+            src="/assets/sarvam-wordmark-dark.png"
+            alt="Sarvam"
+            referrerPolicy="no-referrer"
+            onError={() => setImgError(true)}
+            className="h-[14px] sm:h-[16px] w-auto object-contain block"
+          />
+        )}
+      </div>
+    </ScrollReveal>
+  );
+}
 
 function HomePage() {
   const [reminderOpen, setReminderOpen] = useState(false);
@@ -55,53 +106,94 @@ function HomePage() {
           <div className="max-w-5xl mx-auto px-4 sm:px-6">
             <div className="relative max-w-xl mx-auto text-center">
               <div className="hidden md:block absolute -left-24 bottom-2 pointer-events-none">
-                <Sticker
-                  label="Any phone works"
-                  tone="mustard"
-                  rotation="left"
-                  icon={TelephoneIcon}
-                />
+                <ParallaxFloat offset={14} rotateOffset={3}>
+                  <Sticker
+                    label="Any phone works"
+                    tone="mustard"
+                    rotation="left"
+                    icon={TelephoneIcon}
+                  />
+                </ParallaxFloat>
               </div>
 
               <div
                 aria-hidden="true"
-                className="hidden md:block absolute -right-16 top-2 w-8 h-8 rounded-full bg-[#E994B0] opacity-90 pointer-events-none"
-              />
+                className="hidden md:block absolute -right-16 top-2 pointer-events-none"
+              >
+                <ParallaxFloat offset={18}>
+                  <div className="w-8 h-8 rounded-full bg-[#E994B0] opacity-90" />
+                </ParallaxFloat>
+              </div>
               <div
                 aria-hidden="true"
-                className="hidden md:block absolute -right-24 top-10 w-5 h-5 rotate-12 rounded-[3px] bg-[#83BEF8] opacity-90 pointer-events-none"
-              />
+                className="hidden md:block absolute -right-24 top-10 pointer-events-none"
+              >
+                <ParallaxFloat offset={-12} rotateOffset={6}>
+                  <div className="w-5 h-5 rotate-12 rounded-[3px] bg-[#83BEF8] opacity-90" />
+                </ParallaxFloat>
+              </div>
 
-              <h1
+              <motion.h1
                 id="hero-heading"
-                className="text-[32px] sm:text-[44px] lg:text-[52px] font-normal leading-[1.06] tracking-[-0.03em] text-[#141413]"
+                initial={{ opacity: 0, y: 14 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.56, ease: YAADSE_EASE }}
+                className="text-[32px] sm:text-[44px] lg:text-[52px] font-normal leading-[1.05] tracking-[-0.032em] text-[#141413]"
               >
                 Every dose remembered. Every family reassured.
-              </h1>
+              </motion.h1>
 
-              <p className="mt-3.5 text-[14px] sm:text-[15px] text-[#5E5B54] max-w-md mx-auto leading-relaxed">
+              <motion.p
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.54, delay: 0.08, ease: YAADSE_EASE }}
+                className="mt-3 text-[13.5px] sm:text-[14.5px] text-[#5E5B54] max-w-md mx-auto leading-relaxed"
+              >
                 YaadSe calls your loved ones at medicine time, checks how they feel and keeps you updated.
-              </p>
+              </motion.p>
 
-              <div className="mt-5 flex items-center justify-center gap-2.5">
-                <button
+              <motion.div
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.48, delay: 0.16, ease: YAADSE_EASE }}
+                className="mt-5 flex items-center justify-center gap-2.5"
+              >
+                <motion.button
                   type="button"
+                  whileHover={{ y: -1 }}
+                  whileTap={{ scale: 0.97 }}
                   onClick={openReminder}
-                  className="min-h-[40px] px-5 rounded-full bg-[#141413] text-[#F3F1EB] text-[13px] font-medium inline-flex items-center justify-center gap-1.5 hover:bg-[#2E2D2A] active:scale-[0.98] transition-[background-color,transform] cursor-pointer whitespace-nowrap"
+                  className="min-h-[38px] px-5 rounded-full yaadse-btn-dark text-[12.5px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
                 >
                   <HugeiconsIcon icon={Call02Icon} size={13} strokeWidth={2} aria-hidden="true" />
                   <span>Set a reminder</span>
-                </button>
-              </div>
+                </motion.button>
+              </motion.div>
             </div>
 
-            <div
+            <motion.div
               id="call-demo"
-              className="mt-8 sm:mt-10 scroll-mt-20 ref-hero-gradient rounded-2xl sm:rounded-3xl px-3 py-6 sm:px-8 sm:py-10 lg:py-12 border border-[#141413]/8"
+              initial={{ opacity: 0, y: 20, scale: 0.985 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={{ duration: 0.65, delay: 0.2, ease: YAADSE_EASE }}
+              className="relative mt-8 sm:mt-10 scroll-mt-20 ref-hero-gradient rounded-2xl sm:rounded-[26px] px-3 py-6 sm:px-8 sm:py-10 lg:py-12 border border-[#141413]/10 overflow-hidden"
             >
-              <CallDemoCard />
-            </div>
+              {/* Subtle translucent fluted glass band inspired by the sunset glass moodboard */}
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 glass-ribs opacity-45 pointer-events-none"
+              />
+              <div
+                aria-hidden="true"
+                className="absolute -top-16 left-1/2 -translate-x-1/2 w-[520px] h-40 rounded-full bg-[#FFFFFF]/28 blur-3xl pointer-events-none"
+              />
+              <div className="relative z-10">
+                <CallDemoCard />
+              </div>
+            </motion.div>
           </div>
+
+          <SupportedBySarvam />
         </section>
 
         <FeaturesSection />
@@ -121,13 +213,22 @@ function HomePage() {
 
 export default function App() {
   return (
-    <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<HomePage />} />
-        <Route path="/dashboard" element={<DashboardPage />} />
-        <Route path="/dashboard/schedule" element={<SchedulePage />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-    </BrowserRouter>
+    <MotionConfig reducedMotion="user">
+      <BrowserRouter>
+        <ScrollToTop />
+        <Routes>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/how-it-works" element={<HowItWorksPage />} />
+          <Route path="/privacy" element={<PrivacyPage />} />
+          <Route path="/terms" element={<TermsPage />} />
+          <Route path="/tos" element={<Navigate to="/terms" replace />} />
+          <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/dashboard/schedule" element={<SchedulePage />} />
+          <Route path="/dashboard/history" element={<HistoryPage />} />
+          <Route path="/dashboard/family" element={<FamilyPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </BrowserRouter>
+    </MotionConfig>
   );
 }

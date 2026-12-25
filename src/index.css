@@ -34,12 +34,13 @@
   }
 
   body {
-    font-size: 15px;
+    font-size: 14px;
     line-height: 1.5;
     font-weight: 400;
     background-color: var(--color-canvas);
     color: var(--color-ink);
     overflow-x: clip;
+    -webkit-font-smoothing: antialiased;
   }
 
   h1,
@@ -58,12 +59,91 @@
   }
 }
 
+/* Tactile layered depth surfaces shared across landing & all insider screens */
+.yaadse-card {
+  background-color: #ffffff;
+  border: 1px solid rgba(20, 20, 19, 0.09);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    0 1px 2px rgba(20, 20, 19, 0.05),
+    0 10px 26px -14px rgba(20, 20, 19, 0.14);
+}
+
+.yaadse-card-elevated {
+  background-color: #ffffff;
+  border: 1px solid rgba(20, 20, 19, 0.1);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 2px 4px rgba(20, 20, 19, 0.06),
+    0 20px 44px -18px rgba(20, 20, 19, 0.22);
+}
+
+.yaadse-card-sand {
+  background: linear-gradient(180deg, #edeae2 0%, #e5e1d7 100%);
+  border: 1px solid rgba(20, 20, 19, 0.08);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.6),
+    0 10px 24px -16px rgba(20, 20, 19, 0.14);
+}
+
+.yaadse-well {
+  background-color: #f0ede6;
+  border: 1px solid rgba(20, 20, 19, 0.07);
+  box-shadow: inset 0 1px 2px rgba(20, 20, 19, 0.06);
+}
+
+.yaadse-btn-dark {
+  background: linear-gradient(180deg, #242321 0%, #141413 100%);
+  color: #f3f1eb;
+  border: 1px solid rgba(20, 20, 19, 0.9);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 4px 12px -4px rgba(20, 20, 19, 0.36);
+  transition:
+    transform 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    background 160ms ease;
+}
+
+.yaadse-btn-dark:hover {
+  background: linear-gradient(180deg, #2f2e2b 0%, #1c1c1a 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 6px 16px -4px rgba(20, 20, 19, 0.42);
+}
+
+.yaadse-btn-dark:active {
+  transform: scale(0.98);
+}
+
+.yaadse-btn-soft {
+  background: linear-gradient(180deg, #ffffff 0%, #f5f3ee 100%);
+  color: #141413;
+  border: 1px solid rgba(20, 20, 19, 0.11);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 1px 2px rgba(20, 20, 19, 0.05);
+  transition:
+    background 160ms ease,
+    border-color 160ms ease,
+    transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.yaadse-btn-soft:hover {
+  background: linear-gradient(180deg, #faf8f4 0%, #eae7df 100%);
+  border-color: rgba(20, 20, 19, 0.18);
+}
+
+.yaadse-btn-soft:active {
+  transform: scale(0.98);
+}
+
 /* Subtle horizontal ruled line texture matching editorial reference */
 .ruled-lines {
   background-image: repeating-linear-gradient(
     to bottom,
-    rgba(255, 255, 255, 0.52) 0px,
-    rgba(255, 255, 255, 0.52) 3px,
+    rgba(255, 255, 255, 0.56) 0px,
+    rgba(255, 255, 255, 0.56) 3px,
     transparent 3px,
     transparent 10px
   );
@@ -72,82 +152,108 @@
 .ruled-lines-subtle {
   background-image: repeating-linear-gradient(
     to bottom,
-    rgba(20, 20, 19, 0.04) 0px,
-    rgba(20, 20, 19, 0.04) 2px,
+    rgba(20, 20, 19, 0.045) 0px,
+    rgba(20, 20, 19, 0.045) 2px,
     transparent 2px,
     transparent 9px
   );
 }
 
-/* Hero warm sunset coral-tangerine to sky-blue atmospheric backdrop */
+/* Translucent fluted glass ribs inspired by the attached sunset glass moodboard */
+.glass-ribs {
+  background-image: repeating-linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.24) 0px,
+    rgba(255, 255, 255, 0.06) 6px,
+    rgba(20, 20, 19, 0.04) 7px,
+    transparent 14px
+  );
+}
+
+/* Hero warm sunset coral-tangerine to sky-blue atmospheric backdrop with deeper saturation */
 .ref-hero-gradient {
-  background: radial-gradient(
-      ellipse 70% 60% at 18% 12%,
-      rgba(255, 120, 80, 0.88) 0%,
-      rgba(255, 170, 85, 0.65) 40%,
-      transparent 75%
+  background:
+    radial-gradient(
+      ellipse 68% 58% at 16% 10%,
+      rgba(255, 120, 80, 0.94) 0%,
+      rgba(255, 170, 85, 0.7) 40%,
+      transparent 76%
     ),
     radial-gradient(
-      ellipse 70% 60% at 86% 18%,
-      rgba(255, 170, 85, 0.8) 0%,
-      rgba(255, 120, 80, 0.55) 42%,
+      ellipse 68% 56% at 88% 16%,
+      rgba(255, 170, 85, 0.86) 0%,
+      rgba(233, 148, 176, 0.5) 45%,
       transparent 78%
     ),
     radial-gradient(
-      ellipse 78% 72% at 22% 96%,
-      rgba(131, 190, 248, 0.96) 0%,
-      rgba(131, 190, 248, 0.55) 48%,
+      ellipse 78% 72% at 20% 96%,
+      rgba(131, 190, 248, 0.98) 0%,
+      rgba(131, 190, 248, 0.6) 46%,
       transparent 82%
     ),
     radial-gradient(
-      ellipse 72% 70% at 84% 92%,
-      rgba(131, 190, 248, 0.95) 0%,
-      rgba(233, 148, 176, 0.3) 50%,
+      ellipse 70% 68% at 86% 92%,
+      rgba(104, 171, 244, 0.96) 0%,
+      rgba(233, 148, 176, 0.34) 50%,
       transparent 82%
     ),
-    linear-gradient(180deg, #ff9966 0%, #f7dfd1 48%, #9cc8f7 100%);
+    linear-gradient(180deg, #ff8f5c 0%, #f5dfd1 48%, #88c1f8 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    inset 0 -1px 0 rgba(20, 20, 19, 0.08),
+    0 24px 48px -28px rgba(20, 20, 19, 0.28);
 }
 
-/* Reference soft Sky-to-Coral ring used around the 3-step cards */
+/* Reference soft Sky-to-Coral ring used around framed hero strips & 3-step cards */
 .ref-frame-gradient {
   background: linear-gradient(
-    90deg,
-    #83bef8 0%,
-    #b6d8fa 30%,
-    #f8f7f3 50%,
-    #ffc79c 76%,
+    95deg,
+    #77b6f6 0%,
+    #b6d8fa 28%,
+    #f6f4ee 50%,
+    #ffc79c 74%,
     #ff7850 100%
   );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.65),
+    0 14px 32px -18px rgba(20, 20, 19, 0.2);
 }
 
 /* Closing CTA warm sunset + sky blue wash merging directly into the footer */
 .ref-cta-gradient {
-  background: radial-gradient(
+  background:
+    radial-gradient(
       ellipse 56% 68% at 12% 28%,
-      rgba(255, 120, 80, 0.82) 0%,
-      rgba(255, 170, 85, 0.55) 45%,
+      rgba(255, 120, 80, 0.88) 0%,
+      rgba(255, 170, 85, 0.58) 45%,
       transparent 80%
     ),
     radial-gradient(
       ellipse 58% 68% at 88% 22%,
-      rgba(255, 170, 85, 0.72) 0%,
-      rgba(233, 148, 176, 0.45) 48%,
+      rgba(255, 170, 85, 0.78) 0%,
+      rgba(233, 148, 176, 0.48) 48%,
       transparent 80%
     ),
-    linear-gradient(180deg, #f3f1eb 0%, #ffbe96 22%, #c9dff7 64%, #83bef8 100%);
+    linear-gradient(180deg, #f3f1eb 0%, #ffb98f 22%, #c3dcf7 64%, #7dbbf7 100%);
 }
 
 .ref-footer-gradient {
-  background: linear-gradient(180deg, #83bef8 0%, #6baef4 100%);
+  background: linear-gradient(180deg, #7dbbf7 0%, #63a7f0 100%);
 }
 
-/* Scoped app shell matching locked landing page theme (Cabinet Grotesk + cream/ink/sky/coral/tangerine/mustard/pink) */
+/* Scoped app shell matched to the EXACT compact scale of the landing page */
 .dashboard-theme {
   background-color: #f3f1eb;
+  background-image: radial-gradient(
+    ellipse 80% 42% at 50% -6%,
+    rgba(255, 170, 85, 0.14) 0%,
+    rgba(131, 190, 248, 0.08) 45%,
+    transparent 76%
+  );
   color: #141413;
   font-family: "Cabinet Grotesk", "Inter", system-ui, -apple-system, sans-serif;
-  font-size: 16px;
-  line-height: 1.5;
+  font-size: 13.5px;
+  line-height: 1.48;
   font-weight: 400;
 }
 
@@ -167,19 +273,23 @@
 }
 
 .dashboard-status-gradient {
-  background: radial-gradient(
+  background:
+    radial-gradient(
       ellipse 70% 70% at 14% 16%,
-      rgba(255, 120, 80, 0.72) 0%,
-      rgba(255, 170, 85, 0.45) 45%,
+      rgba(255, 120, 80, 0.78) 0%,
+      rgba(255, 170, 85, 0.48) 45%,
       transparent 78%
     ),
     radial-gradient(
       ellipse 72% 72% at 88% 88%,
-      rgba(131, 190, 248, 0.85) 0%,
-      rgba(233, 148, 176, 0.25) 50%,
+      rgba(131, 190, 248, 0.9) 0%,
+      rgba(233, 148, 176, 0.3) 50%,
       transparent 82%
     ),
-    linear-gradient(135deg, #ffc49d 0%, #f6efe3 52%, #a8d1fa 100%);
+    linear-gradient(135deg, #ffbd91 0%, #f6efe3 52%, #9dcbf9 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.6),
+    0 14px 30px -18px rgba(20, 20, 19, 0.24);
 }
 
 @keyframes dash-skeleton {

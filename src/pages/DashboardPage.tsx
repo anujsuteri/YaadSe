@@ -2,15 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { HugeiconsIcon } from '@hugeicons/react';
 import {
-  BellIcon,
-  Call02Icon,
-  CheckmarkCircle02Icon,
-  Alert02Icon,
-  CallMissed01Icon,
-  Medicine02Icon,
-  SmileIcon,
-  Sad01Icon,
-  Restaurant01Icon,
   RefreshIcon,
   PlusSignIcon,
   Cancel01Icon,
@@ -30,6 +21,7 @@ import {
 } from '@/components/dashboard/DashboardNav';
 import { DashboardWeeklyChart } from '@/components/dashboard/DashboardWeeklyChart';
 import { DashboardSkeleton } from '@/components/dashboard/DashboardSkeleton';
+import { FilledIcon } from '@/components/dashboard/FilledIcon';
 
 const VIEW_MODES: { id: DashboardViewMode; label: string }[] = [
   { id: 'alerts', label: 'With alerts' },
@@ -114,7 +106,7 @@ export function DashboardPage() {
     <div className="dashboard-theme min-h-screen flex flex-col lg:flex-row">
       <a
         href="#dashboard-main"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:rounded-full focus:bg-[#141413] focus:text-[#F3F1EB] focus:text-[14px]"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-3.5 focus:py-2 focus:rounded-full focus:bg-[#141413] focus:text-[#F3F1EB] focus:text-[12.5px]"
       >
         Skip to main content
       </a>
@@ -127,40 +119,40 @@ export function DashboardPage() {
       <div className="flex-1 min-w-0 flex flex-col relative overflow-x-clip">
         <div
           aria-hidden="true"
-          className="hidden lg:block absolute top-20 right-0 w-40 h-24 ruled-lines-subtle pointer-events-none"
+          className="hidden lg:block absolute top-16 right-0 w-40 h-20 ruled-lines-subtle pointer-events-none"
         />
 
-        {/* Header matching locked landing page style */}
-        <header className="sticky top-0 z-30 bg-[#F3F1EB]/92 backdrop-blur-md border-b border-[#141413]/8">
-          <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2 min-w-0">
+        {/* Slim header matching landing page h-14 height */}
+        <header className="sticky top-0 z-30 bg-[#F3F1EB]/88 backdrop-blur-md border-b border-[#141413]/7">
+          <div className="max-w-4xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-1.5 min-w-0">
               <Link
                 to="/"
                 aria-label="Back to YaadSe home"
-                className="lg:hidden w-11 h-11 -ml-2 rounded-full inline-flex items-center justify-center text-[#141413] hover:bg-[#E8E5DC] transition-colors shrink-0"
+                className="lg:hidden w-9 h-9 -ml-2 rounded-full inline-flex items-center justify-center text-[#141413] hover:bg-[#E6E3DA] transition-colors shrink-0"
               >
                 <HugeiconsIcon
                   icon={ArrowLeft01Icon}
-                  size={19}
-                  strokeWidth={1.8}
+                  size={17}
+                  strokeWidth={2}
                   aria-hidden="true"
                 />
               </Link>
 
               <div className="min-w-0">
-                <h1 className="text-[20px] sm:text-[24px] leading-tight text-[#141413] truncate">
-                  {snapshot.elder.display_name}{' '}
-                  <span className="text-[#5E5B54] hidden sm:inline">
-                    · {snapshot.elder.full_name}
+                <h1 className="text-[16px] sm:text-[17px] leading-tight text-[#141413] font-medium truncate">
+                  {snapshot.elder.display_name}
+                  <span className="text-[#5E5B54] font-normal hidden sm:inline">
+                    {' '}· {snapshot.elder.full_name}
                   </span>
                 </h1>
-                <p className="text-[13px] text-[#5E5B54] leading-tight truncate">
+                <p className="text-[11.5px] text-[#5E5B54] leading-tight truncate">
                   {snapshot.date_label} · Sample data
                 </p>
               </div>
             </div>
 
-            {/* Notification Bell + Accessible Panel */}
+            {/* Notification Bell — filled icon with no background box */}
             <div className="relative shrink-0">
               <button
                 ref={bellRef}
@@ -173,18 +165,13 @@ export function DashboardPage() {
                     ? `Notifications, ${alertCount} alerts`
                     : 'Notifications'
                 }
-                className="relative w-11 h-11 rounded-full bg-[#FFFFFF] border border-[#141413]/12 text-[#141413] inline-flex items-center justify-center hover:bg-[#E8E5DC] transition-colors cursor-pointer"
+                className="relative w-9 h-9 rounded-full text-[#141413] inline-flex items-center justify-center hover:bg-[#E6E3DA]/70 transition-colors cursor-pointer"
               >
-                <HugeiconsIcon
-                  icon={BellIcon}
-                  size={19}
-                  strokeWidth={1.8}
-                  aria-hidden="true"
-                />
+                <FilledIcon name="bell" size={18} className="text-[#141413]" />
                 {alertCount > 0 && !isLoading && !isError && !isEmpty ? (
                   <span
                     aria-hidden="true"
-                    className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#FF7850] text-[#141413] border border-[#F3F1EB] text-[11px] font-medium inline-flex items-center justify-center tabular-nums"
+                    className="absolute top-0.5 right-0.5 min-w-[15px] h-[15px] px-1 rounded-full bg-[#FF7850] text-[#141413] border border-[#F3F1EB] text-[10px] font-medium inline-flex items-center justify-center tabular-nums leading-none"
                   >
                     {alertCount}
                   </span>
@@ -197,50 +184,44 @@ export function DashboardPage() {
                   id="notifications-panel"
                   role="region"
                   aria-label="Recent updates"
-                  className="absolute right-0 mt-2 w-[300px] sm:w-[330px] max-w-[calc(100vw-2rem)] rounded-2xl bg-[#FFFFFF] border border-[#141413]/10 shadow-[0_14px_38px_rgba(20,20,19,0.14)] overflow-hidden z-50"
+                  className="absolute right-0 mt-2 w-[280px] sm:w-[300px] max-w-[calc(100vw-2rem)] rounded-2xl yaadse-card-elevated overflow-hidden z-50"
                 >
-                  <div className="px-4 py-3 border-b border-[#141413]/8 flex items-center justify-between gap-2">
-                    <p className="text-[15px] font-medium text-[#141413]">
+                  <div className="px-3.5 py-2.5 border-b border-[#141413]/8 flex items-center justify-between gap-2">
+                    <p className="text-[13px] font-medium text-[#141413]">
                       Updates
                     </p>
                     <button
                       type="button"
                       onClick={() => setNotifOpen(false)}
                       aria-label="Close notifications"
-                      className="w-9 h-9 rounded-full inline-flex items-center justify-center text-[#141413] hover:bg-[#E8E5DC] transition-colors cursor-pointer"
+                      className="w-7 h-7 rounded-full inline-flex items-center justify-center text-[#141413] hover:bg-[#E8E5DC] transition-colors cursor-pointer"
                     >
-                      <HugeiconsIcon icon={Cancel01Icon} size={16} strokeWidth={1.9} aria-hidden="true" />
+                      <HugeiconsIcon icon={Cancel01Icon} size={14} strokeWidth={2} aria-hidden="true" />
                     </button>
                   </div>
 
                   {snapshot.notifications.length === 0 || isError ? (
-                    <p className="p-4 text-[14px] text-[#5E5B54]">
+                    <p className="p-3.5 text-[12.5px] text-[#5E5B54]">
                       No notifications yet.
                     </p>
                   ) : (
                     <ul className="divide-y divide-[#141413]/7">
                       {snapshot.notifications.map((item) => (
-                        <li key={item.id} className="px-4 py-3 flex items-start gap-2.5">
-                          <HugeiconsIcon
-                            icon={
+                        <li key={item.id} className="px-3.5 py-2.5 flex items-start gap-2.5">
+                          <FilledIcon
+                            name={item.kind === 'alert' ? 'alert' : 'checkCircle'}
+                            size={14}
+                            className={`mt-0.5 ${
                               item.kind === 'alert'
-                                ? Alert02Icon
-                                : CheckmarkCircle02Icon
-                            }
-                            size={16}
-                            strokeWidth={1.8}
-                            className={`mt-0.5 shrink-0 ${
-                              item.kind === 'alert'
-                                ? 'text-[#141413]'
-                                : 'text-[#144B30]'
+                                ? 'text-[#C93B17]'
+                                : 'text-[#1E5C99]'
                             }`}
-                            aria-hidden="true"
                           />
                           <div className="min-w-0">
-                            <p className="text-[14px] text-[#141413] leading-snug">
+                            <p className="text-[12.5px] text-[#141413] leading-snug">
                               {item.title}
                             </p>
-                            <p className="text-[12px] text-[#5E5B54] tabular-nums mt-0.5">
+                            <p className="text-[11px] text-[#5E5B54] tabular-nums mt-0.5">
                               {item.time_label}
                             </p>
                           </div>
@@ -256,31 +237,29 @@ export function DashboardPage() {
 
         <main
           id="dashboard-main"
-          className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-5 pb-24 lg:pt-7 lg:pb-12 flex flex-col gap-4 sm:gap-5"
+          className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 pt-4 pb-20 lg:pt-5 lg:pb-10 flex flex-col gap-3.5"
         >
           {isLoading ? <DashboardSkeleton /> : null}
 
           {isError ? (
             <section
               aria-labelledby="error-state-heading"
-              className="rounded-2xl bg-[#FFFFFF] border border-[#FF7850] p-7 sm:p-10 text-center"
+              className="rounded-2xl yaadse-card border-[#FF7850]/80 p-6 sm:p-8 text-center"
             >
-              <div className="w-11 h-11 mx-auto rounded-xl bg-[#FF7850]/25 text-[#141413] flex items-center justify-center mb-3.5">
-                <HugeiconsIcon icon={Alert02Icon} size={22} strokeWidth={1.8} aria-hidden="true" />
-              </div>
-              <h2 id="error-state-heading" className="text-[22px] text-[#141413]">
+              <FilledIcon name="alert" size={24} className="mx-auto text-[#C93B17] mb-2.5" />
+              <h2 id="error-state-heading" className="text-[17px] font-medium text-[#141413]">
                 Could not load today&apos;s updates
               </h2>
-              <p className="mt-2 text-[15px] text-[#5E5B54] max-w-md mx-auto">
+              <p className="mt-1.5 text-[13px] text-[#5E5B54] max-w-sm mx-auto">
                 We had trouble reaching the latest call records. Please check your connection and try again.
               </p>
-              <div className="mt-5">
+              <div className="mt-4">
                 <button
                   type="button"
                   onClick={handleRetry}
-                  className="min-h-[46px] px-6 rounded-full bg-[#141413] text-[#F3F1EB] text-[14px] font-medium inline-flex items-center justify-center gap-2 hover:bg-[#2E2D2A] active:scale-[0.98] transition-[background-color,transform] cursor-pointer"
+                  className="h-9 px-4 rounded-full yaadse-btn-dark text-[12.5px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer"
                 >
-                  <HugeiconsIcon icon={RefreshIcon} size={16} strokeWidth={2} aria-hidden="true" />
+                  <HugeiconsIcon icon={RefreshIcon} size={13} strokeWidth={2} aria-hidden="true" />
                   <span>Try again</span>
                 </button>
               </div>
@@ -290,23 +269,21 @@ export function DashboardPage() {
           {isEmpty ? (
             <section
               aria-labelledby="empty-state-heading"
-              className="rounded-2xl bg-[#FFFFFF] border border-[#141413]/8 p-7 sm:p-10 text-center"
+              className="rounded-2xl yaadse-card p-6 sm:p-8 text-center"
             >
-              <div className="w-11 h-11 mx-auto rounded-xl bg-[#E8E5DC] text-[#141413] flex items-center justify-center mb-3.5">
-                <HugeiconsIcon icon={Medicine02Icon} size={22} strokeWidth={1.8} aria-hidden="true" />
-              </div>
-              <h2 id="empty-state-heading" className="text-[22px] text-[#141413]">
+              <FilledIcon name="medicine" size={24} className="mx-auto text-[#141413] mb-2.5" />
+              <h2 id="empty-state-heading" className="text-[17px] font-medium text-[#141413]">
                 Add the first medicine
               </h2>
-              <p className="mt-2 text-[15px] text-[#5E5B54] max-w-md mx-auto">
+              <p className="mt-1.5 text-[13px] text-[#5E5B54] max-w-sm mx-auto">
                 Once you add a medicine and preferred time for {snapshot.elder.display_name}, daily doses and call summaries will appear here.
               </p>
-              <div className="mt-5">
+              <div className="mt-4">
                 <Link
                   to="/dashboard/schedule"
-                  className="min-h-[46px] px-6 rounded-full bg-[#141413] text-[#F3F1EB] text-[14px] font-medium inline-flex items-center justify-center gap-2 hover:bg-[#2E2D2A] active:scale-[0.98] transition-[background-color,transform]"
+                  className="h-9 px-4 rounded-full yaadse-btn-dark text-[12.5px] font-medium inline-flex items-center justify-center gap-1.5"
                 >
-                  <HugeiconsIcon icon={PlusSignIcon} size={16} strokeWidth={2} aria-hidden="true" />
+                  <HugeiconsIcon icon={PlusSignIcon} size={13} strokeWidth={2} aria-hidden="true" />
                   <span>Add a medicine</span>
                 </Link>
               </div>
@@ -315,27 +292,30 @@ export function DashboardPage() {
 
           {!isLoading && !isError && !isEmpty ? (
             <>
-              {/* Top Status Card framed with landing page gradient */}
+              {/* Top Status Card framed with fluted sunset-to-sky glass depth */}
               <section
                 id="today"
                 aria-labelledby="status-card-heading"
-                className="scroll-mt-24 dashboard-status-gradient rounded-2xl p-3 sm:p-4 border border-[#141413]/8"
+                className="relative scroll-mt-20 dashboard-status-gradient rounded-2xl p-2 sm:p-2.5 border border-[#141413]/10 overflow-hidden"
               >
-                <div className="rounded-xl bg-[#FFFFFF]/95 p-5 sm:p-6">
-                  <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
-                    <span className="inline-flex items-center gap-1.5 text-[14px] font-medium text-[#141413]">
-                      <HugeiconsIcon
-                        icon={alertCount > 0 ? Alert02Icon : CheckmarkCircle02Icon}
-                        size={16}
-                        strokeWidth={1.9}
-                        aria-hidden="true"
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0 glass-ribs opacity-35 pointer-events-none"
+                />
+                <div className="relative z-10 rounded-xl yaadse-card-elevated px-4 py-4 sm:px-5 sm:py-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                    <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[#141413]">
+                      <FilledIcon
+                        name={alertCount > 0 ? 'alert' : 'checkCircle'}
+                        size={14}
+                        className={alertCount > 0 ? 'text-[#C93B17]' : 'text-[#1E5C99]'}
                       />
                       <span>
                         {alertCount > 0 ? 'Needs a check-in' : 'All good today'}
                       </span>
                     </span>
 
-                    <span className="text-[13px] text-[#5E5B54] tabular-nums">
+                    <span className="text-[11.5px] text-[#5E5B54] tabular-nums">
                       {upcomingCount > 0
                         ? `${upcomingCount} upcoming`
                         : 'All calls done'}
@@ -344,22 +324,22 @@ export function DashboardPage() {
 
                   <h2
                     id="status-card-heading"
-                    className="text-[28px] sm:text-[36px] leading-[1.08] text-[#141413] tabular-nums"
+                    className="text-[24px] sm:text-[28px] leading-[1.08] tracking-[-0.03em] text-[#141413] tabular-nums"
                   >
                     {statusHeadline}
                   </h2>
-                  <p className="mt-1.5 text-[15px] text-[#5E5B54] max-w-xl leading-relaxed">
+                  <p className="mt-1 text-[13px] text-[#5E5B54] max-w-xl leading-relaxed">
                     {statusSummary}
                   </p>
 
-                  <div className="mt-4">
+                  <div className="mt-3.5">
                     <div
                       role="progressbar"
                       aria-valuenow={progressPct}
                       aria-valuemin={0}
                       aria-valuemax={100}
                       aria-label={`${takenCount} of ${dueCount} due doses taken`}
-                      className="h-2 w-full rounded-full bg-[#E8E5DC] overflow-hidden"
+                      className="h-1.5 w-full rounded-full bg-[#ECE9E1] shadow-[inset_0_1px_1px_rgba(20,20,19,0.08)] overflow-hidden"
                     >
                       <div
                         className="h-full rounded-full bg-[#141413] transition-[width] duration-300"
@@ -374,61 +354,61 @@ export function DashboardPage() {
               <section
                 id="family"
                 aria-labelledby="alerts-heading"
-                className="scroll-mt-24"
+                className="scroll-mt-20"
               >
                 {alertCount > 0 ? (
-                  <div className="rounded-2xl bg-[#FFFFFF] border border-[#141413]/8 p-5 sm:p-6">
-                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+                  <div className="rounded-2xl yaadse-card p-4 sm:p-5">
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 mb-3">
                       <div>
                         <h2
                           id="alerts-heading"
-                          className="text-[20px] sm:text-[22px] text-[#141413] leading-snug"
+                          className="text-[15.5px] font-medium text-[#141413] leading-snug"
                         >
                           Alerts ({alertCount})
                         </h2>
-                        <p className="text-[14px] text-[#5E5B54] mt-0.5">
+                        <p className="text-[12px] text-[#5E5B54]">
                           Reported problems or unanswered calls
                         </p>
                       </div>
 
                       <a
                         href={`tel:${snapshot.family_contact.phone_e164}`}
-                        className="min-h-[44px] px-4 rounded-full bg-[#141413] text-[#F3F1EB] text-[13px] font-medium inline-flex items-center justify-center gap-1.5 hover:bg-[#2E2D2A] active:scale-[0.98] transition-[background-color,transform] whitespace-nowrap shrink-0"
+                        className="h-9 px-3.5 rounded-full yaadse-btn-dark text-[12px] font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 self-start sm:self-center"
                       >
-                        <HugeiconsIcon icon={Call02Icon} size={15} strokeWidth={2} aria-hidden="true" />
+                        <FilledIcon name="call" size={12} className="text-[#F3F1EB]" />
                         <span>Call family member</span>
                       </a>
                     </div>
 
-                    <ul className="flex flex-col gap-2.5">
+                    <ul className="flex flex-col gap-2">
                       {snapshot.alerts.map((alert) => {
                         const isProblem = alert.severity === 'problem';
                         return (
                           <li
                             key={alert.id}
-                            className={`rounded-xl p-4 border flex items-start gap-3 ${
+                            className={`rounded-xl px-3.5 py-2.5 border flex items-start gap-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.45)] ${
                               isProblem
-                                ? 'bg-[#FF7850]/18 border-[#FF7850]/65'
-                                : 'bg-[#83BEF8]/22 border-[#83BEF8]/75'
+                                ? 'bg-[#FF7850]/16 border-[#FF7850]/55'
+                                : 'bg-[#83BEF8]/18 border-[#83BEF8]/60'
                             }`}
                           >
-                            <HugeiconsIcon
-                              icon={isProblem ? Alert02Icon : CallMissed01Icon}
-                              size={18}
-                              strokeWidth={1.9}
-                              className="mt-0.5 shrink-0 text-[#141413]"
-                              aria-hidden="true"
+                            <FilledIcon
+                              name={isProblem ? 'alert' : 'callMissed'}
+                              size={15}
+                              className={`mt-0.5 ${
+                                isProblem ? 'text-[#B93A18]' : 'text-[#1E5C99]'
+                              }`}
                             />
                             <div className="min-w-0">
                               <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                                <p className="text-[15px] font-medium text-[#141413]">
+                                <p className="text-[13px] font-medium text-[#141413]">
                                   {alert.title}
                                 </p>
-                                <span className="text-[13px] text-[#141413]/75 tabular-nums">
+                                <span className="text-[11.5px] text-[#141413]/70 tabular-nums">
                                   {alert.reported_at_label}
                                 </span>
                               </div>
-                              <p className="text-[14px] text-[#141413]/85 mt-0.5 leading-relaxed">
+                              <p className="text-[12.5px] text-[#141413]/85 mt-0.5 leading-snug">
                                 {alert.description}
                               </p>
                             </div>
@@ -438,19 +418,21 @@ export function DashboardPage() {
                     </ul>
                   </div>
                 ) : (
-                  <div className="rounded-2xl bg-[#FFFFFF] border border-[#141413]/8 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                    <div className="flex items-start gap-3">
-                      <span className="w-9 h-9 rounded-xl bg-[#CFBD3D]/35 text-[#141413] inline-flex items-center justify-center shrink-0">
-                        <HugeiconsIcon icon={CheckmarkCircle02Icon} size={19} strokeWidth={1.9} aria-hidden="true" />
-                      </span>
+                  <div className="rounded-2xl yaadse-card px-4 py-3.5 sm:px-5 sm:py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div className="flex items-start gap-2.5">
+                      <FilledIcon
+                        name="checkCircle"
+                        size={17}
+                        className="text-[#1E5C99] mt-0.5"
+                      />
                       <div>
                         <h2
                           id="alerts-heading"
-                          className="text-[19px] text-[#141413] leading-snug"
+                          className="text-[15px] font-medium text-[#141413] leading-snug"
                         >
                           No alerts right now
                         </h2>
-                        <p className="text-[14px] text-[#5E5B54] mt-0.5">
+                        <p className="text-[12px] text-[#5E5B54]">
                           No missed calls or problems reported today.
                         </p>
                       </div>
@@ -458,9 +440,9 @@ export function DashboardPage() {
 
                     <a
                       href={`tel:${snapshot.family_contact.phone_e164}`}
-                      className="min-h-[44px] px-4 rounded-full bg-[#141413] text-[#F3F1EB] text-[13px] font-medium inline-flex items-center justify-center gap-1.5 hover:bg-[#2E2D2A] active:scale-[0.98] transition-[background-color,transform] whitespace-nowrap shrink-0"
+                      className="h-9 px-3.5 rounded-full yaadse-btn-dark text-[12px] font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 self-start sm:self-center"
                     >
-                      <HugeiconsIcon icon={Call02Icon} size={15} strokeWidth={2} aria-hidden="true" />
+                      <FilledIcon name="call" size={12} className="text-[#F3F1EB]" />
                       <span>Call family member</span>
                     </a>
                   </div>
@@ -468,22 +450,22 @@ export function DashboardPage() {
               </section>
 
               {/* Today's Doses + Latest Call Summary */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-start">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
                 <section
                   id="schedule"
                   aria-labelledby="doses-heading"
-                  className="lg:col-span-7 scroll-mt-24 rounded-2xl bg-[#FFFFFF] border border-[#141413]/8 p-5 sm:p-6"
+                  className="lg:col-span-7 scroll-mt-20 rounded-2xl yaadse-card p-4 sm:p-5"
                 >
-                  <div className="flex items-center justify-between gap-2 mb-3.5">
+                  <div className="flex items-center justify-between gap-2 mb-2.5">
                     <h2
                       id="doses-heading"
-                      className="text-[20px] sm:text-[22px] text-[#141413] leading-snug"
+                      className="text-[15.5px] font-medium text-[#141413] leading-snug"
                     >
                       Today&apos;s doses
                     </h2>
                     <Link
                       to="/dashboard/schedule"
-                      className="text-[13px] font-medium text-[#141413] hover:underline underline-offset-4 min-h-[44px] inline-flex items-center"
+                      className="text-[12px] font-medium text-[#5E5B54] hover:text-[#141413] hover:underline underline-offset-4 py-1"
                     >
                       Edit schedule
                     </Link>
@@ -493,17 +475,27 @@ export function DashboardPage() {
                     {snapshot.doses.map((dose) => (
                       <li
                         key={dose.id}
-                        className="py-3 first:pt-1 last:pb-1 flex flex-wrap items-center justify-between gap-3"
+                        className="py-2.5 first:pt-1 last:pb-1 flex flex-wrap items-center justify-between gap-2.5"
                       >
-                        <div className="flex items-start gap-3 min-w-0">
-                          <span className="w-9 h-9 rounded-xl bg-[#E8E5DC] text-[#141413] inline-flex items-center justify-center shrink-0 mt-0.5">
-                            <HugeiconsIcon icon={Medicine02Icon} size={17} strokeWidth={1.7} aria-hidden="true" />
-                          </span>
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <FilledIcon
+                            name="medicine"
+                            size={15}
+                            className={
+                              dose.status === 'taken'
+                                ? 'text-[#1E5C99]'
+                                : dose.status === 'not_taken'
+                                  ? 'text-[#B93A18]'
+                                  : dose.status === 'no_answer'
+                                    ? 'text-[#A95308]'
+                                    : 'text-[#5E5B54]'
+                            }
+                          />
                           <div className="min-w-0">
-                            <p className="text-[15px] font-medium text-[#141413] leading-snug">
+                            <p className="text-[13px] font-medium text-[#141413] leading-snug truncate">
                               {dose.medicine_name} {dose.dosage}
                             </p>
-                            <p className="text-[13.5px] text-[#5E5B54] tabular-nums">
+                            <p className="text-[11.5px] text-[#5E5B54] tabular-nums">
                               {dose.scheduled_time_label} · {dose.meal_instruction}
                             </p>
                           </div>
@@ -518,26 +510,26 @@ export function DashboardPage() {
                 {snapshot.latest_call ? (
                   <section
                     aria-labelledby="summary-heading"
-                    className="lg:col-span-5 rounded-2xl bg-[#E8E5DC] p-5 sm:p-6"
+                    className="lg:col-span-5 rounded-2xl yaadse-card-sand p-4 sm:p-5"
                   >
-                    <div className="mb-3.5">
+                    <div className="mb-3">
                       <h2
                         id="summary-heading"
-                        className="text-[20px] sm:text-[22px] text-[#141413] leading-snug"
+                        className="text-[15.5px] font-medium text-[#141413] leading-snug"
                       >
                         Latest call summary
                       </h2>
-                      <p className="text-[13px] text-[#5E5B54] mt-0.5 tabular-nums">
+                      <p className="text-[11.5px] text-[#5E5B54] mt-0.5 tabular-nums">
                         {snapshot.latest_call.called_at_label} ·{' '}
                         {snapshot.latest_call.duration_label} ·{' '}
                         {snapshot.latest_call.language}
                       </p>
                     </div>
 
-                    <dl className="rounded-xl bg-[#FFFFFF] border border-[#141413]/7 p-4 divide-y divide-[#141413]/7 text-[15px]">
-                      <div className="py-2.5 first:pt-0">
-                        <dt className="text-[12.5px] font-medium text-[#5E5B54] flex items-center gap-1.5">
-                          <HugeiconsIcon icon={Medicine02Icon} size={14} strokeWidth={1.8} aria-hidden="true" />
+                    <dl className="rounded-xl yaadse-card p-3.5 divide-y divide-[#141413]/7 text-[12.5px]">
+                      <div className="py-2 first:pt-0">
+                        <dt className="text-[11px] font-medium text-[#5E5B54] flex items-center gap-1.5">
+                          <FilledIcon name="medicine" size={12} className="text-[#5E5B54]" />
                           <span>Medicine</span>
                         </dt>
                         <dd className="text-[#141413] mt-0.5">
@@ -545,13 +537,12 @@ export function DashboardPage() {
                         </dd>
                       </div>
 
-                      <div className="py-2.5">
-                        <dt className="text-[12.5px] font-medium text-[#5E5B54] flex items-center gap-1.5">
-                          <HugeiconsIcon
-                            icon={snapshot.latest_call.problem ? Sad01Icon : SmileIcon}
-                            size={14}
-                            strokeWidth={1.8}
-                            aria-hidden="true"
+                      <div className="py-2">
+                        <dt className="text-[11px] font-medium text-[#5E5B54] flex items-center gap-1.5">
+                          <FilledIcon
+                            name={snapshot.latest_call.problem ? 'sad' : 'smile'}
+                            size={12}
+                            className="text-[#5E5B54]"
                           />
                           <span>Mood</span>
                         </dt>
@@ -560,9 +551,9 @@ export function DashboardPage() {
                         </dd>
                       </div>
 
-                      <div className="py-2.5">
-                        <dt className="text-[12.5px] font-medium text-[#5E5B54] flex items-center gap-1.5">
-                          <HugeiconsIcon icon={Restaurant01Icon} size={14} strokeWidth={1.8} aria-hidden="true" />
+                      <div className="py-2">
+                        <dt className="text-[11px] font-medium text-[#5E5B54] flex items-center gap-1.5">
+                          <FilledIcon name="food" size={12} className="text-[#5E5B54]" />
                           <span>Food</span>
                         </dt>
                         <dd className="text-[#141413] mt-0.5">
@@ -570,17 +561,16 @@ export function DashboardPage() {
                         </dd>
                       </div>
 
-                      <div className="py-2.5 last:pb-0">
-                        <dt className="text-[12.5px] font-medium text-[#5E5B54] flex items-center gap-1.5">
-                          <HugeiconsIcon
-                            icon={
+                      <div className="py-2 last:pb-0">
+                        <dt className="text-[11px] font-medium text-[#5E5B54] flex items-center gap-1.5">
+                          <FilledIcon
+                            name={snapshot.latest_call.problem ? 'alert' : 'checkCircle'}
+                            size={12}
+                            className={
                               snapshot.latest_call.problem
-                                ? Alert02Icon
-                                : CheckmarkCircle02Icon
+                                ? 'text-[#B93A18]'
+                                : 'text-[#1E5C99]'
                             }
-                            size={14}
-                            strokeWidth={1.8}
-                            aria-hidden="true"
                           />
                           <span>Problem</span>
                         </dt>
@@ -594,15 +584,15 @@ export function DashboardPage() {
               </div>
 
               {/* Weekly Chart (EvilCharts Recharts Bar Chart) */}
-              <section id="history" aria-label="Weekly dose chart" className="scroll-mt-24">
+              <section id="history" aria-label="Weekly dose chart" className="scroll-mt-20">
                 <DashboardWeeklyChart data={snapshot.weekly_adherence} />
               </section>
             </>
           ) : null}
 
           {/* Quiet state preview bar */}
-          <div className="pt-4 border-t border-[#141413]/8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
-            <p className="text-[13px] text-[#5E5B54]">
+          <div className="pt-3 border-t border-[#141413]/8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <p className="text-[11.5px] text-[#5E5B54]">
               Sample data preview states:
             </p>
             <div
@@ -618,10 +608,8 @@ export function DashboardPage() {
                     type="button"
                     onClick={() => setViewMode(mode.id)}
                     aria-pressed={active}
-                    className={`min-h-[44px] px-3.5 rounded-full text-[13px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                      active
-                        ? 'bg-[#141413] text-[#F3F1EB]'
-                        : 'bg-[#E8E5DC] text-[#141413] hover:bg-[#DBD6C9]'
+                    className={`h-8 px-3 rounded-full text-[11.5px] font-medium transition-all cursor-pointer whitespace-nowrap ${
+                      active ? 'yaadse-btn-dark' : 'yaadse-btn-soft'
                     }`}
                   >
                     {mode.label}

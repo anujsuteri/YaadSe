@@ -114,13 +114,13 @@ export function CallDemoCard() {
           : `${SAMPLE_CALL_META.time} · ${SAMPLE_CALL_META.phoneLabel}`;
 
   return (
-    <div className="mx-auto w-full max-w-[336px] sm:max-w-[660px] rounded-2xl bg-[#FFFFFF] border border-[#141413]/8 shadow-[0_18px_48px_rgba(20,20,19,0.12)] overflow-hidden">
+    <div className="mx-auto w-full max-w-[336px] sm:max-w-[660px] rounded-2xl yaadse-card-elevated overflow-hidden">
       {/* Slim app window chrome matching reference */}
-      <div className="h-9 px-3.5 bg-[#FAF9F6] border-b border-[#141413]/7 flex items-center justify-between gap-2 text-[11px] text-[#5E5B54]">
+      <div className="h-9 px-3.5 bg-gradient-to-b from-[#FFFFFF] to-[#F6F4EE] border-b border-[#141413]/8 flex items-center justify-between gap-2 text-[11px] text-[#5E5B54]">
         <div className="flex items-center gap-1.5">
-          <span className="w-2.5 h-2.5 rounded-full bg-[#FF7850]" aria-hidden="true" />
-          <span className="w-2.5 h-2.5 rounded-full bg-[#FFAA55]" aria-hidden="true" />
-          <span className="w-2.5 h-2.5 rounded-full bg-[#CFBD3D]" aria-hidden="true" />
+          <span className="w-2.5 h-2.5 rounded-full bg-[#FF7850] shadow-[inset_0_-1px_1px_rgba(20,20,19,0.18)]" aria-hidden="true" />
+          <span className="w-2.5 h-2.5 rounded-full bg-[#FFAA55] shadow-[inset_0_-1px_1px_rgba(20,20,19,0.18)]" aria-hidden="true" />
+          <span className="w-2.5 h-2.5 rounded-full bg-[#CFBD3D] shadow-[inset_0_-1px_1px_rgba(20,20,19,0.18)]" aria-hidden="true" />
         </div>
         <span className="font-medium text-[#141413] truncate">
           YaadSe · {SAMPLE_CALL_META.recipient}
@@ -133,11 +133,11 @@ export function CallDemoCard() {
       {/* Split layout on desktop: left dose sidebar + right live conversation */}
       <div className="grid grid-cols-1 sm:grid-cols-12">
         {/* Left mini sidebar */}
-        <div className="sm:col-span-5 p-4 bg-[#FBFBF8] border-b sm:border-b-0 sm:border-r border-[#141413]/7 flex flex-col justify-between gap-4">
+        <div className="sm:col-span-5 p-4 bg-[#FAF9F5] border-b sm:border-b-0 sm:border-r border-[#141413]/8 flex flex-col justify-between gap-4">
           <div className="flex flex-col gap-3">
             <div className="flex items-center gap-2.5">
-              <span className="w-8 h-8 rounded-full bg-gradient-to-br from-[#FF7850] to-[#FFAA55] text-[#FFFFFF] inline-flex items-center justify-center shrink-0">
-                <HugeiconsIcon icon={Call02Icon} size={14} strokeWidth={1.8} aria-hidden="true" />
+              <span className="w-8 h-8 rounded-full bg-gradient-to-br from-[#FF7850] to-[#FFAA55] text-[#141413] inline-flex items-center justify-center shrink-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_4px_10px_-3px_rgba(255,120,80,0.55)]">
+                <HugeiconsIcon icon={Call02Icon} size={14} strokeWidth={1.9} aria-hidden="true" />
               </span>
               <div className="min-w-0">
                 <p className="text-[13px] font-medium text-[#141413] leading-tight truncate">
@@ -149,7 +149,7 @@ export function CallDemoCard() {
               </div>
             </div>
 
-            <div className="rounded-xl bg-[#F3F1EB] border border-[#141413]/6 p-3 flex flex-col gap-2">
+            <div className="rounded-xl yaadse-well p-3 flex flex-col gap-2">
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[#141413] min-w-0">
                   <HugeiconsIcon
@@ -203,7 +203,7 @@ export function CallDemoCard() {
             <button
               type="button"
               onClick={handleTogglePlay}
-              className="flex-1 min-h-[38px] px-3 rounded-full bg-[#141413] text-[#F3F1EB] text-[12px] font-medium inline-flex items-center justify-center gap-1.5 hover:bg-[#2E2D2A] active:scale-[0.98] transition-[background-color,transform] cursor-pointer whitespace-nowrap"
+              className="flex-1 min-h-[36px] px-3 rounded-full yaadse-btn-dark text-[12px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
               <HugeiconsIcon
                 icon={isPlaying ? PauseIcon : playback === 'done' ? RefreshIcon : PlayIcon}
@@ -226,7 +226,7 @@ export function CallDemoCard() {
                 type="button"
                 onClick={handleReset}
                 aria-label="Reset sample call"
-                className="w-9 h-9 rounded-full border border-[#141413]/12 bg-[#FFFFFF] text-[#141413] inline-flex items-center justify-center hover:bg-[#F3F1EB] transition-colors shrink-0 cursor-pointer"
+                className="w-9 h-9 rounded-full yaadse-btn-soft inline-flex items-center justify-center shrink-0 cursor-pointer"
               >
                 <HugeiconsIcon icon={RefreshIcon} size={13} strokeWidth={1.8} aria-hidden="true" />
               </button>

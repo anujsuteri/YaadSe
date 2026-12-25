@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
+import { motion, AnimatePresence } from 'motion/react';
 import { HugeiconsIcon } from '@hugeicons/react';
-import { Call02Icon, Menu01Icon, Cancel01Icon } from '@hugeicons/core-free-icons';
+import { Menu01Icon, Cancel01Icon } from '@hugeicons/core-free-icons';
 import { NAV_ITEMS } from '../data/content';
+import { YaadSeLogo } from './YaadSeLogo';
+import { YAADSE_EASE } from './Reveal';
 
 interface NavbarProps {
   onOpenReminder: () => void;
@@ -10,6 +13,7 @@ interface NavbarProps {
 
 export function Navbar({ onOpenReminder }: NavbarProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const { pathname } = useLocation();
   const toggleRef = useRef<HTMLButtonElement>(null);
   const firstLinkRef = useRef<HTMLAnchorElement>(null);
 
@@ -29,55 +33,66 @@ export function Navbar({ onOpenReminder }: NavbarProps) {
   }, [menuOpen]);
 
   const handleClose = () => setMenuOpen(false);
+  const isHome = pathname === '/';
+
+  const resolveHref = (label: string, href: string) => {
+    if (label === 'Dashboard') return { to: '/dashboard', isRoute: true };
+    if (label === 'How it works') return { to: '/how-it-works', isRoute: true };
+    return { to: isHome ? href : `/${href}`, isRoute: !isHome };
+  };
 
   return (
-    <header className="sticky top-0 z-40 bg-[#F3F1EB]/92 backdrop-blur-md">
+    <header className="sticky top-0 z-40 bg-[#F3F1EB]/88 backdrop-blur-md border-b border-[#141413]/6">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
         <Link
           to="/"
-          className="inline-flex items-center gap-2 text-[#141413] whitespace-nowrap shrink-0 py-1 pr-1"
+          className="inline-flex items-center whitespace-nowrap shrink-0 py-1 pr-1 transition-transform hover:scale-[1.015] active:scale-[0.985]"
         >
-          <span className="w-6 h-6 rounded-md bg-gradient-to-br from-[#FF7850] to-[#FFAA55] text-[#FFFFFF] inline-flex items-center justify-center shrink-0">
-            <HugeiconsIcon icon={Call02Icon} size={13} strokeWidth={2} aria-hidden="true" />
-          </span>
-          <span className="text-[15px] font-medium tracking-tight">
-            YaadSe
-          </span>
+          <YaadSeLogo size="sm" />
         </Link>
 
         <nav
           aria-label="Primary navigation"
           className="hidden md:flex items-center gap-6"
         >
-          {NAV_ITEMS.map((item) =>
-            item.label === 'Dashboard' ? (
+          {NAV_ITEMS.map((item) => {
+            const target = resolveHref(item.label, item.href);
+            const active =
+              (item.label === 'How it works' && pathname === '/how-it-works') ||
+              (item.label === 'Dashboard' && pathname.startsWith('/dashboard'));
+            const className = `text-[12.5px] transition-colors whitespace-nowrap shrink-0 py-1.5 hover:underline underline-offset-4 ${
+              active
+                ? 'font-medium text-[#141413]'
+                : 'font-normal text-[#55524C] hover:text-[#141413]'
+            }`;
+
+            return target.isRoute ? (
               <Link
                 key={item.href}
-                to="/dashboard"
-                className="text-[13px] font-normal text-[#55524C] hover:text-[#141413] transition-colors whitespace-nowrap shrink-0 py-1.5"
+                to={target.to}
+                aria-current={active ? 'page' : undefined}
+                className={className}
               >
                 {item.label}
               </Link>
             ) : (
-              <a
-                key={item.href}
-                href={item.href}
-                className="text-[13px] font-normal text-[#55524C] hover:text-[#141413] transition-colors whitespace-nowrap shrink-0 py-1.5"
-              >
+              <a key={item.href} href={target.to} className={className}>
                 {item.label}
               </a>
-            )
-          )}
+            );
+          })}
         </nav>
 
         <div className="flex items-center gap-2 shrink-0">
-          <button
+          <motion.button
             type="button"
+            whileHover={{ y: -0.5 }}
+            whileTap={{ scale: 0.96 }}
             onClick={onOpenReminder}
-            className="inline-flex items-center justify-center h-9 md:h-8 px-3.5 rounded-full bg-[#141413] text-[#F3F1EB] text-[12px] font-medium hover:bg-[#2E2D2A] active:scale-[0.98] transition-[background-color,transform] whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center justify-center h-9 md:h-8 px-3.5 rounded-full yaadse-btn-dark text-[12px] font-medium whitespace-nowrap shrink-0 cursor-pointer"
           >
             Set a reminder
-          </button>
+          </motion.button>
 
           <button
             ref={toggleRef}
@@ -98,37 +113,62 @@ export function Navbar({ onOpenReminder }: NavbarProps) {
         </div>
       </div>
 
-      {menuOpen ? (
-        <div
-          id="mobile-menu"
-          className="md:hidden border-t border-[#141413]/8 bg-[#F3F1EB] px-4 pt-2 pb-4"
-        >
-          <nav aria-label="Mobile navigation" className="flex flex-col">
-            {NAV_ITEMS.map((item, idx) =>
-              item.label === 'Dashboard' ? (
-                <Link
-                  key={item.href}
-                  to="/dashboard"
-                  onClick={handleClose}
-                  className="min-h-[44px] flex items-center text-[15px] font-normal text-[#141413] border-b border-[#141413]/8 last:border-b-0 hover:text-[#5E5B54] transition-colors"
-                >
-                  {item.label}
-                </Link>
-              ) : (
-                <a
-                  key={item.href}
-                  ref={idx === 0 ? firstLinkRef : undefined}
-                  href={item.href}
-                  onClick={handleClose}
-                  className="min-h-[44px] flex items-center text-[15px] font-normal text-[#141413] border-b border-[#141413]/8 last:border-b-0 hover:text-[#5E5B54] transition-colors"
-                >
-                  {item.label}
-                </a>
-              )
-            )}
-          </nav>
-        </div>
-      ) : null}
+      <AnimatePresence initial={false}>
+        {menuOpen ? (
+          <motion.div
+            id="mobile-menu"
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.22, ease: YAADSE_EASE }}
+            className="md:hidden overflow-hidden border-t border-[#141413]/8 bg-[#F3F1EB]"
+          >
+            <nav aria-label="Mobile navigation" className="flex flex-col px-4 pt-2 pb-4">
+              {NAV_ITEMS.map((item, idx) => {
+                const target = resolveHref(item.label, item.href);
+                const className =
+                  'min-h-[44px] flex items-center text-[15px] font-normal text-[#141413] border-b border-[#141413]/8 last:border-b-0 hover:text-[#5E5B54] transition-colors';
+
+                return target.isRoute ? (
+                  <Link
+                    key={item.href}
+                    ref={idx === 0 ? firstLinkRef : undefined}
+                    to={target.to}
+                    onClick={handleClose}
+                    className={className}
+                  >
+                    {item.label}
+                  </Link>
+                ) : (
+                  <a
+                    key={item.href}
+                    ref={idx === 0 ? firstLinkRef : undefined}
+                    href={target.to}
+                    onClick={handleClose}
+                    className={className}
+                  >
+                    {item.label}
+                  </a>
+                );
+              })}
+              <Link
+                to="/privacy"
+                onClick={handleClose}
+                className="min-h-[44px] flex items-center text-[14px] text-[#5E5B54] border-b border-[#141413]/8 hover:text-[#141413] transition-colors"
+              >
+                Privacy Policy
+              </Link>
+              <Link
+                to="/terms"
+                onClick={handleClose}
+                className="min-h-[44px] flex items-center text-[14px] text-[#5E5B54] hover:text-[#141413] transition-colors"
+              >
+                Terms of Service
+              </Link>
+            </nav>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
     </header>
   );
 }

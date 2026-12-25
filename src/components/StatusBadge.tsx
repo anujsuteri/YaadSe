@@ -1,12 +1,5 @@
-import { HugeiconsIcon } from '@hugeicons/react';
-import {
-  CheckmarkCircle02Icon,
-  CancelCircleIcon,
-  CallMissed01Icon,
-  Clock01Icon,
-  CallRinging02Icon,
-} from '@hugeicons/core-free-icons';
 import type { DoseStatus } from '../data/content';
+import { FilledIcon, type FilledIconName } from './dashboard/FilledIcon';
 
 interface StatusBadgeProps {
   status: DoseStatus;
@@ -18,39 +11,46 @@ const STATUS_META: Record<
   DoseStatus,
   {
     label: string;
-    icon: typeof CheckmarkCircle02Icon;
+    icon: FilledIconName;
+    iconColor: string;
     classes: string;
   }
 > = {
   taken: {
     label: 'Taken',
-    icon: CheckmarkCircle02Icon,
-    classes: 'bg-[#83BEF8]/32 text-[#141413] border-[#83BEF8]/75',
+    icon: 'checkCircle',
+    iconColor: 'text-[#1E5C99]',
+    classes: 'bg-[#83BEF8]/28 text-[#141413] border-[#83BEF8]/65',
   },
   not_taken: {
     label: 'Not taken',
-    icon: CancelCircleIcon,
-    classes: 'bg-[#FF7850]/24 text-[#141413] border-[#FF7850]/75',
+    icon: 'cancelCircle',
+    iconColor: 'text-[#B93A18]',
+    classes: 'bg-[#FF7850]/22 text-[#141413] border-[#FF7850]/65',
   },
   no_answer: {
     label: 'No answer',
-    icon: CallMissed01Icon,
-    classes: 'bg-[#FFAA55]/28 text-[#141413] border-[#FFAA55]/80',
+    icon: 'callMissed',
+    iconColor: 'text-[#A95308]',
+    classes: 'bg-[#FFAA55]/26 text-[#141413] border-[#FFAA55]/75',
   },
   upcoming: {
     label: 'Upcoming',
-    icon: Clock01Icon,
-    classes: 'bg-[#E8E5DC] text-[#141413] border-[#141413]/14',
+    icon: 'clock',
+    iconColor: 'text-[#5E5B54]',
+    classes: 'bg-[#ECE9E1] text-[#141413] border-[#141413]/12',
   },
   scheduled: {
     label: 'Scheduled',
-    icon: Clock01Icon,
-    classes: 'bg-[#E8E5DC] text-[#141413] border-[#141413]/14',
+    icon: 'clock',
+    iconColor: 'text-[#5E5B54]',
+    classes: 'bg-[#ECE9E1] text-[#141413] border-[#141413]/12',
   },
   calling: {
     label: 'On call',
-    icon: CallRinging02Icon,
-    classes: 'bg-[#CFBD3D]/35 text-[#141413] border-[#CFBD3D]',
+    icon: 'callRinging',
+    iconColor: 'text-[#6E5F04]',
+    classes: 'bg-[#CFBD3D]/32 text-[#141413] border-[#CFBD3D]/90',
   },
 };
 
@@ -58,18 +58,17 @@ export function StatusBadge({ status, size = 'sm', className = '' }: StatusBadge
   const meta = STATUS_META[status];
   const sizeClasses =
     size === 'md'
-      ? 'px-3 py-1 text-[13px] gap-1.5'
-      : 'px-2.5 py-0.5 text-[11.5px] gap-1';
+      ? 'px-2.5 py-0.5 text-[11.5px] gap-1.5'
+      : 'px-2 py-0.5 text-[11px] gap-1';
 
   return (
     <span
-      className={`inline-flex items-center font-medium border rounded-full whitespace-nowrap shrink-0 leading-tight ${meta.classes} ${sizeClasses} ${className}`}
+      className={`inline-flex items-center font-medium border rounded-full whitespace-nowrap shrink-0 leading-tight shadow-[inset_0_1px_0_rgba(255,255,255,0.45)] ${meta.classes} ${sizeClasses} ${className}`}
     >
-      <HugeiconsIcon
-        icon={meta.icon}
-        size={size === 'md' ? 14 : 12}
-        strokeWidth={1.9}
-        aria-hidden="true"
+      <FilledIcon
+        name={meta.icon}
+        size={size === 'md' ? 12 : 11}
+        className={meta.iconColor}
       />
       <span>{meta.label}</span>
     </span>
