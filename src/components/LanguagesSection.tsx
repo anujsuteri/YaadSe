@@ -37,7 +37,7 @@ export function LanguagesSection() {
             <div
               role="group"
               aria-label="Choose a language to preview"
-              className="mt-8 grid grid-cols-2 sm:grid-cols-5 gap-2.5 max-w-3xl mx-auto"
+              className="mt-8 grid grid-cols-2 sm:grid-cols-3 gap-2.5 max-w-2xl mx-auto"
             >
               {LANGUAGES.map((lang) => {
                 const isSelected = lang.id === active.id;

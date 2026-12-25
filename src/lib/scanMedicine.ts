@@ -11,7 +11,6 @@ const LANGUAGE_TO_BCP47: Record<string, string> = {
   Gujarati: 'gu-IN',
   Kannada: 'kn-IN',
   Punjabi: 'pa-IN',
-  Spanish: 'en-IN',
 };
 
 export type ScanErrorCode =

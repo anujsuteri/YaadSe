@@ -93,7 +93,6 @@ function mapLanguageToBcp47(lang: string): string {
     gujarati: 'gu-IN',
     kannada: 'kn-IN',
     punjabi: 'pa-IN',
-    spanish: 'es-ES',
   };
   if (/^[a-z]{2}-[A-Z]{2}$/.test(lang.trim())) return lang.trim();
   return map[lower] ?? 'hi-IN';

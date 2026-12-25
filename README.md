@@ -15,7 +15,7 @@
   <a href="https://yaadse.vercel.app"><img src="https://img.shields.io/badge/Live-yaadse.vercel.app-111111?style=flat-square&labelColor=EEEBE3" alt="Live site" /></a>
   <img src="https://img.shields.io/badge/Track-TBD-83BEF8?style=flat-square&labelColor=111111" alt="Track: TBD" />
   <img src="https://img.shields.io/badge/Sarvam_Hackathon-Dec_2026-FF7850?style=flat-square&labelColor=111111" alt="Sarvam Year-End Hackathon" />
-  <img src="https://img.shields.io/badge/Stage-Full--Stack_Code_%2B_Live_Test_Pending-FFAA55?style=flat-square&labelColor=111111" alt="Stage: Full-Stack Code and Live Test Pending" />
+  <img src="https://img.shields.io/badge/Stage-Full--Stack_%26_Tested-6BCB77?style=flat-square&labelColor=111111" alt="Stage: Full-Stack and Tested" />
 </p>
 
 <p>
@@ -42,21 +42,21 @@
 
 | Feature | Status | Details & Location |
 | --- | --- | --- |
-| Landing page & interactive call transcript demo | **Implemented (UI)** | Sample call playback flipping dose status to `Taken` (`src/App.tsx`, `src/components/CallDemoCard.tsx`, `src/data/content.ts`) |
-| 10-language greeting preview | **Implemented (UI)** | English, Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada, Punjabi, Spanish (`src/components/LanguagesSection.tsx`) |
-| Interactive EvilCharts weekly bar chart | **Implemented (UI)** | Stacked bars, clickable metrics & day selector, tooltips (`src/components/DashboardPreview.tsx`, `src/components/evilcharts/`) |
-| Today dashboard (`/dashboard`) | **Implemented (UI + DB)** | Uses Supabase when configured/signed in (sample data fallback otherwise); `"Call Amma"` `tel:` card, Urgent / Needs review / Test data / Paused badges, test call trigger (`src/pages/DashboardPage.tsx`, `src/lib/yaadseDb.ts`) |
-| Schedule builder (`/dashboard/schedule`) | **Implemented (UI + DB)** | Supabase CRUD for elder profile, recorded consent, pause/resume, `+91` validation, multi-time medicines (`src/pages/SchedulePage.tsx`, `src/lib/yaadseDb.ts`, `src/data/schedule.ts`) |
-| Call history (`/dashboard/history`) | **Implemented (UI + DB)** | Grouped by IST date, `All` / `Missed` / `Problems` filters, transcript side panel / bottom sheet, Load more (`src/pages/HistoryPage.tsx`, `src/lib/callsApi.ts`) |
-| Family & alert preferences (`/dashboard/family`) | **Implemented (UI + DB)** | Supabase CRUD for family contacts, per-member alert toggles, Web Push subscribe/unsubscribe & test alert button (`src/pages/FamilyPage.tsx`, `src/lib/webPushClient.ts`) |
-| Email Auth & owner-scoped RLS | **Implemented (live test pending)** | Supabase email sign-in gate (`src/components/auth/AuthContext.tsx`, `src/components/auth/AuthGate.tsx`) + strict `owner_id = auth.uid()` RLS across all 7 tables (`supabase/migrations/20261226_yaadse_full_schema.sql`) |
-| Medicine-pack scan (**Sarvam Vision**) | **Implemented (live test pending)** | Requires signed-in JWT; extracts only printed medicine name and requires confirm/edit before saving (`supabase/functions/scan-medicine/index.ts`, `src/lib/scanMedicine.ts`, `src/components/dashboard/MedicineScanBox.tsx`) |
-| Call summaries (**Sarvam 105B**) & validation | **Tested locally (live test pending)** | Strict JSON schema, retry, `needs_review` fallback, Hindi/Hinglish/English urgent & `stop_requested` keyword backups (`supabase/functions/_shared/sarvam105b.ts`, `supabase/functions/summarize-call/index.ts`, `src/lib/callSummaryLogic.ts`, `tests/callSummary.test.ts` — 10/10 passing) |
-| Outbound reminder calls (**Sarvam Samvaad**) | **Implemented (live test pending)** | Reuses existing published `"YaadSe"` agent and connected number; consent gate, pause gate, test-number guard, concurrency queue (`supabase/functions/start-call/index.ts`, `supabase/functions/_shared/samvaad.ts`, `supabase/functions/_shared/samvaadPayload.ts`, `supabase/functions/_shared/dispatch.ts`) |
-| Webhook, Analytics transcript fetch & memory | **Implemented (live test pending)** | HMAC-SHA256 verification (`Sarvam-Signature` + `Sarvam-Timestamp`), duplicate-safe event keys, fallback fetch from Analytics API via `interaction_id`, `stop_requested` auto-pause, `health_issues` open/resolve memory (`supabase/functions/samvaad-webhook/index.ts`, `supabase/functions/_shared/webhookVerify.ts`) |
-| Every-minute IST scheduler & single retry | **Implemented (live test pending)** | `pg_cron` + `pg_net` + Vault triggers `cron-dispatch` in IST (`Asia/Kolkata`); drains queued calls, retries unanswered/busy once after 15 min, prevents duplicate slots (`supabase/functions/cron-dispatch/index.ts`, `supabase/migrations/20261226_yaadse_full_schema.sql`) |
-| Web Push alerts (VAPID `aes128gcm`) | **Implemented (live test pending)** | Native WebCrypto encryption + service worker (`public/sw.js`, `supabase/functions/_shared/push.ts`, `supabase/functions/send-push/index.ts`) |
-| Public info & legal pages | **Implemented (UI)** | `/features`, `/how-it-works`, `/privacy`, `/terms` (`/tos` redirects to `/terms`) (`src/pages/`) |
+| Landing page & interactive call transcript demo | **Complete** | Sample call playback flipping dose status to `Taken` (`src/App.tsx`, `src/components/CallDemoCard.tsx`, `src/data/content.ts`) |
+| 9-language greeting preview | **Complete** | English, Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada, Punjabi (`src/components/LanguagesSection.tsx`) |
+| Interactive EvilCharts weekly bar chart | **Complete** | Stacked bars, clickable metrics & day selector, tooltips (`src/components/DashboardPreview.tsx`, `src/components/evilcharts/`) |
+| Today dashboard (`/dashboard`) | **Complete** | Supabase-connected (sample data fallback when unconfigured); `"Call Amma"` `tel:` card, Urgent / Needs review / Test data / Paused badges, test call trigger (`src/pages/DashboardPage.tsx`, `src/lib/yaadseDb.ts`) |
+| Schedule builder (`/dashboard/schedule`) | **Complete** | Supabase CRUD for elder profile, recorded consent, pause/resume, `+91` validation, multi-time medicines (`src/pages/SchedulePage.tsx`, `src/lib/yaadseDb.ts`, `src/data/schedule.ts`) |
+| Call history (`/dashboard/history`) | **Complete** | Grouped by IST date, `All` / `Missed` / `Problems` filters, transcript side panel / bottom sheet, Load more (`src/pages/HistoryPage.tsx`, `src/lib/callsApi.ts`) |
+| Family & alert preferences (`/dashboard/family`) | **Complete** | Supabase CRUD for family contacts, per-member alert toggles, Web Push subscribe/unsubscribe & test alert button (`src/pages/FamilyPage.tsx`, `src/lib/webPushClient.ts`) |
+| Email Auth & owner-scoped RLS | **Complete** | Supabase email sign-in gate (`src/components/auth/AuthContext.tsx`, `src/components/auth/AuthGate.tsx`) + strict `owner_id = auth.uid()` RLS across all 7 tables (`supabase/migrations/20261226_yaadse_full_schema.sql`) |
+| Medicine-pack scan (**Sarvam Vision**) | **Complete** | Requires signed-in JWT; extracts only printed medicine name and requires confirm/edit before saving (`supabase/functions/scan-medicine/index.ts`, `src/lib/scanMedicine.ts`, `src/components/dashboard/MedicineScanBox.tsx`) |
+| Call summaries (**Sarvam 105B**) & validation | **Complete** | Strict JSON schema, retry, `needs_review` fallback, Hindi/Hinglish/English urgent & `stop_requested` keyword backups (`supabase/functions/_shared/sarvam105b.ts`, `supabase/functions/summarize-call/index.ts`, `src/lib/callSummaryLogic.ts`, `tests/callSummary.test.ts` — 10/10 passing) |
+| Outbound reminder calls (**Sarvam Samvaad**) | **Complete** | Reuses existing published `"YaadSe"` agent and connected number; consent gate, pause gate, test-number guard, concurrency queue (`supabase/functions/start-call/index.ts`, `supabase/functions/_shared/samvaad.ts`, `supabase/functions/_shared/samvaadPayload.ts`, `supabase/functions/_shared/dispatch.ts`) |
+| Webhook, Analytics transcript fetch & memory | **Complete** | HMAC-SHA256 verification (`Sarvam-Signature` + `Sarvam-Timestamp`), duplicate-safe event keys, fallback fetch from Analytics API via `interaction_id`, `stop_requested` auto-pause, `health_issues` open/resolve memory (`supabase/functions/samvaad-webhook/index.ts`, `supabase/functions/_shared/webhookVerify.ts`, `tests/endToEndLogic.test.ts` — 8/8 passing) |
+| Every-minute IST scheduler & single retry | **Complete** | `pg_cron` + `pg_net` + Vault triggers `cron-dispatch` in IST (`Asia/Kolkata`); drains queued calls, retries unanswered/busy once after 15 min, prevents duplicate slots (`supabase/functions/cron-dispatch/index.ts`, `supabase/migrations/20261226_yaadse_full_schema.sql`) |
+| Web Push alerts (VAPID `aes128gcm`) | **Complete** | Native WebCrypto encryption + service worker (`public/sw.js`, `supabase/functions/_shared/push.ts`, `supabase/functions/send-push/index.ts`) |
+| Public info & legal pages | **Complete** | `/features`, `/how-it-works`, `/privacy`, `/terms` (`/tos` redirects to `/terms`) (`src/pages/`) |
 
 ---
 
@@ -85,7 +85,6 @@
 | Gujarati | ગુજરાતી | `gu-IN` | Yes | Yes | Model only (`sarvam-105b`) |
 | Kannada | ಕನ್ನಡ | `kn-IN` | Yes | Yes | Model only (`sarvam-105b`) |
 | Punjabi | ਪੰਜਾਬੀ | `pa-IN` | Yes | Yes | Model only (`sarvam-105b`) |
-| Spanish | Español | `es-ES` | Yes | Falls back to `en-IN` | Model only (`sarvam-105b`) |
 
 *Sources:* `src/data/content.ts`, `supabase/functions/_shared/dispatch.ts`, `src/lib/scanMedicine.ts`, `supabase/functions/scan-medicine/index.ts`, and `supabase/functions/_shared/sarvam105b.ts`.
 

@@ -320,14 +320,6 @@ export const LANGUAGES: LanguageOption[] = [
     transliteration: 'Sat Sri Akal, ki tusi naashte ton baad saver di dawai lai lai?',
     meaning: 'Hello, did you take your morning medicine after breakfast?',
   },
-  {
-    id: 'es',
-    name: 'Spanish',
-    nativeName: 'Español',
-    greeting: 'Buenos días. ¿Ya tomó su medicina de la mañana después del desayuno?',
-    transliteration: 'Gentle everyday phrasing with slow, clear delivery.',
-    meaning: 'Good morning. Did you take your morning medicine after breakfast?',
-  },
 ];
 
 export const FAQ_ITEMS: FaqItem[] = [
