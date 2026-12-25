@@ -140,7 +140,7 @@ function HomePage() {
                 initial={{ opacity: 0, y: 14 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.56, ease: YAADSE_EASE }}
-                className="text-[32px] sm:text-[44px] lg:text-[52px] font-medium leading-[1.05] tracking-[-0.032em] text-[#141413]"
+                className="text-[32px] sm:text-[44px] lg:text-[52px] font-normal leading-[1.05] tracking-[-0.032em] text-[#141413]"
               >
                 Every dose remembered. Every call that matters.
               </motion.h1>
