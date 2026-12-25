@@ -1,0 +1,263 @@
+@import "tailwindcss";
+
+@theme {
+  --color-canvas: #f3f1eb;
+  --color-surface: #e6e3da;
+  --color-surface-soft: #eae7df;
+  --color-ink: #141413;
+  --color-ink-muted: #5e5b54;
+  --color-sky: #83bef8;
+  --color-mustard: #cfbd3d;
+  --color-tangerine: #ffaa55;
+  --color-coral: #ff7850;
+  --color-candy: #e994b0;
+
+  /* Minimal semantic aliases consumed by EvilCharts UI primitives */
+  --color-background: #ffffff;
+  --color-foreground: #141413;
+  --color-muted: #eae7df;
+  --color-muted-foreground: #5e5b54;
+  --color-border: rgba(20, 20, 19, 0.12);
+  --color-primary: #141413;
+
+  --font-display: "Cabinet Grotesk", system-ui, -apple-system, sans-serif;
+  --font-sans: "Cabinet Grotesk", "Inter", system-ui, -apple-system, sans-serif;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    overflow-x: clip;
+  }
+
+  body {
+    font-size: 15px;
+    line-height: 1.5;
+    font-weight: 400;
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    overflow-x: clip;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    font-weight: 400;
+    text-wrap: balance;
+    letter-spacing: -0.025em;
+  }
+
+  :focus-visible {
+    outline: 2px solid #141413;
+    outline-offset: 2px;
+  }
+}
+
+/* Subtle horizontal ruled line texture matching editorial reference */
+.ruled-lines {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0.52) 0px,
+    rgba(255, 255, 255, 0.52) 3px,
+    transparent 3px,
+    transparent 10px
+  );
+}
+
+.ruled-lines-subtle {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    rgba(20, 20, 19, 0.04) 0px,
+    rgba(20, 20, 19, 0.04) 2px,
+    transparent 2px,
+    transparent 9px
+  );
+}
+
+/* Hero warm sunset coral-tangerine to sky-blue atmospheric backdrop */
+.ref-hero-gradient {
+  background: radial-gradient(
+      ellipse 70% 60% at 18% 12%,
+      rgba(255, 120, 80, 0.88) 0%,
+      rgba(255, 170, 85, 0.65) 40%,
+      transparent 75%
+    ),
+    radial-gradient(
+      ellipse 70% 60% at 86% 18%,
+      rgba(255, 170, 85, 0.8) 0%,
+      rgba(255, 120, 80, 0.55) 42%,
+      transparent 78%
+    ),
+    radial-gradient(
+      ellipse 78% 72% at 22% 96%,
+      rgba(131, 190, 248, 0.96) 0%,
+      rgba(131, 190, 248, 0.55) 48%,
+      transparent 82%
+    ),
+    radial-gradient(
+      ellipse 72% 70% at 84% 92%,
+      rgba(131, 190, 248, 0.95) 0%,
+      rgba(233, 148, 176, 0.3) 50%,
+      transparent 82%
+    ),
+    linear-gradient(180deg, #ff9966 0%, #f7dfd1 48%, #9cc8f7 100%);
+}
+
+/* Reference soft Sky-to-Coral ring used around the 3-step cards */
+.ref-frame-gradient {
+  background: linear-gradient(
+    90deg,
+    #83bef8 0%,
+    #b6d8fa 30%,
+    #f8f7f3 50%,
+    #ffc79c 76%,
+    #ff7850 100%
+  );
+}
+
+/* Closing CTA warm sunset + sky blue wash merging directly into the footer */
+.ref-cta-gradient {
+  background: radial-gradient(
+      ellipse 56% 68% at 12% 28%,
+      rgba(255, 120, 80, 0.82) 0%,
+      rgba(255, 170, 85, 0.55) 45%,
+      transparent 80%
+    ),
+    radial-gradient(
+      ellipse 58% 68% at 88% 22%,
+      rgba(255, 170, 85, 0.72) 0%,
+      rgba(233, 148, 176, 0.45) 48%,
+      transparent 80%
+    ),
+    linear-gradient(180deg, #f3f1eb 0%, #ffbe96 22%, #c9dff7 64%, #83bef8 100%);
+}
+
+.ref-footer-gradient {
+  background: linear-gradient(180deg, #83bef8 0%, #6baef4 100%);
+}
+
+/* Scoped app shell matching locked landing page theme (Cabinet Grotesk + cream/ink/sky/coral/tangerine/mustard/pink) */
+.dashboard-theme {
+  background-color: #f3f1eb;
+  color: #141413;
+  font-family: "Cabinet Grotesk", "Inter", system-ui, -apple-system, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  font-weight: 400;
+}
+
+.dashboard-theme h1,
+.dashboard-theme h2,
+.dashboard-theme h3,
+.dashboard-theme h4 {
+  font-family: "Cabinet Grotesk", system-ui, -apple-system, sans-serif;
+  font-weight: 400;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+.dashboard-theme :focus-visible {
+  outline: 2px solid #141413;
+  outline-offset: 2px;
+}
+
+.dashboard-status-gradient {
+  background: radial-gradient(
+      ellipse 70% 70% at 14% 16%,
+      rgba(255, 120, 80, 0.72) 0%,
+      rgba(255, 170, 85, 0.45) 45%,
+      transparent 78%
+    ),
+    radial-gradient(
+      ellipse 72% 72% at 88% 88%,
+      rgba(131, 190, 248, 0.85) 0%,
+      rgba(233, 148, 176, 0.25) 50%,
+      transparent 82%
+    ),
+    linear-gradient(135deg, #ffc49d 0%, #f6efe3 52%, #a8d1fa 100%);
+}
+
+@keyframes dash-skeleton {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+
+.dash-skeleton {
+  animation: dash-skeleton 1.4s ease-in-out infinite;
+}
+
+@keyframes wave-pulse {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.wave-bar {
+  animation: wave-pulse 0.85s ease-in-out infinite;
+  transform-origin: center;
+}
+
+@keyframes bubble-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.bubble-enter {
+  animation: bubble-in 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes status-flip {
+  0% {
+    opacity: 0.4;
+    transform: scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.status-flip {
+  animation: status-flip 0.26s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .wave-bar,
+  .bubble-enter,
+  .status-flip,
+  .dash-skeleton {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

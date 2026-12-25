@@ -1,0 +1,6 @@
+{
+  "name": "YaadSe",
+  "description": "Timely calls. Peace of mind. YaadSe calls your loved ones at medicine time, checks how they feel and keeps your family updated.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
