@@ -1,5 +1,7 @@
-import { getSupabaseClient, getAccessToken } from './supabaseClient';
 import { validateIndiaPhone } from '@/data/schedule';
+import { ApiRequestError, apiRequestJson } from './apiClient';
+
+export const LOCAL_OWNER_ID = 'local-owner';
 
 export interface ElderRecord {
   id: string;
@@ -75,11 +77,56 @@ export interface CallDbRecord {
   problem: string | null;
   urgent: boolean;
   urgent_keyword_hit: string | null;
+  triage_level?: 'normal' | 'follow-up' | 'urgent' | null;
+  triage_confidence?: number | null;
+  triage_probabilities?: Record<string, number> | null;
+  triage_source?: 'prism' | 'keyword_backup' | 'hybrid' | 'none' | null;
   stop_requested: boolean;
   review_status: 'ready' | 'needs_review';
   outputs_source: string;
   raw_model_error: string | null;
   is_test_data: boolean;
+}
+
+export interface ServerStatusResponse {
+  ok: boolean;
+  sarvamKeyConfigured: boolean;
+  samvaadConfigured: boolean;
+  samvaadMissing: string[];
+  samvaadInvalid?: string[];
+  samvaadScope?: {
+    orgId: string | null;
+    workspaceId: string | null;
+    appId: string | null;
+    appVersion: number;
+    hasLocalOverride?: boolean;
+  };
+  webhookTokenConfigured: boolean;
+  webhookHmacConfigured: boolean;
+  testNumberGuardActive: boolean;
+  allowedTestPhoneConfigured: boolean;
+  cronEnabled: boolean;
+  vapidConfigured: boolean;
+  vapidPublicKey: string | null;
+}
+
+export interface SarvamVerificationReport {
+  ok: boolean;
+  checkedAt: string;
+  coreApi: {
+    ok: boolean;
+    status: number;
+    message: string;
+  };
+  samvaadWorkspace: {
+    ok: boolean;
+    status: number;
+    message: string;
+    orgId: string | null;
+    workspaceId: string | null;
+    appId: string | null;
+    deploymentCount: number | null;
+  };
 }
 
 export function formatPhoneDisplay(e164: string): string {
@@ -96,23 +143,44 @@ export function toE164India(input: string): string | null {
   return formatted.replace(/\s+/g, '');
 }
 
-export async function fetchPrimaryElder(ownerId: string): Promise<ElderRecord | null> {
-  const client = getSupabaseClient();
-  if (!client) return null;
-  const { data, error } = await client
-    .from('elders')
-    .select('*')
-    .eq('owner_id', ownerId)
-    .order('created_at', { ascending: true })
-    .limit(1)
-    .maybeSingle();
-  if (error) throw new Error(error.message);
-  return (data as ElderRecord | null) ?? null;
+export async function fetchServerStatus(): Promise<ServerStatusResponse | null> {
+  try {
+    return await apiRequestJson<ServerStatusResponse>('/api/status');
+  } catch {
+    return null;
+  }
+}
+
+export async function verifySarvamConnection(): Promise<SarvamVerificationReport> {
+  return apiRequestJson<SarvamVerificationReport>('/api/sarvam/verify', {
+    method: 'POST',
+  });
+}
+
+export async function saveSamvaadScope(params: {
+  orgId: string;
+  workspaceId: string;
+  appId?: string;
+}): Promise<ServerStatusResponse> {
+  return apiRequestJson<ServerStatusResponse>('/api/sarvam/scope', {
+    method: 'PUT',
+    body: JSON.stringify(params),
+  });
+}
+
+export async function clearSamvaadScope(): Promise<ServerStatusResponse> {
+  return apiRequestJson<ServerStatusResponse>('/api/sarvam/scope', {
+    method: 'DELETE',
+  });
+}
+
+export async function fetchPrimaryElder(): Promise<ElderRecord | null> {
+  const data = await apiRequestJson<{ ok: true; elder: ElderRecord | null }>('/api/elder');
+  return data.elder ?? null;
 }
 
 export async function upsertElder(params: {
   id?: string | null;
-  ownerId: string;
   fullName: string;
   displayName?: string;
   childName: string;
@@ -124,8 +192,6 @@ export async function upsertElder(params: {
   callsPaused?: boolean;
   pausedReason?: string | null;
 }): Promise<ElderRecord> {
-  const client = getSupabaseClient();
-  if (!client) throw new Error('Supabase is not configured.');
   const phoneE164 = toE164India(params.phoneInput);
   if (!phoneE164) throw new Error('Enter a valid +91 10-digit Indian phone number.');
 
@@ -137,308 +203,184 @@ export async function upsertElder(params: {
     fullName.split(/\s+/)[0] ||
     fullName;
 
-  const consentRecordedAt = params.consentGiven
-    ? params.previousConsentAt ?? new Date().toISOString()
-    : null;
+  const data = await apiRequestJson<{ ok: true; elder: ElderRecord }>('/api/elder', {
+    method: 'PUT',
+    body: JSON.stringify({
+      displayName,
+      fullName,
+      childName: (params.childName.trim() || 'Family').slice(0, 80),
+      phone: phoneE164,
+      preferredLanguage: params.preferredLanguage,
+      consentGiven: params.consentGiven,
+      consentNote:
+        params.consentNote?.trim() || (params.consentGiven ? 'Recorded in Schedule screen' : null),
+      ...(typeof params.callsPaused === 'boolean'
+        ? { callsPaused: params.callsPaused, pausedReason: params.pausedReason ?? null }
+        : {}),
+    }),
+  });
+  return data.elder;
+}
 
-  const payload = {
-    owner_id: params.ownerId,
-    full_name: fullName,
-    display_name: displayName.slice(0, 60),
-    child_name: (params.childName.trim() || 'Family').slice(0, 80),
-    phone_e164: phoneE164,
-    preferred_language: params.preferredLanguage,
-    timezone: 'Asia/Kolkata',
-    consent_given: params.consentGiven,
-    consent_recorded_at: consentRecordedAt,
-    consent_note: params.consentNote?.trim() || (params.consentGiven ? 'Recorded in Schedule screen' : null),
-    ...(params.callsPaused !== undefined
-      ? {
-          calls_paused: params.callsPaused,
-          paused_reason: params.callsPaused ? (params.pausedReason ?? 'Paused by family') : null,
-          paused_at: params.callsPaused ? new Date().toISOString() : null,
-        }
-      : {}),
+export async function resumeElderCalls(elderId: string): Promise<void> {
+  await apiRequestJson('/api/elder/resume', {
+    method: 'POST',
+    body: JSON.stringify({ elderId }),
+  });
+}
+
+function normalizeMedicineRow(raw: {
+  id: string;
+  elder_id: string;
+  medicine_name: string;
+  note: string;
+  is_active: boolean;
+  call_times?: Array<string | { time_hhmm: string }>;
+}): MedicineWithTimes {
+  const times = Array.isArray(raw.call_times)
+    ? raw.call_times
+        .map((ct) => (typeof ct === 'string' ? ct : ct.time_hhmm))
+        .filter(Boolean)
+        .sort()
+    : [];
+  return {
+    id: raw.id,
+    elder_id: raw.elder_id,
+    medicine_name: raw.medicine_name,
+    note: raw.note ?? '',
+    is_active: raw.is_active,
+    call_times: times,
   };
-
-  if (params.id) {
-    const { data, error } = await client
-      .from('elders')
-      .update(payload)
-      .eq('id', params.id)
-      .eq('owner_id', params.ownerId)
-      .select('*')
-      .single();
-    if (error) throw new Error(error.message);
-    return data as ElderRecord;
-  }
-
-  const { data, error } = await client.from('elders').insert(payload).select('*').single();
-  if (error) throw new Error(error.message);
-  return data as ElderRecord;
 }
 
-export async function resumeElderCalls(elderId: string, ownerId: string): Promise<void> {
-  const client = getSupabaseClient();
-  if (!client) throw new Error('Supabase is not configured.');
-  const { error } = await client
-    .from('elders')
-    .update({ calls_paused: false, paused_reason: null, paused_at: null })
-    .eq('id', elderId)
-    .eq('owner_id', ownerId);
-  if (error) throw new Error(error.message);
-}
-
-export async function fetchMedicinesWithTimes(elderId: string): Promise<MedicineWithTimes[]> {
-  const client = getSupabaseClient();
-  if (!client) return [];
-
-  const { data: meds, error: medErr } = await client
-    .from('medicines')
-    .select('id,elder_id,medicine_name,note,is_active')
-    .eq('elder_id', elderId)
-    .eq('is_active', true)
-    .order('created_at', { ascending: true });
-  if (medErr) throw new Error(medErr.message);
-
-  const { data: times, error: timeErr } = await client
-    .from('call_times')
-    .select('medicine_id,time_hhmm')
-    .eq('elder_id', elderId)
-    .eq('is_active', true)
-    .order('time_hhmm', { ascending: true });
-  if (timeErr) throw new Error(timeErr.message);
-
-  const byMed = new Map<string, string[]>();
-  for (const t of (times ?? []) as Array<{ medicine_id: string; time_hhmm: string }>) {
-    const arr = byMed.get(t.medicine_id) ?? [];
-    arr.push(t.time_hhmm);
-    byMed.set(t.medicine_id, arr);
-  }
-
-  return ((meds ?? []) as Array<Omit<MedicineWithTimes, 'call_times'>>).map((m) => ({
-    ...m,
-    call_times: byMed.get(m.id) ?? [],
-  }));
+export async function fetchMedicinesWithTimes(): Promise<MedicineWithTimes[]> {
+  const data = await apiRequestJson<{
+    ok: true;
+    medicines: Array<{
+      id: string;
+      elder_id: string;
+      medicine_name: string;
+      note: string;
+      is_active: boolean;
+      call_times: Array<string | { time_hhmm: string }>;
+    }>;
+  }>('/api/medicines');
+  return (data.medicines ?? []).map(normalizeMedicineRow);
 }
 
 export async function saveMedicineWithTimes(params: {
   id?: string | null;
-  ownerId: string;
   elderId: string;
   medicineName: string;
   note: string;
   callTimes: string[];
 }): Promise<MedicineWithTimes> {
-  const client = getSupabaseClient();
-  if (!client) throw new Error('Supabase is not configured.');
-
   const cleanTimes = Array.from(
     new Set(params.callTimes.filter((t) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t)))
   ).sort();
   if (cleanTimes.length === 0) throw new Error('Add at least one valid HH:MM call time.');
 
-  let medicineId = params.id ?? null;
-  if (medicineId) {
-    const { error } = await client
-      .from('medicines')
-      .update({
-        medicine_name: params.medicineName.trim(),
-        note: params.note.trim(),
-        is_active: true,
-      })
-      .eq('id', medicineId)
-      .eq('owner_id', params.ownerId);
-    if (error) throw new Error(error.message);
-
-    // Replace call_times cleanly
-    const { error: delErr } = await client
-      .from('call_times')
-      .delete()
-      .eq('medicine_id', medicineId)
-      .eq('owner_id', params.ownerId);
-    if (delErr) throw new Error(delErr.message);
-  } else {
-    const { data, error } = await client
-      .from('medicines')
-      .insert({
-        owner_id: params.ownerId,
-        elder_id: params.elderId,
-        medicine_name: params.medicineName.trim(),
-        note: params.note.trim(),
-        is_active: true,
-      })
-      .select('id')
-      .single();
-    if (error) throw new Error(error.message);
-    medicineId = (data as { id: string }).id;
-  }
-
-  const timeRows = cleanTimes.map((time_hhmm) => ({
-    owner_id: params.ownerId,
-    elder_id: params.elderId,
-    medicine_id: medicineId!,
-    time_hhmm,
-    is_active: true,
-  }));
-  const { error: insErr } = await client.from('call_times').insert(timeRows);
-  if (insErr) throw new Error(insErr.message);
-
-  return {
-    id: medicineId!,
-    elder_id: params.elderId,
-    medicine_name: params.medicineName.trim(),
+  const payload = {
+    elderId: params.elderId,
+    name: params.medicineName.trim(),
     note: params.note.trim(),
-    is_active: true,
-    call_times: cleanTimes,
+    times: cleanTimes,
   };
+
+  const data = params.id
+    ? await apiRequestJson<{
+        ok: true;
+        medicine: Parameters<typeof normalizeMedicineRow>[0];
+      }>(`/api/medicines/${encodeURIComponent(params.id)}`, {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      })
+    : await apiRequestJson<{
+        ok: true;
+        medicine: Parameters<typeof normalizeMedicineRow>[0];
+      }>('/api/medicines', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+
+  return normalizeMedicineRow(data.medicine);
 }
 
-export async function deleteMedicine(medicineId: string, ownerId: string): Promise<void> {
-  const client = getSupabaseClient();
-  if (!client) throw new Error('Supabase is not configured.');
-  const { error } = await client
-    .from('medicines')
-    .delete()
-    .eq('id', medicineId)
-    .eq('owner_id', ownerId);
-  if (error) throw new Error(error.message);
+export async function deleteMedicine(medicineId: string): Promise<void> {
+  await apiRequestJson(`/api/medicines/${encodeURIComponent(medicineId)}`, {
+    method: 'DELETE',
+  });
 }
 
-export async function fetchCalls(ownerId: string, elderId?: string, limit = 60): Promise<CallDbRecord[]> {
-  const client = getSupabaseClient();
-  if (!client) return [];
-  let q = client
-    .from('calls')
-    .select('*')
-    .eq('owner_id', ownerId)
-    .order('called_at', { ascending: false })
-    .limit(limit);
-  if (elderId) {
-    if (/^[0-9a-f-]{36}$/i.test(elderId)) {
-      q = q.or(`elder_uuid.eq.${elderId},elder_id.eq.${elderId}`);
-    } else {
-      q = q.eq('elder_id', elderId);
-    }
-  }
-  const { data, error } = await q;
-  if (error) throw new Error(error.message);
-  return (data ?? []) as CallDbRecord[];
+export async function fetchCalls(limit = 60): Promise<CallDbRecord[]> {
+  const data = await apiRequestJson<{ ok: true; calls: CallDbRecord[] }>('/api/calls');
+  return (data.calls ?? []).slice(0, limit);
 }
 
-export async function fetchOpenHealthIssues(elderId: string): Promise<HealthIssueRecord[]> {
-  const client = getSupabaseClient();
-  if (!client) return [];
-  const { data, error } = await client
-    .from('health_issues')
-    .select('*')
-    .eq('elder_id', elderId)
-    .eq('status', 'open')
-    .order('reported_at', { ascending: false });
-  if (error) throw new Error(error.message);
-  return (data ?? []) as HealthIssueRecord[];
+export async function fetchOpenHealthIssues(): Promise<HealthIssueRecord[]> {
+  const data = await apiRequestJson<{ ok: true; issues: HealthIssueRecord[] }>('/api/health-issues');
+  return (data.issues ?? []).filter((i) => i.status === 'open');
 }
 
-export async function resolveHealthIssue(
-  issueId: string,
-  ownerId: string,
-  note = 'Marked resolved by family.'
-): Promise<void> {
-  const client = getSupabaseClient();
-  if (!client) throw new Error('Supabase is not configured.');
-  const { error } = await client
-    .from('health_issues')
-    .update({
-      status: 'resolved',
-      resolved_at: new Date().toISOString(),
-      resolution_note: note,
-    })
-    .eq('id', issueId)
-    .eq('owner_id', ownerId);
-  if (error) throw new Error(error.message);
+export async function resolveHealthIssue(issueId: string): Promise<void> {
+  await apiRequestJson(`/api/health-issues/${encodeURIComponent(issueId)}/resolve`, {
+    method: 'POST',
+  });
 }
 
-export async function fetchFamilyMembers(ownerId: string, elderId?: string): Promise<FamilyDbRecord[]> {
-  const client = getSupabaseClient();
-  if (!client) return [];
-  let q = client
-    .from('family')
-    .select('*')
-    .eq('owner_id', ownerId)
-    .order('created_at', { ascending: true });
-  if (elderId) q = q.eq('elder_id', elderId);
-  const { data, error } = await q;
-  if (error) throw new Error(error.message);
-  return (data ?? []) as FamilyDbRecord[];
+export async function fetchFamilyMembers(): Promise<FamilyDbRecord[]> {
+  const data = await apiRequestJson<{ ok: true; family: FamilyDbRecord[] }>('/api/family');
+  return data.family ?? [];
 }
 
 export async function saveFamilyMember(params: {
   id?: string | null;
-  ownerId: string;
-  elderId: string;
   fullName: string;
   relation: string;
   phoneInput: string;
   problemAlertsEnabled: boolean;
   noAnswerAlertsEnabled: boolean;
 }): Promise<FamilyDbRecord> {
-  const client = getSupabaseClient();
-  if (!client) throw new Error('Supabase is not configured.');
   const phoneE164 = toE164India(params.phoneInput);
   if (!phoneE164) throw new Error('Enter a valid +91 10-digit Indian phone number.');
 
   const payload = {
-    owner_id: params.ownerId,
-    elder_id: params.elderId,
-    full_name: params.fullName.trim(),
+    fullName: params.fullName.trim(),
     relation: params.relation.trim(),
-    phone_e164: phoneE164,
-    problem_alerts_enabled: params.problemAlertsEnabled,
-    no_answer_alerts_enabled: params.noAnswerAlertsEnabled,
+    phone: phoneE164,
+    problemAlertsEnabled: params.problemAlertsEnabled,
+    noAnswerAlertsEnabled: params.noAnswerAlertsEnabled,
   };
 
-  if (params.id) {
-    const { data, error } = await client
-      .from('family')
-      .update(payload)
-      .eq('id', params.id)
-      .eq('owner_id', params.ownerId)
-      .select('*')
-      .single();
-    if (error) throw new Error(error.message);
-    return data as FamilyDbRecord;
-  }
+  const data = params.id
+    ? await apiRequestJson<{ ok: true; member: FamilyDbRecord }>(
+        `/api/family/${encodeURIComponent(params.id)}`,
+        {
+          method: 'PUT',
+          body: JSON.stringify(payload),
+        }
+      )
+    : await apiRequestJson<{ ok: true; member: FamilyDbRecord }>('/api/family', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
 
-  const { data, error } = await client
-    .from('family')
-    .insert({ ...payload, notification_status: 'pending' })
-    .select('*')
-    .single();
-  if (error) throw new Error(error.message);
-  return data as FamilyDbRecord;
+  return data.member;
 }
 
-export async function deleteFamilyMember(id: string, ownerId: string): Promise<void> {
-  const client = getSupabaseClient();
-  if (!client) throw new Error('Supabase is not configured.');
-  const { error } = await client.from('family').delete().eq('id', id).eq('owner_id', ownerId);
-  if (error) throw new Error(error.message);
+export async function deleteFamilyMember(id: string): Promise<void> {
+  await apiRequestJson(`/api/family/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
 export async function toggleFamilyAlertField(
   id: string,
-  ownerId: string,
   field: 'problem_alerts_enabled' | 'no_answer_alerts_enabled',
   nextValue: boolean
 ): Promise<void> {
-  const client = getSupabaseClient();
-  if (!client) throw new Error('Supabase is not configured.');
-  const { error } = await client
-    .from('family')
-    .update({ [field]: nextValue })
-    .eq('id', id)
-    .eq('owner_id', ownerId);
-  if (error) throw new Error(error.message);
+  await apiRequestJson(`/api/family/${encodeURIComponent(id)}/alert`, {
+    method: 'PATCH',
+    body: JSON.stringify({ field, value: nextValue }),
+  });
 }
 
 export async function triggerStartCall(params: {
@@ -448,92 +390,82 @@ export async function triggerStartCall(params: {
   childName?: string;
   preferredLanguage?: string;
   isTestData?: boolean;
-}): Promise<{ ok: boolean; status?: string; reason?: string; error?: string; call_id?: string | null }> {
-  const supabaseUrl = import.meta.env.VITE_SUPABASE_URL?.trim().replace(/\/+$/, '');
-  const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim();
-  const token = await getAccessToken();
-  if (!supabaseUrl || !anonKey || !token) {
-    return { ok: false, error: 'Please sign in first.' };
-  }
-
-  const currentOrigin = typeof window !== 'undefined' ? window.location.origin : '';
-  let res: Response;
+}): Promise<{
+  ok: boolean;
+  status?: string;
+  reason?: string;
+  error?: string;
+  call_id?: string | null;
+}> {
   try {
-    res = await fetch(`${supabaseUrl}/functions/v1/start-call`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        apikey: anonKey,
-        'Content-Type': 'application/json',
+    const data = await apiRequestJson<{
+      ok?: boolean;
+      status?: string;
+      reason?: string;
+      error?: string;
+      call_id?: string | null;
+    }>(
+      '/api/calls/start',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          elder_id: params.elderId,
+          medicine_name: params.medicineName,
+          medicine_note: params.medicineNote ?? '',
+          child_name: params.childName,
+          preferred_language: params.preferredLanguage,
+          is_test_data: params.isTestData === true,
+        }),
       },
-      body: JSON.stringify({
-        elder_id: params.elderId,
-        medicine_name: params.medicineName,
-        medicine_note: params.medicineNote ?? '',
-        child_name: params.childName,
-        preferred_language: params.preferredLanguage,
-        is_test_data: params.isTestData === true,
-      }),
-    });
-  } catch {
+      'Could not reach the local YaadSe server. Make sure npm run dev is running.'
+    );
     return {
-      ok: false,
-      error: `Could not reach the start-call Edge Function. Make sure start-call is deployed in Supabase and ${currentOrigin || 'this site URL'} is added to the ALLOWED_ORIGINS secret.`,
+      ok: data.ok === true,
+      status: data.status,
+      reason: data.reason,
+      error: data.error,
+      call_id: data.call_id ?? null,
     };
+  } catch (err) {
+    if (err instanceof ApiRequestError) {
+      return {
+        ok: false,
+        status: typeof err.payload.status === 'string' ? err.payload.status : undefined,
+        reason: typeof err.payload.reason === 'string' ? err.payload.reason : undefined,
+        error: typeof err.payload.error === 'string' ? err.payload.error : err.message,
+        call_id: typeof err.payload.call_id === 'string' ? err.payload.call_id : null,
+      };
+    }
+    return { ok: false, error: 'Could not start call.' };
   }
-
-  const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-  return {
-    ok: res.ok && data.ok === true,
-    status: typeof data.status === 'string' ? data.status : undefined,
-    reason: typeof data.reason === 'string' ? data.reason : undefined,
-    error: typeof data.error === 'string' ? data.error : undefined,
-    call_id: typeof data.call_id === 'string' ? data.call_id : null,
-  };
 }
 
-export async function triggerTestPush(elderId?: string | null): Promise<{ ok: boolean; sent: number; error?: string }> {
-  const supabaseUrl = import.meta.env.VITE_SUPABASE_URL?.trim().replace(/\/+$/, '');
-  const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim();
-  const token = await getAccessToken();
-  if (!supabaseUrl || !anonKey || !token) {
-    return { ok: false, sent: 0, error: 'Please sign in first.' };
-  }
-  const currentOrigin = typeof window !== 'undefined' ? window.location.origin : '';
-  let res: Response;
+export async function triggerTestPush(): Promise<{ ok: boolean; sent: number; error?: string }> {
   try {
-    res = await fetch(`${supabaseUrl}/functions/v1/send-push`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        apikey: anonKey,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        elder_id: elderId ?? null,
-        title: 'YaadSe test alert',
-        body: 'Web Push notifications are active on this device.',
-        kind: 'test',
-      }),
-    });
-  } catch {
+    const data = await apiRequestJson<{ ok?: boolean; sent?: number }>(
+      '/api/push/test',
+      { method: 'POST' },
+      'Could not reach the local YaadSe server.'
+    );
     return {
-      ok: false,
-      sent: 0,
-      error: `Could not reach the send-push Edge Function. Make sure send-push is deployed in Supabase and ${currentOrigin || 'this site URL'} is added to ALLOWED_ORIGINS.`,
+      ok: data.ok === true,
+      sent: typeof data.sent === 'number' ? data.sent : 0,
     };
+  } catch (err) {
+    if (err instanceof ApiRequestError) {
+      return {
+        ok: false,
+        sent: 0,
+        error:
+          typeof err.payload.skipped === 'string'
+            ? err.payload.skipped
+            : typeof err.payload.error === 'string'
+              ? err.payload.error
+              : err.message,
+      };
+    }
+    return { ok: false, sent: 0, error: 'Could not send test push.' };
   }
-  const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-  return {
-    ok: res.ok && data.ok === true,
-    sent: typeof data.sent === 'number' ? data.sent : 0,
-    error:
-      typeof data.skipped === 'string'
-        ? data.skipped
-        : typeof data.error === 'string'
-          ? data.error
-          : undefined,
-  };
 }
 
 export function getIstTodayParts(now: Date = new Date()): {

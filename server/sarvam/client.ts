@@ -1,0 +1,350 @@
+// Unified Sarvam AI & Samvaad HTTP gateway client.
+// Handles authentication headers, timeouts, structured error extraction, and live diagnostics.
+
+import { getEffectiveSamvaadScope, getSarvamApiKey, loadSamvaadConfig } from './config.ts';
+
+export const SARVAM_CORE_BASE = 'https://api.sarvam.ai';
+export const SAMVAAD_APPS_BASE = 'https://apps.sarvam.ai';
+
+export type SarvamClientResult<T> =
+  | { ok: true; status: number; data: T }
+  | {
+      ok: false;
+      status: number;
+      rateLimited: boolean;
+      unauthorized: boolean;
+      timedOut: boolean;
+      error: string;
+    };
+
+function extractErrorDetail(status: number, rawText: string, parsed: Record<string, unknown>): string {
+  if (Array.isArray(parsed.detail)) {
+    const joined = parsed.detail
+      .map((item) => {
+        if (item && typeof item === 'object') {
+          const rec = item as { loc?: unknown; msg?: unknown };
+          const loc = Array.isArray(rec.loc) ? rec.loc.join('.') : '';
+          const msg = typeof rec.msg === 'string' ? rec.msg : JSON.stringify(item);
+          return loc ? `${loc}: ${msg}` : msg;
+        }
+        return String(item);
+      })
+      .join('; ');
+    if (joined.trim()) return joined.slice(0, 450);
+  }
+
+  const nestedErr = parsed.error as { message?: unknown; data?: { details?: unknown } } | undefined;
+  if (nestedErr && typeof nestedErr === 'object') {
+    const parts = [
+      typeof nestedErr.message === 'string' ? nestedErr.message : '',
+      typeof nestedErr.data?.details === 'string' ? nestedErr.data.details : '',
+    ].filter(Boolean);
+    if (parts.length > 0) return parts.join(' — ').slice(0, 450);
+  }
+
+  if (typeof parsed.detail === 'string' && parsed.detail.trim()) {
+    return parsed.detail.trim().slice(0, 450);
+  }
+  if (typeof parsed.message === 'string' && parsed.message.trim()) {
+    return parsed.message.trim().slice(0, 450);
+  }
+  if (rawText.trim()) {
+    return rawText.trim().slice(0, 450);
+  }
+  return `HTTP ${status}`;
+}
+
+async function performRequest<T>(params: {
+  url: string;
+  method: 'GET' | 'POST';
+  headers: Record<string, string>;
+  body?: string | FormData;
+  timeoutMs: number;
+}): Promise<SarvamClientResult<T>> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), params.timeoutMs);
+
+  try {
+    const res = await fetch(params.url, {
+      method: params.method,
+      headers: params.headers,
+      body: params.body,
+      signal: controller.signal,
+    });
+
+    const rawText = await res.text();
+    let parsed: Record<string, unknown> = {};
+    try {
+      parsed = rawText ? (JSON.parse(rawText) as Record<string, unknown>) : {};
+    } catch {
+      parsed = {};
+    }
+
+    if (!res.ok) {
+      return {
+        ok: false,
+        status: res.status,
+        rateLimited: res.status === 429,
+        unauthorized: res.status === 401 || res.status === 403,
+        timedOut: false,
+        error: extractErrorDetail(res.status, rawText, parsed),
+      };
+    }
+
+    return {
+      ok: true,
+      status: res.status,
+      data: parsed as T,
+    };
+  } catch (err) {
+    const timedOut = err instanceof Error && err.name === 'AbortError';
+    return {
+      ok: false,
+      status: timedOut ? 504 : 502,
+      rateLimited: false,
+      unauthorized: false,
+      timedOut,
+      error: timedOut ? 'Request timed out.' : 'Network error reaching Sarvam API.',
+    };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+export async function sarvamCoreJson<T>(params: {
+  path: string;
+  method?: 'GET' | 'POST';
+  body?: Record<string, unknown>;
+  timeoutMs?: number;
+  apiKey?: string;
+}): Promise<SarvamClientResult<T>> {
+  const apiKey = params.apiKey ?? getSarvamApiKey();
+  if (!apiKey) {
+    return {
+      ok: false,
+      status: 503,
+      rateLimited: false,
+      unauthorized: true,
+      timedOut: false,
+      error: 'SARVAM_API_KEY is not configured.',
+    };
+  }
+  const headers: Record<string, string> = {
+    'api-subscription-key': apiKey,
+  };
+  if (params.body) headers['Content-Type'] = 'application/json';
+
+  return performRequest<T>({
+    url: `${SARVAM_CORE_BASE}${params.path}`,
+    method: params.method ?? (params.body ? 'POST' : 'GET'),
+    headers,
+    body: params.body ? JSON.stringify(params.body) : undefined,
+    timeoutMs: params.timeoutMs ?? 18000,
+  });
+}
+
+export async function sarvamCoreForm<T>(params: {
+  path: string;
+  formData: FormData;
+  timeoutMs?: number;
+  apiKey?: string;
+}): Promise<SarvamClientResult<T>> {
+  const apiKey = params.apiKey ?? getSarvamApiKey();
+  if (!apiKey) {
+    return {
+      ok: false,
+      status: 503,
+      rateLimited: false,
+      unauthorized: true,
+      timedOut: false,
+      error: 'SARVAM_API_KEY is not configured.',
+    };
+  }
+  return performRequest<T>({
+    url: `${SARVAM_CORE_BASE}${params.path}`,
+    method: 'POST',
+    headers: { 'api-subscription-key': apiKey },
+    body: params.formData,
+    timeoutMs: params.timeoutMs ?? 20000,
+  });
+}
+
+export async function samvaadAppsJson<T>(params: {
+  path: string;
+  method?: 'GET' | 'POST';
+  body?: Record<string, unknown>;
+  timeoutMs?: number;
+  apiKey?: string;
+}): Promise<SarvamClientResult<T>> {
+  const apiKey = params.apiKey ?? getSarvamApiKey();
+  if (!apiKey) {
+    return {
+      ok: false,
+      status: 503,
+      rateLimited: false,
+      unauthorized: true,
+      timedOut: false,
+      error: 'SARVAM_API_KEY is not configured.',
+    };
+  }
+  const headers: Record<string, string> = {
+    'X-API-Key': apiKey,
+  };
+  if (params.body) headers['Content-Type'] = 'application/json';
+
+  return performRequest<T>({
+    url: `${SAMVAAD_APPS_BASE}${params.path}`,
+    method: params.method ?? (params.body ? 'POST' : 'GET'),
+    headers,
+    body: params.body ? JSON.stringify(params.body) : undefined,
+    timeoutMs: params.timeoutMs ?? 15000,
+  });
+}
+
+export interface SarvamVerificationReport {
+  ok: boolean;
+  checkedAt: string;
+  coreApi: {
+    ok: boolean;
+    status: number;
+    message: string;
+  };
+  samvaadWorkspace: {
+    ok: boolean;
+    status: number;
+    message: string;
+    orgId: string | null;
+    workspaceId: string | null;
+    appId: string | null;
+    deploymentCount: number | null;
+  };
+}
+
+/**
+ * Live credential & workspace verification:
+ * 1) Core Sarvam API (`api.sarvam.ai/translate`) verifies `SARVAM_API_KEY`.
+ * 2) Samvaad Workspace (`apps.sarvam.ai/api/app-authoring/v1/orgs/:org_id/workspaces/:workspace_id/deployments`)
+ *    verifies that `SARVAM_API_KEY` belongs to the configured `SARVAM_ORG_ID` + `SARVAM_WORKSPACE_ID`.
+ */
+export async function verifySarvamConnections(): Promise<SarvamVerificationReport> {
+  const apiKey = getSarvamApiKey();
+  const scope = getEffectiveSamvaadScope();
+  const orgId = scope.orgId || null;
+  const workspaceId = scope.workspaceId || null;
+  const appId = scope.appId || null;
+  const checkedAt = new Date().toISOString();
+
+  if (!apiKey) {
+    return {
+      ok: false,
+      checkedAt,
+      coreApi: {
+        ok: false,
+        status: 503,
+        message: 'SARVAM_API_KEY is missing from Secrets / server/.env.',
+      },
+      samvaadWorkspace: {
+        ok: false,
+        status: 503,
+        message: 'SARVAM_API_KEY is required before checking Samvaad.',
+        orgId,
+        workspaceId,
+        appId,
+        deploymentCount: null,
+      },
+    };
+  }
+
+  const coreRes = await sarvamCoreJson<{ translated_text?: unknown }>({
+    path: '/translate',
+    method: 'POST',
+    body: {
+      input: 'ok',
+      source_language_code: 'en-IN',
+      target_language_code: 'hi-IN',
+      model: 'sarvam-translate:v1',
+    },
+    timeoutMs: 10000,
+    apiKey,
+  });
+
+  const coreApi = coreRes.ok
+    ? { ok: true, status: coreRes.status, message: 'SARVAM_API_KEY accepted by api.sarvam.ai.' }
+    : {
+        ok: false,
+        status: coreRes.status,
+        message: coreRes.unauthorized
+          ? `Key rejected by api.sarvam.ai (${coreRes.error}). Generate a fresh key in Sarvam Dashboard.`
+          : `Core API check failed (HTTP ${coreRes.status}: ${coreRes.error}).`,
+      };
+
+  const samvaadCfg = loadSamvaadConfig();
+  if (!samvaadCfg.ok) {
+    return {
+      ok: false,
+      checkedAt,
+      coreApi,
+      samvaadWorkspace: {
+        ok: false,
+        status: 400,
+        message: samvaadCfg.reason,
+        orgId,
+        workspaceId,
+        appId,
+        deploymentCount: null,
+      },
+    };
+  }
+
+  const depRes = await samvaadAppsJson<{
+    deployments?: unknown[];
+    items?: unknown[];
+    data?: unknown[];
+  }>({
+    path: `/api/app-authoring/v1/orgs/${encodeURIComponent(
+      samvaadCfg.config.orgId
+    )}/workspaces/${encodeURIComponent(samvaadCfg.config.workspaceId)}/deployments`,
+    method: 'GET',
+    timeoutMs: 10000,
+    apiKey,
+  });
+
+  let samvaadWorkspace: SarvamVerificationReport['samvaadWorkspace'];
+  if (depRes.ok) {
+    const list = Array.isArray(depRes.data.deployments)
+      ? depRes.data.deployments
+      : Array.isArray(depRes.data.items)
+        ? depRes.data.items
+        : Array.isArray(depRes.data.data)
+          ? depRes.data.data
+          : [];
+    samvaadWorkspace = {
+      ok: true,
+      status: depRes.status,
+      message: `Authorized for org & workspace (${list.length} deployment${list.length === 1 ? '' : 's'} found).`,
+      orgId,
+      workspaceId,
+      appId,
+      deploymentCount: list.length,
+    };
+  } else {
+    samvaadWorkspace = {
+      ok: false,
+      status: depRes.status,
+      message: depRes.unauthorized
+        ? `Key rejected for workspace "${samvaadCfg.config.workspaceId}" in org "${samvaadCfg.config.orgId}" (${depRes.error}). Create the API key inside that workspace.`
+        : `Samvaad check failed (HTTP ${depRes.status}: ${depRes.error}).`,
+      orgId,
+      workspaceId,
+      appId,
+      deploymentCount: null,
+    };
+  }
+
+  return {
+    ok: coreApi.ok && samvaadWorkspace.ok,
+    checkedAt,
+    coreApi,
+    samvaadWorkspace,
+  };
+}

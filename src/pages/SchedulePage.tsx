@@ -17,8 +17,11 @@ import {
 import { DashboardNav } from '@/components/dashboard/DashboardNav';
 import { FilledIcon } from '@/components/dashboard/FilledIcon';
 import { MedicineScanBox } from '@/components/dashboard/MedicineScanBox';
+import { MedicineVoiceBox } from '@/components/dashboard/MedicineVoiceBox';
+import { VoicePreviewButton } from '@/components/dashboard/VoicePreviewButton';
+import { SarvamStatusPanel } from '@/components/dashboard/SarvamStatusPanel';
+import { buildReminderPreviewText } from '@/lib/sarvamExtras';
 import { ScrollReveal } from '@/components/Reveal';
-import { useAuth } from '@/components/auth/AuthContext';
 import {
   deleteMedicine,
   fetchMedicinesWithTimes,
@@ -44,7 +47,6 @@ const EMPTY_MED_FORM: MedicineFormState = {
 };
 
 export function SchedulePage() {
-  const { user } = useAuth();
   const [loading, setLoading] = useState(true);
   const [elder, setElder] = useState<ElderRecord | null>(null);
   const [elderName, setElderName] = useState('');
@@ -67,6 +69,7 @@ export function SchedulePage() {
     originalName: string;
     confirmed: boolean;
     confidence: number | null;
+    source: 'scan' | 'voice';
   } | null>(null);
   const [scanBoxKey, setScanBoxKey] = useState(0);
 
@@ -76,10 +79,9 @@ export function SchedulePage() {
   const [saveMessage, setSaveMessage] = useState<string>('');
 
   const loadSchedule = useCallback(async () => {
-    if (!user) return;
     setLoading(true);
     try {
-      const primary = await fetchPrimaryElder(user.id);
+      const primary = await fetchPrimaryElder();
       setElder(primary);
       if (primary) {
         setElderName(primary.full_name);
@@ -89,7 +91,7 @@ export function SchedulePage() {
         setConsentGiven(primary.consent_given);
         setConsentNote(primary.consent_note ?? '');
         setCallsPaused(primary.calls_paused);
-        const meds = await fetchMedicinesWithTimes(primary.id);
+        const meds = await fetchMedicinesWithTimes();
         setMedicines(
           meds.map((m) => ({
             id: m.id,
@@ -108,7 +110,7 @@ export function SchedulePage() {
     } finally {
       setLoading(false);
     }
-  }, [user]);
+  }, []);
 
   useEffect(() => {
     void loadSchedule();
@@ -121,11 +123,9 @@ export function SchedulePage() {
       : `YaadSe will call ${totalCalls} times a day`;
 
   const ensureElderSaved = async (): Promise<ElderRecord | null> => {
-    if (!user) return null;
     if (elder) return elder;
     const saved = await upsertElder({
       id: null,
-      ownerId: user.id,
       fullName: elderName,
       childName: childName || 'Family',
       phoneInput: elderPhone,
@@ -189,7 +189,6 @@ export function SchedulePage() {
 
   const handleSaveMedicine = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!user) return;
     const trimmedName = medForm.medicine_name.trim();
     if (!trimmedName) {
       setMedError('Please enter a medicine name.');
@@ -201,7 +200,11 @@ export function SchedulePage() {
       !scanReview.confirmed &&
       trimmedName === scanReview.originalName.trim()
     ) {
-      setMedError('Please confirm or edit the scanned medicine name before saving.');
+      setMedError(
+        scanReview.source === 'voice'
+          ? 'Please confirm or edit the spoken medicine name before saving.'
+          : 'Please confirm or edit the scanned medicine name before saving.'
+      );
       return;
     }
 
@@ -224,7 +227,6 @@ export function SchedulePage() {
       if (!activeElder) throw new Error('Save elder details (name and +91 phone) first.');
       const saved = await saveMedicineWithTimes({
         id: editingId,
-        ownerId: user.id,
         elderId: activeElder.id,
         medicineName: trimmedName,
         note: medForm.note.trim(),
@@ -245,7 +247,7 @@ export function SchedulePage() {
         return [...prev, mapped];
       });
       setSaveStatus('success');
-      setSaveMessage(`Saved ${saved.medicine_name} to Supabase.`);
+      setSaveMessage(`Saved ${saved.medicine_name} locally.`);
       closeMedForm();
     } catch (err) {
       setMedError(err instanceof Error ? err.message : 'Could not save medicine.');
@@ -255,9 +257,8 @@ export function SchedulePage() {
   };
 
   const handleConfirmDelete = async (id: string) => {
-    if (!user) return;
     try {
-      await deleteMedicine(id, user.id);
+      await deleteMedicine(id);
       setMedicines((prev) => prev.filter((med) => med.id !== id));
       setConfirmDeleteId(null);
       if (editingId === id) closeMedForm();
@@ -270,7 +271,6 @@ export function SchedulePage() {
   };
 
   const handleSaveElder = async () => {
-    if (!user) return;
     const nextErrors: { name?: string; phone?: string } = {};
     if (!elderName.trim()) {
       nextErrors.name = 'Please enter your elder’s name.';
@@ -291,7 +291,6 @@ export function SchedulePage() {
     try {
       const saved = await upsertElder({
         id: elder?.id ?? null,
-        ownerId: user.id,
         fullName: elderName,
         childName: childName || 'Family',
         phoneInput: normalized!,
@@ -306,7 +305,7 @@ export function SchedulePage() {
       setElderPhone(formatPhoneDisplay(saved.phone_e164));
       setSaveStatus('success');
       setSaveMessage(
-        `Saved ${saved.full_name} in Supabase (${saved.consent_given ? 'consent recorded' : 'consent required before calls'}).`
+        `Saved ${saved.full_name} locally (${saved.consent_given ? 'consent recorded' : 'consent required before calls'}).`
       );
     } catch (err) {
       setSaveStatus('error');
@@ -460,6 +459,23 @@ export function SchedulePage() {
                     </div>
                   </div>
 
+                  <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1">
+                    <p className="text-[11.5px] text-[#5E5B54]">
+                      Hear how a medicine reminder sounds in {language} using Sarvam Bulbul TTS.
+                    </p>
+                    <VoicePreviewButton
+                      compact
+                      language={language}
+                      label="Preview voice"
+                      text={buildReminderPreviewText({
+                        elderName: elder?.display_name || elderName.trim() || 'Amma',
+                        medicineName: medicines[0]?.medicine_name || 'Vitamin D3',
+                        note: medicines[0]?.note || '',
+                        language,
+                      })}
+                    />
+                  </div>
+
                   <div className="pt-2 border-t border-[#141413]/8 flex flex-col gap-2">
                     <label className="inline-flex items-start gap-2.5 text-[12.5px] text-[#141413] cursor-pointer">
                       <input
@@ -520,11 +536,35 @@ export function SchedulePage() {
                       elderLanguage={language}
                       onScanSuccess={(medicineName, confidence) => {
                         setMedForm((prev) => ({ ...prev, medicine_name: medicineName }));
-                        setScanReview({ originalName: medicineName, confirmed: false, confidence });
+                        setScanReview({
+                          originalName: medicineName,
+                          confirmed: false,
+                          confidence,
+                          source: 'scan',
+                        });
                         setMedError('');
                       }}
                       onClearScan={() => {
-                        setScanReview(null);
+                        setScanReview((prev) => (prev?.source === 'scan' ? null : prev));
+                        setMedError('');
+                      }}
+                    />
+
+                    <MedicineVoiceBox
+                      key={`voice-${scanBoxKey}`}
+                      elderLanguage={language}
+                      onTranscriptReady={(spokenName) => {
+                        setMedForm((prev) => ({ ...prev, medicine_name: spokenName }));
+                        setScanReview({
+                          originalName: spokenName,
+                          confirmed: false,
+                          confidence: null,
+                          source: 'voice',
+                        });
+                        setMedError('');
+                      }}
+                      onClear={() => {
+                        setScanReview((prev) => (prev?.source === 'voice' ? null : prev));
                         setMedError('');
                       }}
                     />
@@ -548,7 +588,7 @@ export function SchedulePage() {
                         {scanReview ? (
                           medForm.medicine_name.trim() !== scanReview.originalName.trim() ? (
                             <p className="mt-1 text-[11.5px] text-[#1E5C99] font-medium">
-                              Edited from scan ({scanReview.originalName}) — ready to save.
+                              Edited from {scanReview.source === 'voice' ? 'voice' : 'scan'} ({scanReview.originalName}) — ready to save.
                             </p>
                           ) : (
                             <label className="mt-1.5 inline-flex items-center gap-2 text-[12px] text-[#141413] cursor-pointer">
@@ -563,7 +603,11 @@ export function SchedulePage() {
                                 }}
                                 className="w-4 h-4 accent-[#141413]"
                               />
-                              <span>I checked this medicine name against the pack</span>
+                              <span>
+                                {scanReview.source === 'voice'
+                                  ? 'I checked this spoken medicine name'
+                                  : 'I checked this medicine name against the pack'}
+                              </span>
                             </label>
                           )
                         ) : null}
@@ -625,6 +669,16 @@ export function SchedulePage() {
                       >
                         {medSaving ? 'Saving…' : editingId ? 'Update medicine' : 'Add to schedule'}
                       </button>
+                      <VoicePreviewButton
+                        language={language}
+                        label="Voice preview"
+                        text={buildReminderPreviewText({
+                          elderName: elder?.display_name || elderName.trim() || 'Amma',
+                          medicineName: medForm.medicine_name.trim() || 'your medicine',
+                          note: medForm.note.trim(),
+                          language,
+                        })}
+                      />
                       <button
                         type="button"
                         onClick={closeMedForm}
@@ -675,7 +729,18 @@ export function SchedulePage() {
                                   {med.note ? ` · ${med.note}` : ''}
                                 </p>
                               </div>
-                              <div className="flex items-center gap-1.5 shrink-0">
+                              <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                                <VoicePreviewButton
+                                  compact
+                                  language={language}
+                                  label="Preview"
+                                  text={buildReminderPreviewText({
+                                    elderName: elder?.display_name || elderName.trim() || 'Amma',
+                                    medicineName: med.medicine_name,
+                                    note: med.note,
+                                    language,
+                                  })}
+                                />
                                 <button
                                   type="button"
                                   onClick={() => openEditForm(med)}
@@ -739,7 +804,7 @@ export function SchedulePage() {
                   ) : null}
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
                     <p className="text-[13px] font-medium text-[#141413] tabular-nums">
-                      {summaryLabel} · Stored securely in Supabase
+                      {summaryLabel} · Saved locally on this server
                     </p>
                     <button
                       type="button"
@@ -751,6 +816,11 @@ export function SchedulePage() {
                     </button>
                   </div>
                 </section>
+              </ScrollReveal>
+
+              {/* Read-only Sarvam & Samvaad Connection Check */}
+              <ScrollReveal y={14} delay={0.1}>
+                <SarvamStatusPanel />
               </ScrollReveal>
             </>
           )}

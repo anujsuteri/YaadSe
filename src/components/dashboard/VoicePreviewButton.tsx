@@ -1,0 +1,141 @@
+import { useEffect, useRef, useState } from 'react';
+import { HugeiconsIcon } from '@hugeicons/react';
+import { VolumeHighIcon, StopIcon, Loading03Icon } from '@hugeicons/core-free-icons';
+import { requestTtsPreview } from '@/lib/sarvamExtras';
+
+interface VoicePreviewButtonProps {
+  text: string;
+  language: string;
+  label?: string;
+  compact?: boolean;
+}
+
+export function VoicePreviewButton({
+  text,
+  language,
+  label = 'Voice preview',
+  compact = false,
+}: VoicePreviewButtonProps) {
+  const [status, setStatus] = useState<'idle' | 'loading' | 'playing'>('idle');
+  const [errorMsg, setErrorMsg] = useState('');
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+
+  const stopPlayback = () => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.currentTime = 0;
+      audioRef.current = null;
+    }
+    setStatus('idle');
+  };
+
+  useEffect(() => {
+    return () => {
+      stopPlayback();
+    };
+  }, []);
+
+  // Reset if reminder text or language changes while idle/playing
+  useEffect(() => {
+    if (status === 'playing') {
+      stopPlayback();
+    }
+    setErrorMsg('');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [text, language]);
+
+  const handleClick = async () => {
+    if (status === 'playing' || status === 'loading') {
+      stopPlayback();
+      return;
+    }
+
+    const cleanText = text.trim();
+    if (!cleanText) {
+      setErrorMsg('Enter a medicine name first to preview.');
+      return;
+    }
+
+    setErrorMsg('');
+    setStatus('loading');
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    const result = await requestTtsPreview({
+      text: cleanText,
+      language,
+      signal: controller.signal,
+    });
+
+    if (abortRef.current !== controller) return;
+    abortRef.current = null;
+
+    if (!result.ok) {
+      setStatus('idle');
+      setErrorMsg(result.error);
+      return;
+    }
+
+    try {
+      const audio = new Audio(`data:${result.content_type};base64,${result.audio_base64}`);
+      audioRef.current = audio;
+      audio.onended = () => {
+        if (audioRef.current === audio) {
+          audioRef.current = null;
+          setStatus('idle');
+        }
+      };
+      audio.onerror = () => {
+        if (audioRef.current === audio) {
+          audioRef.current = null;
+          setStatus('idle');
+          setErrorMsg('Could not play the generated audio.');
+        }
+      };
+      setStatus('playing');
+      await audio.play();
+    } catch {
+      audioRef.current = null;
+      setStatus('idle');
+      setErrorMsg('Tap again to allow audio playback in your browser.');
+    }
+  };
+
+  return (
+    <div className="inline-flex flex-col items-start gap-1">
+      <button
+        type="button"
+        onClick={() => void handleClick()}
+        aria-label={status === 'playing' ? 'Stop voice preview' : `${label} in ${language}`}
+        className={`${
+          compact ? 'h-8 px-3 text-[12px]' : 'h-9 px-3.5 text-[12px]'
+        } rounded-full yaadse-btn-soft font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer`}
+      >
+        {status === 'loading' ? (
+          <>
+            <HugeiconsIcon icon={Loading03Icon} size={13} strokeWidth={2} className="animate-spin" aria-hidden="true" />
+            <span>Loading voice…</span>
+          </>
+        ) : status === 'playing' ? (
+          <>
+            <HugeiconsIcon icon={StopIcon} size={12} strokeWidth={2.2} aria-hidden="true" />
+            <span>Stop preview</span>
+          </>
+        ) : (
+          <>
+            <HugeiconsIcon icon={VolumeHighIcon} size={13} strokeWidth={2} aria-hidden="true" />
+            <span>{label}</span>
+          </>
+        )}
+      </button>
+      {errorMsg ? (
+        <p role="alert" className="text-[11px] text-[#8F2D14] max-w-[260px] leading-snug">
+          {errorMsg}
+        </p>
+      ) : null}
+    </div>
+  );
+}

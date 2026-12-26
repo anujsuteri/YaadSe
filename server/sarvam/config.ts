@@ -1,0 +1,227 @@
+// Single source of truth for YaadSe server-side Sarvam & Samvaad configuration.
+// Reads secrets from server/.env or host environment variables (never VITE_*).
+// Non-secret Samvaad workspace IDs (orgId, workspaceId, appId) can optionally be
+// saved in server/data/yaadse-db.json if environment fields are overwritten by autofill.
+
+import { readDb } from '../store.ts';
+import type { SamvaadVarsTarget } from './samvaadPayload.ts';
+
+export function cleanEnv(name: string): string {
+  const raw = process.env[name]?.trim() || '';
+  return raw.replace(/^['"]|['"]$/g, '').trim();
+}
+
+export function getSarvamApiKey(): string {
+  return cleanEnv('SARVAM_API_KEY');
+}
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function isUuid(value: string): boolean {
+  return UUID_PATTERN.test(value.trim());
+}
+
+export interface EffectiveSamvaadScope {
+  orgId: string;
+  workspaceId: string;
+  appId: string;
+  appVersion: number;
+  hasLocalOverride: boolean;
+}
+
+export function getEffectiveSamvaadScope(): EffectiveSamvaadScope {
+  const db = readDb();
+  const saved = db.samvaad_scope;
+
+  const envOrgId = cleanEnv('SARVAM_ORG_ID');
+  const envWorkspaceId = cleanEnv('SARVAM_WORKSPACE_ID');
+  const envAppId = cleanEnv('SARVAM_AGENT_APP_ID');
+  const envAppVersion = Number(cleanEnv('SARVAM_AGENT_APP_VERSION') || '1');
+
+  const savedOrgId = typeof saved?.orgId === 'string' && isUuid(saved.orgId) ? saved.orgId.trim() : '';
+  const savedWorkspaceId =
+    typeof saved?.workspaceId === 'string' && isUuid(saved.workspaceId)
+      ? saved.workspaceId.trim()
+      : '';
+  const savedAppId =
+    typeof saved?.appId === 'string' && saved.appId.trim() && !saved.appId.trim().startsWith('sk_')
+      ? saved.appId.trim()
+      : '';
+  const savedAppVersion =
+    typeof saved?.appVersion === 'number' && Number.isInteger(saved.appVersion) && saved.appVersion >= 1
+      ? saved.appVersion
+      : null;
+
+  const orgId = savedOrgId || envOrgId;
+  const workspaceId = savedWorkspaceId || envWorkspaceId;
+  const appId = savedAppId || envAppId;
+  const appVersion =
+    savedAppVersion ??
+    (Number.isInteger(envAppVersion) && envAppVersion >= 1 ? envAppVersion : 1);
+
+  return {
+    orgId,
+    workspaceId,
+    appId,
+    appVersion,
+    hasLocalOverride: Boolean(savedOrgId || savedWorkspaceId || savedAppId || savedAppVersion),
+  };
+}
+
+export interface SamvaadConfig {
+  apiKey: string;
+  orgId: string;
+  workspaceId: string;
+  appId: string;
+  appVersion: number;
+  connectionId: string;
+  agentPhoneNumber: string;
+  webhookId: string | null;
+  webhookUrl: string | null;
+  varsTarget: SamvaadVarsTarget;
+  maxConcurrent: number;
+  allowedTestPhone: string | null;
+  allowAllPhones: boolean;
+}
+
+export function loadSamvaadConfig():
+  | { ok: true; config: SamvaadConfig }
+  | { ok: false; missing: string[]; invalid: string[]; reason: string } {
+  const apiKey = getSarvamApiKey();
+  const scope = getEffectiveSamvaadScope();
+  const { orgId, workspaceId, appId, appVersion } = scope;
+  const connectionId = cleanEnv('SARVAM_CONNECTION_ID');
+  const agentPhoneNumber = cleanEnv('SARVAM_AGENT_PHONE_NUMBER').replace(/\s+/g, '');
+  const webhookId = cleanEnv('SARVAM_WEBHOOK_ID') || null;
+
+  let webhookUrl = cleanEnv('SARVAM_WEBHOOK_URL') || null;
+  const webhookSecretToken = cleanEnv('WEBHOOK_SECRET_TOKEN');
+  if (!webhookId && webhookUrl && webhookSecretToken && !webhookUrl.includes('token=')) {
+    const sep = webhookUrl.includes('?') ? '&' : '?';
+    webhookUrl = `${webhookUrl}${sep}token=${encodeURIComponent(webhookSecretToken)}`;
+  }
+
+  const varsTargetRaw = cleanEnv('SARVAM_VARS_TARGET') || 'metadata_only';
+  const maxConcurrentRaw = Number(cleanEnv('SARVAM_MAX_CONCURRENT_CALLS') || '1');
+  const allowedTestPhone = cleanEnv('ALLOWED_TEST_PHONE_NUMBER').replace(/\s+/g, '') || null;
+  const allowAllPhones = cleanEnv('ALLOW_ALL_PHONE_NUMBERS').toLowerCase() === 'true';
+
+  const missing: string[] = [];
+  if (!apiKey) missing.push('SARVAM_API_KEY');
+  if (!orgId) missing.push('SARVAM_ORG_ID');
+  if (!workspaceId) missing.push('SARVAM_WORKSPACE_ID');
+  if (!appId) missing.push('SARVAM_AGENT_APP_ID');
+  if (!connectionId) missing.push('SARVAM_CONNECTION_ID');
+  if (!agentPhoneNumber) missing.push('SARVAM_AGENT_PHONE_NUMBER');
+
+  const invalid: string[] = [];
+  if (orgId && !isUuid(orgId)) {
+    invalid.push(
+      orgId.startsWith('sk_')
+        ? 'SARVAM_ORG_ID contains an sk_ API key instead of an Organization UUID'
+        : 'SARVAM_ORG_ID must be a valid UUID'
+    );
+  }
+  if (workspaceId && !isUuid(workspaceId)) {
+    invalid.push(
+      workspaceId.startsWith('sk_')
+        ? 'SARVAM_WORKSPACE_ID contains an sk_ API key instead of a Workspace UUID'
+        : 'SARVAM_WORKSPACE_ID must be a valid UUID'
+    );
+  }
+
+  if (missing.length > 0 || invalid.length > 0) {
+    const parts: string[] = [];
+    if (missing.length > 0) parts.push(`Missing Secrets: ${missing.join(', ')}`);
+    if (invalid.length > 0) parts.push(invalid.join('; '));
+    return {
+      ok: false,
+      missing,
+      invalid,
+      reason: parts.join(' · '),
+    };
+  }
+
+  const maxConcurrent =
+    Number.isInteger(maxConcurrentRaw) && maxConcurrentRaw >= 1
+      ? Math.min(maxConcurrentRaw, 20)
+      : 1;
+  const varsTarget: SamvaadVarsTarget =
+    varsTargetRaw === 'initial_agent_variables' ||
+    varsTargetRaw === 'app_config' ||
+    varsTargetRaw === 'user_config'
+      ? varsTargetRaw
+      : 'metadata_only';
+
+  return {
+    ok: true,
+    config: {
+      apiKey,
+      orgId,
+      workspaceId,
+      appId,
+      appVersion,
+      connectionId,
+      agentPhoneNumber,
+      webhookId,
+      webhookUrl,
+      varsTarget,
+      maxConcurrent,
+      allowedTestPhone,
+      allowAllPhones,
+    },
+  };
+}
+
+export interface ApiStatusSnapshot {
+  ok: true;
+  sarvamKeyConfigured: boolean;
+  samvaadConfigured: boolean;
+  samvaadMissing: string[];
+  samvaadInvalid: string[];
+  samvaadScope: {
+    orgId: string | null;
+    workspaceId: string | null;
+    appId: string | null;
+    appVersion: number;
+    hasLocalOverride: boolean;
+  };
+  webhookTokenConfigured: boolean;
+  webhookHmacConfigured: boolean;
+  testNumberGuardActive: boolean;
+  allowedTestPhoneConfigured: boolean;
+  cronEnabled: boolean;
+  vapidConfigured: boolean;
+  vapidPublicKey: string | null;
+}
+
+export function getApiStatusSnapshot(): ApiStatusSnapshot {
+  const samvaad = loadSamvaadConfig();
+  const scope = getEffectiveSamvaadScope();
+  const vapidPublicKey = cleanEnv('VAPID_PUBLIC_KEY');
+  const vapidPrivateConfigured = Boolean(cleanEnv('VAPID_PRIVATE_KEY'));
+  const allowAllPhones = cleanEnv('ALLOW_ALL_PHONE_NUMBERS').toLowerCase() === 'true';
+  const allowedTestPhoneSet = Boolean(cleanEnv('ALLOWED_TEST_PHONE_NUMBER'));
+
+  return {
+    ok: true,
+    sarvamKeyConfigured: Boolean(getSarvamApiKey()),
+    samvaadConfigured: samvaad.ok,
+    samvaadMissing: samvaad.ok ? [] : samvaad.missing,
+    samvaadInvalid: samvaad.ok ? [] : samvaad.invalid,
+    samvaadScope: {
+      orgId: scope.orgId || null,
+      workspaceId: scope.workspaceId || null,
+      appId: scope.appId || null,
+      appVersion: scope.appVersion,
+      hasLocalOverride: scope.hasLocalOverride,
+    },
+    webhookTokenConfigured: Boolean(cleanEnv('WEBHOOK_SECRET_TOKEN')),
+    webhookHmacConfigured: Boolean(cleanEnv('SARVAM_WEBHOOK_SECRET')),
+    testNumberGuardActive: !allowAllPhones,
+    allowedTestPhoneConfigured: allowedTestPhoneSet,
+    cronEnabled: cleanEnv('DISABLE_CRON').toLowerCase() !== 'true',
+    vapidConfigured: Boolean(vapidPublicKey && vapidPrivateConfigured),
+    vapidPublicKey: vapidPublicKey || null,
+  };
+}

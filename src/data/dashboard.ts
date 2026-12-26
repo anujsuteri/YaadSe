@@ -61,7 +61,11 @@ export interface CallSummaryRow {
   mood: string;
   food: string;
   problem: string | null;
+  summary?: string | null;
   urgent?: boolean;
+  triage_level?: 'normal' | 'follow-up' | 'urgent' | null;
+  triage_confidence?: number | null;
+  triage_source?: 'prism' | 'keyword_backup' | 'hybrid' | 'none' | null;
   stop_requested?: boolean;
   call_status?: string;
   review_status?: 'ready' | 'needs_review';

@@ -8,22 +8,7 @@
 
 <p>
   YaadSe calls elderly parents at medicine time in their language, checks how they're feeling,
-  and tells their children when to call. Built with Sarvam AI.
-</p>
-
-<p>
-  <a href="https://yaadse.vercel.app"><img src="https://img.shields.io/badge/Live-yaadse.vercel.app-111111?style=flat-square&labelColor=EEEBE3" alt="Live site" /></a>
-  <img src="https://img.shields.io/badge/Track-TBD-83BEF8?style=flat-square&labelColor=111111" alt="Track: TBD" />
-  <img src="https://img.shields.io/badge/Sarvam_Hackathon-Dec_2026-FF7850?style=flat-square&labelColor=111111" alt="Sarvam Year-End Hackathon" />
-  <img src="https://img.shields.io/badge/Stage-Full--Stack_%26_Tested-6BCB77?style=flat-square&labelColor=111111" alt="Stage: Full-Stack and Tested" />
-</p>
-
-<p>
-  <a href="https://yaadse.vercel.app"><strong>Live Site</strong></a> ·
-  <strong>Demo Video:</strong> <em>TODO</em> ·
-  <a href="https://yaadse.vercel.app/features"><strong>Features</strong></a> ·
-  <a href="https://yaadse.vercel.app/dashboard"><strong>Dashboard</strong></a> ·
-  <a href="https://yaadse.vercel.app/how-it-works"><strong>How It Works</strong></a>
+  and tells their children when to call. Built with Sarvam AI — running locally with a single Node/Express server and JSON datastore.
 </p>
 
 </div>
@@ -38,209 +23,79 @@
 
 ---
 
-## Features
+## Features & Architecture
 
-| Feature | Status | Details & Location |
-| --- | --- | --- |
-| Landing page & interactive call transcript demo | **Complete** | Sample call playback flipping dose status to `Taken` (`src/App.tsx`, `src/components/CallDemoCard.tsx`, `src/data/content.ts`) |
-| 9-language greeting preview | **Complete** | English, Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada, Punjabi (`src/components/LanguagesSection.tsx`) |
-| Interactive EvilCharts weekly bar chart | **Complete** | Stacked bars, clickable metrics & day selector, tooltips (`src/components/DashboardPreview.tsx`, `src/components/evilcharts/`) |
-| Today dashboard (`/dashboard`) | **Complete** | Supabase-connected (sample data fallback when unconfigured); `"Call Amma"` `tel:` card, Urgent / Needs review / Test data / Paused badges, test call trigger (`src/pages/DashboardPage.tsx`, `src/lib/yaadseDb.ts`) |
-| Schedule builder (`/dashboard/schedule`) | **Complete** | Supabase CRUD for elder profile, recorded consent, pause/resume, `+91` validation, multi-time medicines (`src/pages/SchedulePage.tsx`, `src/lib/yaadseDb.ts`, `src/data/schedule.ts`) |
-| Call history (`/dashboard/history`) | **Complete** | Grouped by IST date, `All` / `Missed` / `Problems` filters, transcript side panel / bottom sheet, Load more (`src/pages/HistoryPage.tsx`, `src/lib/callsApi.ts`) |
-| Family & alert preferences (`/dashboard/family`) | **Complete** | Supabase CRUD for family contacts, per-member alert toggles, Web Push subscribe/unsubscribe & test alert button (`src/pages/FamilyPage.tsx`, `src/lib/webPushClient.ts`) |
-| Email Auth & owner-scoped RLS | **Complete** | Supabase email sign-in gate (`src/components/auth/AuthContext.tsx`, `src/components/auth/AuthGate.tsx`) + strict `owner_id = auth.uid()` RLS across all 7 tables (`supabase/migrations/20261226_yaadse_full_schema.sql`) |
-| Medicine-pack scan (**Sarvam Vision**) | **Complete** | Requires signed-in JWT; extracts only printed medicine name and requires confirm/edit before saving (`supabase/functions/scan-medicine/index.ts`, `src/lib/scanMedicine.ts`, `src/components/dashboard/MedicineScanBox.tsx`) |
-| Call summaries (**Sarvam 105B**) & validation | **Complete** | Strict JSON schema, retry, `needs_review` fallback, Hindi/Hinglish/English urgent & `stop_requested` keyword backups (`supabase/functions/_shared/sarvam105b.ts`, `supabase/functions/summarize-call/index.ts`, `src/lib/callSummaryLogic.ts`, `tests/callSummary.test.ts` — 10/10 passing) |
-| Outbound reminder calls (**Sarvam Samvaad**) | **Complete** | Reuses existing published `"YaadSe"` agent and connected number; consent gate, pause gate, test-number guard, concurrency queue (`supabase/functions/start-call/index.ts`, `supabase/functions/_shared/samvaad.ts`, `supabase/functions/_shared/samvaadPayload.ts`, `supabase/functions/_shared/dispatch.ts`) |
-| Webhook, Analytics transcript fetch & memory | **Complete** | HMAC-SHA256 verification (`Sarvam-Signature` + `Sarvam-Timestamp`), duplicate-safe event keys, fallback fetch from Analytics API via `interaction_id`, `stop_requested` auto-pause, `health_issues` open/resolve memory (`supabase/functions/samvaad-webhook/index.ts`, `supabase/functions/_shared/webhookVerify.ts`, `tests/endToEndLogic.test.ts` — 8/8 passing) |
-| Every-minute IST scheduler & single retry | **Complete** | `pg_cron` + `pg_net` + Vault triggers `cron-dispatch` in IST (`Asia/Kolkata`); drains queued calls, retries unanswered/busy once after 15 min, prevents duplicate slots (`supabase/functions/cron-dispatch/index.ts`, `supabase/migrations/20261226_yaadse_full_schema.sql`) |
-| Web Push alerts (VAPID `aes128gcm`) | **Complete** | Native WebCrypto encryption + service worker (`public/sw.js`, `supabase/functions/_shared/push.ts`, `supabase/functions/send-push/index.ts`) |
-| Public info & legal pages | **Complete** | `/features`, `/how-it-works`, `/privacy`, `/terms` (`/tos` redirects to `/terms`) (`src/pages/`) |
+- **Modular Express server (`server/index.ts` + `server/routes/*`)**: Serves `/api/*` (`system.ts`, `webhooks.ts`, `workspace.ts`, `calls.ts`, `sarvam.ts`) and mounts the Vite React frontend on `http://localhost:3000`, paired with a unified frontend transport (`src/lib/apiClient.ts`).
+- **Unified Sarvam gateway (`server/sarvam/config.ts` + `server/sarvam/client.ts`)**: Single `SARVAM_API_KEY` across all 7 Sarvam APIs (`api-subscription-key` for `api.sarvam.ai`, `X-API-Key` for `apps.sarvam.ai`), strict UUID validation on `SARVAM_ORG_ID` / `SARVAM_WORKSPACE_ID`, and live diagnostics via `POST /api/sarvam/verify`.
+- **Local JSON datastore (`server/data/yaadse-db.json`)**: Gitignored, atomic temp-file writes (`server/store.ts`). No external database or login required for local use.
+- **Every-minute IST scheduler (`server/cron.ts`)**: `node-cron` (`Asia/Kolkata`) drains queued calls, runs the single +15 min retry after `no_answer`/`busy`, and triggers due `call_times` with duplicate-slot protection.
+- **Cloudflared webhook (`POST /api/webhooks/samvaad`)**: Verifies `WEBHOOK_SECRET_TOKEN` (via `?token=`, `X-Webhook-Token`, or `Authorization: Bearer`) and/or optional Sarvam HMAC-SHA256 (`Sarvam-Signature` + `Sarvam-Timestamp`) on the raw request body.
+- **Safety guard**: Outbound calls are locked to `ALLOWED_TEST_PHONE_NUMBER` until `ALLOW_ALL_PHONE_NUMBERS=true`, and require recorded consent and `calls_paused = false`.
 
----
+## Sarvam AI Integrations (All Server-Side in `/server/sarvam/`)
 
-## Sarvam Products Used
+| Product | Purpose | Endpoint & Model | Files |
+| --- | --- | --- | --- |
+| **Sarvam 105B** | Strict JSON call summaries, retry, `needs_review` fallback, Hindi/Hinglish/English urgent & `stop_requested` keyword backups | `POST /v2/chat/completions` (`sarvam-105b`) | `server/sarvam/sarvam105b.ts` |
+| **Prism Decisions** | Calibrated call triage into `normal`, `follow-up`, or `urgent` with confidence & probabilities; always overridden by mandatory emergency keyword check | `POST /v2/systemone` (`sarvam-prism`) | `server/sarvam/prism.ts`, `server/sarvam/languages.ts`, `src/components/dashboard/TriageBadge.tsx` |
+| **Bulbul TTS** | Reminder voice preview (`POST /api/sarvam/tts-preview`) generating `audio/wav` in all 9 Indian languages before saving or calling | `POST /text-to-speech` (`bulbul:v3`, default speaker `shubh`) | `server/sarvam/tts.ts`, `src/components/dashboard/VoicePreviewButton.tsx` |
+| **Saaras STT** | Spoken medicine name transcription (`POST /api/sarvam/stt-medicine`) with 5 MB upload cap & user confirm/edit gate before saving | `POST /speech-to-text` (`saaras:v4`, `mode: "transcribe"`) | `server/sarvam/stt.ts`, `src/components/dashboard/MedicineVoiceBox.tsx` |
+| **Sarvam Vision** | Medicine pack photo name extraction + job polling; requires confirm/edit before saving | `POST /doc-ai/v1/job/extract` | `server/sarvam/vision.ts`, `src/components/dashboard/MedicineScanBox.tsx` |
+| **Sarvam Samvaad** | Outbound calls reusing your published `"YaadSe"` agent + Analytics transcript fallback & live workspace check | `POST /api/outbounds/v1/orgs/:org_id/workspaces/:workspace_id/outbounds` | `server/sarvam/samvaad.ts`, `server/sarvam/samvaadPayload.ts`, `server/dispatch.ts` |
+| **Sarvam Translate** | Translate call summaries into the family member's chosen language | `POST /translate` (`sarvam-translate:v1`) | `server/sarvam/translate.ts`, `src/components/dashboard/SummaryTranslateBar.tsx` |
 
-| Product | Purpose | Real File Paths |
-| --- | --- | --- |
-| **Sarvam 105B** | Summarizes transcripts via `POST https://api.sarvam.ai/v2/chat/completions` (`model: "sarvam-105b"`, `json_schema` strict output) into `{ medicine_taken, summary, mood, food, problem, urgent, stop_requested, problem_resolved }` with retry, `needs_review` fallback, and keyword backups | `supabase/functions/_shared/sarvam105b.ts`, `supabase/functions/summarize-call/index.ts`, `supabase/functions/samvaad-webhook/index.ts`, `src/lib/callSummaryLogic.ts`, `tests/callSummary.test.ts` |
-| **Sarvam Vision** | Reads only the printed medicine name from a JPG/PNG pack photo via `POST https://api.sarvam.ai/doc-ai/v1/job/extract` (no dosage or medical advice); requires user confirm/edit before saving | `supabase/functions/scan-medicine/index.ts`, `src/lib/scanMedicine.ts`, `src/components/dashboard/MedicineScanBox.tsx`, `src/pages/SchedulePage.tsx` |
-| **Sarvam Samvaad** | Places outbound calls via `POST .../outbounds/v1/.../outbounds` reusing existing published `"YaadSe"` agent; fetches missing transcripts via `GET .../analytics/v1/.../transcripts/:interaction_id` | `supabase/functions/_shared/samvaad.ts`, `supabase/functions/_shared/samvaadPayload.ts`, `supabase/functions/_shared/dispatch.ts`, `supabase/functions/start-call/index.ts`, `supabase/functions/samvaad-webhook/index.ts` |
+### Prism Decisions, Bulbul TTS & Saaras STT Details
 
-*Brand attribution:* Official "Supported by sarvam" wordmark rendered on the landing page (`src/App.tsx`, `public/assets/sarvam-wordmark-dark.png`).
+- **Prism Decisions (`server/sarvam/prism.ts`)**: Runs after `summarizeTranscriptWithSarvam105B` on connected webhook calls (`server/webhookHandler.ts`) and manual summaries (`POST /api/calls/summarize`). Sends `state` (summary, `medicine_taken`, reported problem, and truncated transcript) to `POST https://api.sarvam.ai/v2/systemone` (`model: "sarvam-prism"`, `type: "choice"`) and extracts `top_option` (`normal` | `follow-up` | `urgent`), `confidence`, and `probabilities`. `combineTriageWithKeywordBackup` in `server/sarvam/languages.ts` guarantees any Hindi/Hinglish/English urgent keyword hit escalates triage to `urgent` (`triage_source: "hybrid"` or `"keyword_backup"`), rendered via `TriageBadge.tsx`.
+- **Bulbul TTS (`server/sarvam/tts.ts`)**: Exposed via `POST /api/sarvam/tts-preview` and triggered in the Schedule UI by `VoicePreviewButton.tsx`. Accepts up to 500 characters and one of the 9 supported languages (mapped to `en-IN`…`pa-IN`), calls `POST https://api.sarvam.ai/text-to-speech` with `SARVAM_TTS_MODEL` (defaults to `bulbul:v3`) and `SARVAM_TTS_SPEAKER` (defaults to `shubh`), and returns base64 `audio/wav` for instant browser playback.
+- **Saaras STT (`server/sarvam/stt.ts`)**: Exposed via `POST /api/sarvam/stt-medicine` (5 MB `multer` memory upload) and triggered in the Add/Edit Medicine form by `MedicineVoiceBox.tsx` (records up to 15 seconds via `MediaRecorder` in `webm`/`m4a`/`ogg`). Validates MIME type/extension (`webm`, `ogg`, `opus`, `wav`, `mp3`, `m4a`, `mp4`, `aac`, `flac`), forwards `file`, `model: "saaras:v4"`, `mode: "transcribe"`, and optional `language_code` to `POST https://api.sarvam.ai/speech-to-text`, and requires family confirmation or edit in `SchedulePage.tsx` before saving.
 
----
+## Supported Languages (9)
 
-## Supported Languages
-
-| Language | Native Name | BCP-47 Tag | UI Preview & Schedule | Medicine Scan (Vision) | Urgent / Stop Keyword Backup |
-| --- | --- | --- | --- | --- | --- |
-| English | English | `en-IN` | Yes | Yes | Yes |
-| Hindi | हिन्दी | `hi-IN` | Yes | Yes | Yes *(Hindi + Hinglish)* |
-| Bengali | বাংলা | `bn-IN` | Yes | Yes | Model only (`sarvam-105b`) |
-| Tamil | தமிழ் | `ta-IN` | Yes | Yes | Model only (`sarvam-105b`) |
-| Telugu | తెలుగు | `te-IN` | Yes | Yes | Model only (`sarvam-105b`) |
-| Marathi | मराठी | `mr-IN` | Yes | Yes | Model only (`sarvam-105b`) |
-| Gujarati | ગુજરાતી | `gu-IN` | Yes | Yes | Model only (`sarvam-105b`) |
-| Kannada | ಕನ್ನಡ | `kn-IN` | Yes | Yes | Model only (`sarvam-105b`) |
-| Punjabi | ਪੰਜਾਬੀ | `pa-IN` | Yes | Yes | Model only (`sarvam-105b`) |
-
-*Sources:* `src/data/content.ts`, `supabase/functions/_shared/dispatch.ts`, `src/lib/scanMedicine.ts`, `supabase/functions/scan-medicine/index.ts`, and `supabase/functions/_shared/sarvam105b.ts`.
-
-*Note on live calls:* YaadSe passes `preferred_language` to your already published Samvaad `"YaadSe"` agent. Actual spoken language support on live calls depends on the voice/language settings enabled in that agent.
+English (`en-IN`), Hindi (`hi-IN`), Bengali (`bn-IN`), Tamil (`ta-IN`), Telugu (`te-IN`), Marathi (`mr-IN`), Gujarati (`gu-IN`), Kannada (`kn-IN`), Punjabi (`pa-IN`).
 
 ---
 
-## Architecture
+## Local Setup
 
-```mermaid
-flowchart LR
-    F[Family Browser] -->|Auth + CRUD via RLS| DB[(Supabase Postgres)]
-    F -->|JPG/PNG + JWT| VFN[Edge Fn: scan-medicine]
-    VFN -->|POST /doc-ai/v1/job/extract| SV[Sarvam Vision]
+1. **Install dependencies:**
+   ```bash
+   npm install
+   ```
+2. **Create `server/.env` (gitignored) or configure AI Studio Secrets:**
+   ```bash
+   cp server/.env.example server/.env
+   ```
+   Fill in your single `SARVAM_API_KEY`, Samvaad IDs (`SARVAM_ORG_ID`, `SARVAM_WORKSPACE_ID`, `SARVAM_AGENT_APP_ID`, `SARVAM_CONNECTION_ID`, `SARVAM_AGENT_PHONE_NUMBER`), optional overrides (`SARVAM_TTS_MODEL=bulbul:v3`, `SARVAM_TTS_SPEAKER=shubh`), a random `WEBHOOK_SECRET_TOKEN`, and your `ALLOWED_TEST_PHONE_NUMBER` (`+91...`). Never prefix server keys with `VITE_`.
+3. **Start frontend + backend + cron together:**
+   ```bash
+   npm run dev
+   ```
+   Open `http://localhost:3000/dashboard`, or visit `http://localhost:3000/dashboard/schedule` and click **Test Sarvam & Samvaad** to verify both `api.sarvam.ai` and your Samvaad workspace scope live.
+4. **Expose webhook via `cloudflared` (separate terminal):**
+   ```bash
+   cloudflared tunnel --url http://localhost:3000
+   ```
+   Copy the generated `https://...trycloudflare.com` URL and set:
+   - `SARVAM_WEBHOOK_URL=https://<your-tunnel-url>/api/webhooks/samvaad` in `server/.env` (the server automatically appends `?token=<WEBHOOK_SECRET_TOKEN>` when `SARVAM_WEBHOOK_ID` is empty), **or**
+   - Register `https://<your-tunnel-url>/api/webhooks/samvaad?token=<WEBHOOK_SECRET_TOKEN>` in your Sarvam Samvaad webhook config.
+5. **Place one test call:**
+   Go to `/dashboard/schedule`, save your elder profile (with your allowed test phone number and consent checked), add a medicine, then go to `/dashboard` and click **Place test call**.
 
-    CRON[pg_cron IST every min] -->|x-cron-secret| CD[Edge Fn: cron-dispatch]
-    F -->|Test call + JWT| SC[Edge Fn: start-call]
-    CD --> DB
-    SC --> DB
-    CD -->|outbounds/v1| SA[Sarvam Samvaad - YaadSe Agent]
-    SC -->|outbounds/v1| SA
-    SA -->|Reminder call| P[Elderly Parent]
-    SA -->|Signed HMAC webhook| WH[Edge Fn: samvaad-webhook]
-    WH -.->|If transcript missing| AN[Sarvam Analytics API]
-    WH -.->|If outputs missing| S105[Sarvam 105B v2]
-    WH --> DB
-    WH -->|Urgent / problem / final no_answer| PUSH[Web Push VAPID]
-    PUSH --> F
-```
+## Scripts & Tests
 
----
-
-## Tech Stack
-
-| Layer | Technology |
-| --- | --- |
-| Frontend | React 19, Vite 8, TypeScript 7, React Router 7 |
-| Styling & Motion | Tailwind CSS v4, Cabinet Grotesk / Inter, Motion (`motion/react`) |
-| Charts & Icons | Recharts 3 + EvilCharts (`src/components/evilcharts/`), Hugeicons |
-| Backend & Database | Supabase Postgres (7 tables, strict RLS), Supabase Auth (email), Deno Edge Functions (6), `pg_cron` + `pg_net` + Vault |
-| Notifications | Browser Web Push API (`public/sw.js`) + RFC 8291 `aes128gcm` / RFC 8292 VAPID ES256 via WebCrypto |
-| AI / Voice | Sarvam 105B, Sarvam Vision, Sarvam Samvaad |
-
----
-
-## Database Setup (Supabase)
-
-One consolidated, idempotent SQL file creates everything:
-
-- **`supabase/migrations/20261226_yaadse_full_schema.sql`**
-  - **7 tables:** `elders`, `medicines`, `call_times`, `calls`, `health_issues`, `family`, `push_subscriptions`
-  - **Storage buckets:** None required (medicine pack photos are forwarded directly to Sarvam Vision and not stored).
-  - **Safety & uniqueness:** Consent & pause columns on `elders`, unique indexes for webhook deduplication (`provider_attempt_id`, `provider_interaction_id`, `webhook_event_key`) and cron dose slots (`call_time_id, dose_date, attempt_number`).
-  - **Triggers & RLS:** `set_updated_at()` triggers + strict `owner_id = auth.uid()` RLS policies on all 7 tables.
-  - **Optional cron block:** Safely skipped until `pg_cron`, `pg_net`, and Vault secrets (`yaadse_project_url`, `yaadse_cron_secret`) are enabled.
-
-Apply via **Supabase Dashboard → SQL Editor → New query → Run** (make sure the final `$$;` line is included), or run `supabase db push` locally.
-
----
-
-## Environment Variables (Names Only)
-
-Never commit real values or prefix server secrets with `VITE_`. Full template lives in `.env.example`.
-
-### Vercel / local `.env` (public browser values only)
-- `APP_URL` *(optional reference base URL)*
-- `VITE_SUPABASE_URL`
-- `VITE_SUPABASE_ANON_KEY`
-- `VITE_VAPID_PUBLIC_KEY`
-
-### Supabase Edge Function secrets (`Supabase Dashboard → Edge Functions → Secrets`)
-- **Core / AI:** `SARVAM_API_KEY`, `ALLOWED_ORIGINS` *(include your deployed Vercel URL)*
-  *(Note: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` are auto-provided by Supabase to Edge Functions.)*
-- **Sarvam Samvaad (existing `"YaadSe"` agent):**
-  `SARVAM_SAMVAAD_API_KEY`, `SARVAM_ORG_ID`, `SARVAM_WORKSPACE_ID`, `SARVAM_AGENT_APP_ID`, `SARVAM_AGENT_APP_VERSION`, `SARVAM_CONNECTION_ID`, `SARVAM_AGENT_PHONE_NUMBER`, `SARVAM_WEBHOOK_ID` *(recommended for HMAC signing)*, `SARVAM_WEBHOOK_SECRET`, `SARVAM_WEBHOOK_URL` *(unsigned fallback only)*, `SARVAM_VARS_TARGET` *(default: `metadata_only`; opt-in: `initial_agent_variables` | `app_config` | `user_config`)*, `SARVAM_MAX_CONCURRENT_CALLS`
-- **Safety guard:** `ALLOWED_TEST_PHONE_NUMBER`, `ALLOW_ALL_PHONE_NUMBERS` *(keep unset/`false` until live calling is approved)*
-- **Scheduler (Stage B):** `CRON_SECRET` *(must match Vault secret `yaadse_cron_secret`)*
-- **Web Push (Stage C):** `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`
-
----
-
-## Local Run & Deployment
-
-### Local checks
 ```bash
-npm install
-cp .env.example .env
-npm run dev                 # http://localhost:3000
-npm run lint                # tsc --noEmit
-npm run build               # Production build (dist/)
+npm run dev                         # Express + Vite + node-cron on http://localhost:3000
+npm run lint                        # TypeScript check (tsc --noEmit)
+npm run build                       # Build frontend (dist/) + server bundle (dist/server.mjs)
+npm start                           # Run production server from dist/
 npx tsx tests/callSummary.test.ts
 npx tsx tests/endToEndLogic.test.ts
 ```
 
-### Deploy Supabase Edge Functions
-```bash
-npm install -g supabase
-supabase login
-supabase link --project-ref <YOUR_SUPABASE_PROJECT_REF>
-supabase db push
-
-supabase functions deploy start-call
-supabase functions deploy summarize-call
-supabase functions deploy scan-medicine
-supabase functions deploy send-push
-supabase functions deploy samvaad-webhook --no-verify-jwt
-supabase functions deploy cron-dispatch --no-verify-jwt
-```
-
-### Sarvam Samvaad Webhook URL
-Create a **Webhook Config** in Sarvam Samvaad pointing to:
-```text
-https://<YOUR_SUPABASE_PROJECT_REF>.supabase.co/functions/v1/samvaad-webhook
-```
-Save the returned `webhook_id` as `SARVAM_WEBHOOK_ID` and the one-time `signing_secret` as `SARVAM_WEBHOOK_SECRET` in Supabase Edge Function secrets.
-
-### Deploy frontend (Vercel)
-Push the repo to Vercel, add the 3 `VITE_*` environment variables above, and redeploy. Add your Vercel domain to `ALLOWED_ORIGINS` in Supabase secrets.
-
----
-
-## Troubleshooting
-
-- **SQL Editor `unterminated dollar-quoted string at or near "$$"`:** Ensure your pasted SQL ends with `$$;` on the last line after `end` (or remove the optional `do $$ ... $$;` cron block until `pg_cron` is ready).
-- **Dashboard shows sample data:** Confirm `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are set in Vercel / `.env`, rebuild/redeploy, and sign in via email auth.
-- **`start-call` returns `403`:** Check that the elder has `consent_given = true` and `consent_recorded_at` set, `calls_paused = false`, and `phone_e164` matches `ALLOWED_TEST_PHONE_NUMBER` (unless `ALLOW_ALL_PHONE_NUMBERS=true`).
-- **`start-call` returns `422` from Samvaad:** Keep `SARVAM_VARS_TARGET=metadata_only` first; only change to `initial_agent_variables` if your published `"YaadSe"` agent defines those exact input variables.
-- **`samvaad-webhook` returns `401`:** Verify it was deployed with `--no-verify-jwt`, the call uses `SARVAM_WEBHOOK_ID` (signed deliveries), and `SARVAM_WEBHOOK_SECRET` matches the Webhook Config's `signing_secret`.
-- **Empty summary / `needs_review`:** Check `samvaad-webhook` logs for Analytics transcript fetch status (requires `SARVAM_ORG_ID`, `SARVAM_WORKSPACE_ID`, `SARVAM_AGENT_APP_ID`, and API key) and `SARVAM_API_KEY` for Sarvam 105B.
-- **CORS blocked on Edge Functions:** Add your exact frontend origin (no trailing slash) to `ALLOWED_ORIGINS` in Supabase secrets.
-
----
-
-## Screenshots
-
-> `TODO:` Add real screenshots under `docs/screenshots/` and replace the placeholders below.
-
-| Landing Page & Call Demo | Today Dashboard (`/dashboard`) |
-| --- | --- |
-| `TODO: docs/screenshots/landing.png` | `TODO: docs/screenshots/dashboard.png` |
-
-| Schedule & Medicine Scan (`/dashboard/schedule`) | History & Family (`/dashboard/history`, `/dashboard/family`) |
-| --- | --- |
-| `TODO: docs/screenshots/schedule.png` | `TODO: docs/screenshots/history-family.png` |
-
----
-
 ## Privacy & Safety
 
-- **Consent first:** Calls are blocked unless recorded consent exists (`consent_given = true` and `consent_recorded_at` set); `stop_requested` pauses future calls automatically.
-- **Test-number lock:** Calls stay locked to `ALLOWED_TEST_PHONE_NUMBER` until `ALLOW_ALL_PHONE_NUMBERS=true`.
-- **No diagnosis or dosage advice:** Medicine scan extracts only the printed name; call summaries only reflect what the elder said.
-- **Not an emergency service:** In an emergency, call **112** (India). Legal pages: [`/privacy`](https://yaadse.vercel.app/privacy) · [`/terms`](https://yaadse.vercel.app/terms).
-
----
-
-## Team
-
-**Anuj Suteri** — [GitHub](https://github.com/anujsuteri) · [X](https://x.com/anujsuteri)
+- **Consent first:** Calls are blocked unless recorded consent exists; `stop_requested` pauses future calls automatically.
+- **Test-number lock:** Only `ALLOWED_TEST_PHONE_NUMBER` can be dialed until `ALLOW_ALL_PHONE_NUMBERS=true`.
+- **No diagnosis or dosage advice:** Vision scan and STT only populate the medicine name after user confirmation.
+- **Not an emergency service:** In a medical emergency, call **112** (India).

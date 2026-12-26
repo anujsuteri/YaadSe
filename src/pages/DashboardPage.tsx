@@ -17,8 +17,10 @@ import {
 import { DashboardWeeklyChart } from '@/components/dashboard/DashboardWeeklyChart';
 import { DashboardSkeleton } from '@/components/dashboard/DashboardSkeleton';
 import { FilledIcon } from '@/components/dashboard/FilledIcon';
+import { TriageBadge } from '@/components/dashboard/TriageBadge';
+import { SummaryTranslateBar } from '@/components/dashboard/SummaryTranslateBar';
+import { resolveCallTriageLevel } from '@/lib/sarvamExtras';
 import { ScrollReveal } from '@/components/Reveal';
-import { useAuth } from '@/components/auth/AuthContext';
 import { mapCallRecordToLatestSummary } from '@/lib/callsApi';
 import {
   fetchCalls,
@@ -70,7 +72,6 @@ function buildWeeklyAdherence(calls: CallDbRecord[]): WeeklyAdherenceRow[] {
 }
 
 export function DashboardPage() {
-  const { user } = useAuth();
   const [activeSection, setActiveSection] = useState<DashboardSectionId>('today');
   const [notifOpen, setNotifOpen] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -89,11 +90,10 @@ export function DashboardPage() {
   const popoverRef = useRef<HTMLDivElement>(null);
 
   const loadData = useCallback(async () => {
-    if (!user) return;
     setLoading(true);
     setErrorMsg('');
     try {
-      const primary = await fetchPrimaryElder(user.id);
+      const primary = await fetchPrimaryElder();
       setElder(primary);
       if (!primary) {
         setMedicines([]);
@@ -102,9 +102,9 @@ export function DashboardPage() {
         return;
       }
       const [medRows, callRows, issueRows] = await Promise.all([
-        fetchMedicinesWithTimes(primary.id),
-        fetchCalls(user.id, primary.id, 60),
-        fetchOpenHealthIssues(primary.id),
+        fetchMedicinesWithTimes(),
+        fetchCalls(60),
+        fetchOpenHealthIssues(),
       ]);
       setMedicines(medRows);
       setCalls(callRows);
@@ -114,7 +114,7 @@ export function DashboardPage() {
     } finally {
       setLoading(false);
     }
-  }, [user]);
+  }, []);
 
   useEffect(() => {
     void loadData();
@@ -223,10 +223,11 @@ export function DashboardPage() {
   const alertCount = openIssues.length;
   const progressPct = dueCount > 0 ? Math.round((takenCount / dueCount) * 100) : 0;
 
-  const isUrgentCall = Boolean(latestCall?.urgent);
+  const latestTriage = latestCall ? resolveCallTriageLevel(latestCall) : null;
+  const isUrgentCall = latestTriage === 'urgent';
   const isNeedsReviewCall = latestCall?.review_status === 'needs_review';
   const callNeedsAttention = Boolean(
-    isUrgentCall || isNeedsReviewCall || alertCount > 0 || latestCall?.problem
+    isUrgentCall || latestTriage === 'follow-up' || isNeedsReviewCall || alertCount > 0 || latestCall?.problem
   );
 
   const handleStartTestCall = async () => {
@@ -269,10 +270,9 @@ export function DashboardPage() {
   };
 
   const handleResolveIssue = async (issueId: string) => {
-    if (!user) return;
     setResolvingId(issueId);
     try {
-      await resolveHealthIssue(issueId, user.id, 'Marked resolved from dashboard.');
+      await resolveHealthIssue(issueId);
       setOpenIssues((prev) => prev.filter((i) => i.id !== issueId));
     } finally {
       setResolvingId(null);
@@ -280,10 +280,10 @@ export function DashboardPage() {
   };
 
   const handleResumeCalls = async () => {
-    if (!elder || !user) return;
+    if (!elder) return;
     setResuming(true);
     try {
-      await resumeElderCalls(elder.id, user.id);
+      await resumeElderCalls(elder.id);
       setElder((prev) =>
         prev ? { ...prev, calls_paused: false, paused_reason: null, paused_at: null } : prev
       );
@@ -584,11 +584,14 @@ export function DashboardPage() {
                               ? `Call ${elder.display_name}`
                               : `Say hello to ${elder.display_name}`}
                         </h2>
-                        {isUrgentCall ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#FF7850] text-[#141413] text-[11px] font-medium">
-                            Urgent
-                          </span>
-                        ) : isNeedsReviewCall ? (
+                        {latestTriage ? (
+                          <TriageBadge
+                            level={latestTriage}
+                            confidence={latestCall?.triage_confidence}
+                            source={latestCall?.triage_source}
+                          />
+                        ) : null}
+                        {isNeedsReviewCall ? (
                           <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#CFBD3D]/40 text-[#141413] text-[11px] font-medium">
                             Needs review
                           </span>
@@ -719,10 +722,13 @@ export function DashboardPage() {
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <h2 className="text-[15.5px] font-medium text-[#141413]">Latest call summary</h2>
                         <div className="flex flex-wrap items-center gap-1.5">
-                          {latestCall?.urgent ? (
-                            <span className="px-2 py-0.5 rounded-full bg-[#FF7850] text-[#141413] text-[10.5px] font-medium">
-                              Urgent
-                            </span>
+                          {latestTriage ? (
+                            <TriageBadge
+                              level={latestTriage}
+                              confidence={latestCall?.triage_confidence}
+                              source={latestCall?.triage_source}
+                              showDetails
+                            />
                           ) : null}
                           {latestCall?.stop_requested ? (
                             <span className="px-2 py-0.5 rounded-full bg-[#141413] text-[#F3F1EB] text-[10.5px] font-medium">
@@ -750,29 +756,40 @@ export function DashboardPage() {
                     </div>
 
                     {latestCall ? (
-                      <dl className="rounded-xl yaadse-card p-3.5 divide-y divide-[#141413]/7 text-[12.5px]">
-                        <div className="py-2 first:pt-0">
-                          <dt className="text-[11px] font-medium text-[#5E5B54]">Medicine</dt>
-                          <dd className="text-[#141413] mt-0.5">{latestCall.medicine}</dd>
-                        </div>
-                        <div className="py-2">
-                          <dt className="text-[11px] font-medium text-[#5E5B54]">Mood</dt>
-                          <dd className="text-[#141413] mt-0.5">{latestCall.mood}</dd>
-                        </div>
-                        <div className="py-2">
-                          <dt className="text-[11px] font-medium text-[#5E5B54]">Food</dt>
-                          <dd className="text-[#141413] mt-0.5">{latestCall.food}</dd>
-                        </div>
-                        <div className="py-2 last:pb-0">
-                          <dt className="text-[11px] font-medium text-[#5E5B54]">Problem</dt>
-                          <dd className="mt-0.5 text-[#141413] font-medium">
-                            {latestCall.problem ?? 'None reported'}
-                          </dd>
-                        </div>
-                      </dl>
+                      <div className="flex flex-col gap-3">
+                        <dl className="rounded-xl yaadse-card p-3.5 divide-y divide-[#141413]/7 text-[12.5px]">
+                          <div className="py-2 first:pt-0">
+                            <dt className="text-[11px] font-medium text-[#5E5B54]">Medicine</dt>
+                            <dd className="text-[#141413] mt-0.5">{latestCall.medicine}</dd>
+                          </div>
+                          <div className="py-2">
+                            <dt className="text-[11px] font-medium text-[#5E5B54]">Mood</dt>
+                            <dd className="text-[#141413] mt-0.5">{latestCall.mood}</dd>
+                          </div>
+                          <div className="py-2">
+                            <dt className="text-[11px] font-medium text-[#5E5B54]">Food</dt>
+                            <dd className="text-[#141413] mt-0.5">{latestCall.food}</dd>
+                          </div>
+                          <div className="py-2 last:pb-0">
+                            <dt className="text-[11px] font-medium text-[#5E5B54]">Problem</dt>
+                            <dd className="mt-0.5 text-[#141413] font-medium">
+                              {latestCall.problem ?? 'None reported'}
+                            </dd>
+                          </div>
+                        </dl>
+
+                        <SummaryTranslateBar
+                          cacheKey={`dash-${latestCall.id}`}
+                          sourceLanguage="English"
+                          originalText={
+                            latestCall.summary?.trim() ||
+                            `Medicine: ${latestCall.medicine}. Mood: ${latestCall.mood}. Food: ${latestCall.food}. Problem: ${latestCall.problem ?? 'None reported'}.`
+                          }
+                        />
+                      </div>
                     ) : (
                       <p className="text-[12.5px] text-[#5E5B54]">
-                        No call summaries yet. Place a test call above once your Samvaad secrets are set.
+                        No call summaries yet. Place a test call above once your server/.env keys are set.
                       </p>
                     )}
                   </section>

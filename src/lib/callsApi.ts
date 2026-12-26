@@ -1,38 +1,7 @@
 import type { CallRecordRow, MedicineTakenValue } from './callSummaryLogic';
 import type { CallHistoryRow, HistoryDoseStatus } from '@/data/history';
 import type { CallSummaryRow } from '@/data/dashboard';
-import { getSupabaseClient, isSupabaseConfigured } from './supabaseClient';
 import type { CallDbRecord } from './yaadseDb';
-
-export { isSupabaseConfigured };
-
-/**
- * Fetches summarized call records for the signed-in family owner via Supabase RLS.
- */
-export async function fetchCallsFromSupabase(elderId?: string): Promise<CallRecordRow[] | null> {
-  const client = getSupabaseClient();
-  if (!client) return null;
-
-  try {
-    let q = client
-      .from('calls')
-      .select('*')
-      .order('called_at', { ascending: false })
-      .limit(50);
-    if (elderId) {
-      if (/^[0-9a-f-]{36}$/i.test(elderId)) {
-        q = q.or(`elder_uuid.eq.${elderId},elder_id.eq.${elderId}`);
-      } else {
-        q = q.eq('elder_id', elderId);
-      }
-    }
-    const { data, error } = await q;
-    if (error || !Array.isArray(data)) return null;
-    return data as CallRecordRow[];
-  } catch {
-    return null;
-  }
-}
 
 function mapTakenToHistoryStatus(taken: MedicineTakenValue): HistoryDoseStatus {
   if (taken === 'yes') return 'taken';
@@ -93,6 +62,10 @@ export function mapCallRecordToHistoryRow(row: CallRecordRow | CallDbRecord): Ca
             ? 'Summary needs review — open to read the call transcript.'
             : `Medicine status: ${takenLabel}.`;
 
+  const triageLevel = 'triage_level' in row ? row.triage_level ?? null : null;
+  const triageConfidence = 'triage_confidence' in row ? row.triage_confidence ?? null : null;
+  const triageSource = 'triage_source' in row ? row.triage_source ?? null : null;
+
   return {
     id: row.id,
     elder_id: row.elder_id,
@@ -110,6 +83,9 @@ export function mapCallRecordToHistoryRow(row: CallRecordRow | CallDbRecord): Ca
     language: row.language === 'hi-IN' ? 'Hindi' : row.language === 'en-IN' ? 'English' : row.language,
     attempts: row.attempts,
     urgent: row.urgent,
+    triage_level: triageLevel,
+    triage_confidence: triageConfidence,
+    triage_source: triageSource,
     stop_requested: stopRequested,
     call_status: callStatus,
     review_status: row.review_status,
@@ -122,6 +98,9 @@ export function mapCallRecordToLatestSummary(row: CallRecordRow | CallDbRecord):
   const parts = formatCallDateParts(row.called_at);
   const callStatus = 'call_status' in row ? row.call_status : 'completed';
   const stopRequested = 'stop_requested' in row ? Boolean(row.stop_requested) : false;
+  const triageLevel = 'triage_level' in row ? row.triage_level ?? null : null;
+  const triageConfidence = 'triage_confidence' in row ? row.triage_confidence ?? null : null;
+  const triageSource = 'triage_source' in row ? row.triage_source ?? null : null;
   const takenText =
     row.medicine_taken === 'yes'
       ? 'Taken'
@@ -138,7 +117,11 @@ export function mapCallRecordToLatestSummary(row: CallRecordRow | CallDbRecord):
     mood: row.mood ?? 'Not mentioned',
     food: row.food ?? 'Not mentioned',
     problem: row.problem,
+    summary: row.summary,
     urgent: row.urgent,
+    triage_level: triageLevel,
+    triage_confidence: triageConfidence,
+    triage_source: triageSource,
     stop_requested: stopRequested,
     call_status: callStatus,
     review_status: row.review_status,

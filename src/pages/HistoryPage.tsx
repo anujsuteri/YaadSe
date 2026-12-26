@@ -15,10 +15,12 @@ import {
 import { StatusBadge } from '@/components/StatusBadge';
 import { DashboardNav } from '@/components/dashboard/DashboardNav';
 import { FilledIcon } from '@/components/dashboard/FilledIcon';
+import { TriageBadge } from '@/components/dashboard/TriageBadge';
+import { SummaryTranslateBar } from '@/components/dashboard/SummaryTranslateBar';
+import { resolveCallTriageLevel } from '@/lib/sarvamExtras';
 import { ScrollReveal } from '@/components/Reveal';
-import { useAuth } from '@/components/auth/AuthContext';
 import { mapCallRecordToHistoryRow } from '@/lib/callsApi';
-import { fetchCalls, fetchPrimaryElder } from '@/lib/yaadseDb';
+import { fetchCalls } from '@/lib/yaadseDb';
 
 const INITIAL_PAGE_SIZE = 10;
 const PAGE_STEP = 10;
@@ -44,11 +46,12 @@ function CallDetailContent({
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5 mb-1">
             <StatusBadge status={call.status} size="sm" />
-            {call.urgent ? (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#FF7850] text-[#141413] text-[10.5px] font-medium">
-                Urgent
-              </span>
-            ) : null}
+            <TriageBadge
+              level={resolveCallTriageLevel(call)}
+              confidence={call.triage_confidence}
+              source={call.triage_source}
+              showDetails
+            />
             {call.stop_requested ? (
               <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#141413] text-[#F3F1EB] text-[10.5px] font-medium">
                 Stop requested
@@ -92,6 +95,12 @@ function CallDetailContent({
         {call.full_summary}
       </div>
 
+      <SummaryTranslateBar
+        cacheKey={`hist-${call.id}`}
+        sourceLanguage="English"
+        originalText={call.full_summary}
+      />
+
       <dl className="divide-y divide-[#141413]/8 text-[12.5px]">
         <div className="py-2 first:pt-0">
           <dt className="text-[11px] font-medium text-[#5E5B54]">Mood</dt>
@@ -130,7 +139,6 @@ function CallDetailContent({
 }
 
 export function HistoryPage() {
-  const { user } = useAuth();
   const [filter, setFilter] = useState<HistoryFilter>('all');
   const [visibleCount, setVisibleCount] = useState<number>(INITIAL_PAGE_SIZE);
   const [selectedCallId, setSelectedCallId] = useState<string | null>(null);
@@ -142,19 +150,17 @@ export function HistoryPage() {
   const lastTriggerRef = useRef<HTMLButtonElement | null>(null);
 
   const loadHistory = useCallback(async () => {
-    if (!user) return;
     setLoading(true);
     setErrorMsg('');
     try {
-      const elder = await fetchPrimaryElder(user.id);
-      const rows = await fetchCalls(user.id, elder?.id, 100);
+      const rows = await fetchCalls(100);
       setCalls(rows.map(mapCallRecordToHistoryRow));
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Could not load call history.');
     } finally {
       setLoading(false);
     }
-  }, [user]);
+  }, []);
 
   useEffect(() => {
     void loadHistory();
@@ -174,7 +180,7 @@ export function HistoryPage() {
     if (filter === 'problems') {
       return calls.filter(
         (row) =>
-          row.urgent === true ||
+          resolveCallTriageLevel(row) !== 'normal' ||
           row.stop_requested === true ||
           row.review_status === 'needs_review' ||
           row.problem !== null
@@ -282,7 +288,7 @@ export function HistoryPage() {
           </div>
 
           {loading ? (
-            <p className="text-[13px] text-[#5E5B54]">Loading calls from Supabase…</p>
+            <p className="text-[13px] text-[#5E5B54]">Loading call history…</p>
           ) : errorMsg ? (
             <section className="rounded-2xl yaadse-card border-[#FF7850]/80 p-6 text-center">
               <FilledIcon name="alert" size={24} className="mx-auto text-[#B93A18] mb-2" />
@@ -365,11 +371,12 @@ export function HistoryPage() {
                                       Stop requested
                                     </span>
                                   ) : null}
-                                  {call.urgent ? (
-                                    <span className="px-2 py-0.5 rounded-full bg-[#FF7850] text-[#141413] text-[10.5px] font-medium">
-                                      Urgent
-                                    </span>
-                                  ) : call.review_status === 'needs_review' ? (
+                                  <TriageBadge
+                                    level={resolveCallTriageLevel(call)}
+                                    confidence={call.triage_confidence}
+                                    source={call.triage_source}
+                                  />
+                                  {call.review_status === 'needs_review' ? (
                                     <span className="px-2 py-0.5 rounded-full bg-[#CFBD3D]/40 text-[#141413] text-[10.5px] font-medium">
                                       Needs review
                                     </span>

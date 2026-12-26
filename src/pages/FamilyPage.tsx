@@ -13,11 +13,11 @@ import { validateIndiaPhone } from '@/data/schedule';
 import { DashboardNav } from '@/components/dashboard/DashboardNav';
 import { FilledIcon } from '@/components/dashboard/FilledIcon';
 import { ScrollReveal } from '@/components/Reveal';
-import { useAuth } from '@/components/auth/AuthContext';
 import {
   deleteFamilyMember,
   fetchFamilyMembers,
   fetchPrimaryElder,
+  fetchServerStatus,
   formatPhoneDisplay,
   saveFamilyMember,
   toggleFamilyAlertField,
@@ -26,7 +26,6 @@ import {
 } from '@/lib/yaadseDb';
 import {
   getDevicePushState,
-  isVapidConfigured,
   subscribeDeviceForPush,
   unsubscribeDeviceFromPush,
 } from '@/lib/webPushClient';
@@ -116,7 +115,6 @@ function AlertToggle({
 }
 
 export function FamilyPage() {
-  const { user } = useAuth();
   const [elder, setElder] = useState<ElderRecord | null>(null);
   const [members, setMembers] = useState<FamilyMemberRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -124,6 +122,7 @@ export function FamilyPage() {
   const [filter, setFilter] = useState<FamilyFilter>('all');
 
   const [deviceState, setDeviceState] = useState<DeviceNotificationState>(() => getDevicePushState());
+  const [vapidPublicKey, setVapidPublicKey] = useState<string | null>(null);
   const [pushBusy, setPushBusy] = useState(false);
   const [pushMessage, setPushMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -134,13 +133,16 @@ export function FamilyPage() {
   const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
 
   const loadFamily = useCallback(async () => {
-    if (!user) return;
     setLoading(true);
     setErrorMsg('');
     try {
-      const primary = await fetchPrimaryElder(user.id);
+      const [primary, rows, status] = await Promise.all([
+        fetchPrimaryElder(),
+        fetchFamilyMembers(),
+        fetchServerStatus(),
+      ]);
       setElder(primary);
-      const rows = await fetchFamilyMembers(user.id, primary?.id);
+      setVapidPublicKey(status?.vapidConfigured ? status.vapidPublicKey : null);
       setMembers(
         rows.map((r) => ({
           id: r.id,
@@ -158,7 +160,7 @@ export function FamilyPage() {
     } finally {
       setLoading(false);
     }
-  }, [user]);
+  }, []);
 
   useEffect(() => {
     void loadFamily();
@@ -201,7 +203,6 @@ export function FamilyPage() {
 
   const handleSubmitMember = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!user) return;
     if (!elder) {
       setFormError('Set up your elder in Schedule first before adding family members.');
       return;
@@ -223,8 +224,6 @@ export function FamilyPage() {
     try {
       const saved = await saveFamilyMember({
         id: editingId,
-        ownerId: user.id,
-        elderId: elder.id,
         fullName: memberForm.full_name,
         relation: memberForm.relation,
         phoneInput: normalizedPhone,
@@ -251,9 +250,8 @@ export function FamilyPage() {
   };
 
   const handleConfirmRemove = async (id: string) => {
-    if (!user) return;
     try {
-      await deleteFamilyMember(id, user.id);
+      await deleteFamilyMember(id);
       setMembers((prev) => prev.filter((m) => m.id !== id));
       setConfirmRemoveId(null);
       if (editingId === id) closeForm();
@@ -266,13 +264,12 @@ export function FamilyPage() {
     member: FamilyMemberRow,
     field: 'problem_alerts_enabled' | 'no_answer_alerts_enabled'
   ) => {
-    if (!user) return;
     const nextValue = !member[field];
     setMembers((prev) =>
       prev.map((m) => (m.id === member.id ? { ...m, [field]: nextValue } : m))
     );
     try {
-      await toggleFamilyAlertField(member.id, user.id, field, nextValue);
+      await toggleFamilyAlertField(member.id, field, nextValue);
     } catch {
       setMembers((prev) =>
         prev.map((m) => (m.id === member.id ? { ...m, [field]: !nextValue } : m))
@@ -281,11 +278,13 @@ export function FamilyPage() {
   };
 
   const handleEnableDevice = async () => {
-    if (!user) return;
     setPushBusy(true);
     setPushMessage(null);
     try {
-      const res = await subscribeDeviceForPush({ ownerId: user.id, elderId: elder?.id ?? null });
+      const res = await subscribeDeviceForPush({
+        elderId: elder?.id ?? null,
+        vapidPublicKey,
+      });
       setDeviceState(res.state);
       setPushMessage({
         ok: res.ok,
@@ -299,11 +298,10 @@ export function FamilyPage() {
   };
 
   const handleDisableDevice = async () => {
-    if (!user) return;
     setPushBusy(true);
     setPushMessage(null);
     try {
-      await unsubscribeDeviceFromPush(user.id);
+      await unsubscribeDeviceFromPush();
       setDeviceState(getDevicePushState());
       setPushMessage({ ok: true, text: 'Push subscription removed from this device.' });
     } finally {
@@ -315,7 +313,7 @@ export function FamilyPage() {
     setPushBusy(true);
     setPushMessage(null);
     try {
-      const res = await triggerTestPush(elder?.id ?? null);
+      const res = await triggerTestPush();
       setPushMessage({
         ok: res.ok && res.sent > 0,
         text: res.ok
@@ -329,7 +327,7 @@ export function FamilyPage() {
     }
   };
 
-  const vapidReady = isVapidConfigured();
+  const vapidReady = Boolean(vapidPublicKey);
 
   return (
     <div className="dashboard-theme min-h-screen flex flex-col lg:flex-row">
@@ -402,7 +400,7 @@ export function FamilyPage() {
                       </h2>
                       <p className="text-[12px] text-[#5E5B54] mt-0.5 leading-relaxed">
                         Receive real browser alerts for urgent phrases, reported problems, and unanswered calls.
-                        {!vapidReady ? ' Set VITE_VAPID_PUBLIC_KEY to enable subscriptions.' : ''}
+                        {!vapidReady ? ' Add VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY in server/.env to enable subscriptions.' : ''}
                       </p>
                     </div>
                   </div>

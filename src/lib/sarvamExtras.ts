@@ -1,0 +1,305 @@
+// Client helpers for Sarvam Bulbul TTS, Saaras STT, Prism triage display, and Translate.
+// All API calls go to the local Express server (/api/sarvam/*) — zero secrets in the browser.
+
+import { ApiRequestError, apiRequestForm, apiRequestJson } from './apiClient';
+
+export const SUPPORTED_LANGUAGE_MAP = {
+  English: 'en-IN',
+  Hindi: 'hi-IN',
+  Bengali: 'bn-IN',
+  Tamil: 'ta-IN',
+  Telugu: 'te-IN',
+  Marathi: 'mr-IN',
+  Gujarati: 'gu-IN',
+  Kannada: 'kn-IN',
+  Punjabi: 'pa-IN',
+} as const;
+
+export type SupportedLanguageName = keyof typeof SUPPORTED_LANGUAGE_MAP;
+export type TriageLevel = 'normal' | 'follow-up' | 'urgent';
+export type TriageSource = 'prism' | 'keyword_backup' | 'hybrid' | 'none';
+
+export const SUPPORTED_LANGUAGE_NAMES: readonly SupportedLanguageName[] = [
+  'English',
+  'Hindi',
+  'Bengali',
+  'Tamil',
+  'Telugu',
+  'Marathi',
+  'Gujarati',
+  'Kannada',
+  'Punjabi',
+];
+
+const SUMMARY_LANG_STORAGE_KEY = 'yaadse_summary_language';
+
+export function getSavedSummaryLanguage(): SupportedLanguageName {
+  if (typeof window === 'undefined') return 'English';
+  try {
+    const raw = window.localStorage.getItem(SUMMARY_LANG_STORAGE_KEY);
+    if (raw && raw in SUPPORTED_LANGUAGE_MAP) {
+      return raw as SupportedLanguageName;
+    }
+  } catch {
+    // Ignore storage errors (private browsing, etc.)
+  }
+  return 'English';
+}
+
+export function saveSummaryLanguage(language: SupportedLanguageName): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(SUMMARY_LANG_STORAGE_KEY, language);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function getBcp47ForLanguage(language: string): string {
+  if (language in SUPPORTED_LANGUAGE_MAP) {
+    return SUPPORTED_LANGUAGE_MAP[language as SupportedLanguageName];
+  }
+  if (/^[a-z]{2}-IN$/.test(language)) return language;
+  return 'hi-IN';
+}
+
+export function isSarvamEdgeConfigured(): boolean {
+  return true;
+}
+
+/**
+ * Builds a warm, short reminder preview sentence in the elder's chosen language
+ * so Bulbul TTS sounds natural for the family member checking the voice.
+ */
+export function buildReminderPreviewText(params: {
+  elderName?: string;
+  medicineName?: string;
+  note?: string;
+  language: string;
+}): string {
+  const elder = params.elderName?.trim() || 'Amma';
+  const med = params.medicineName?.trim() || 'Vitamin D3';
+  const note = params.note?.trim() ? ` (${params.note.trim()})` : '';
+  const lang = params.language;
+
+  switch (lang) {
+    case 'Hindi':
+      return `नमस्ते ${elder}, आपकी दवा ${med}${note} का समय हो गया है। क्या आपने दवा ले ली?`;
+    case 'Bengali':
+      return `নমস্কার ${elder}, আপনার ${med}${note} ওষুধ খাওয়ার সময় হয়েছে। আপনি কি ওষুধ খেয়েছেন?`;
+    case 'Tamil':
+      return `வணக்கம் ${elder}, உங்கள் ${med}${note} மருந்து எடுத்துக்கொள்ளும் நேரம் ஆகிவிட்டது. மருந்து எடுத்துக்கொண்டீர்களா?`;
+    case 'Telugu':
+      return `నమస్కారం ${elder}, మీ ${med}${note} మందు వేసుకునే సమయం అయింది. మీరు మందు వేసుకున్నారా?`;
+    case 'Marathi':
+      return `नमस्कार ${elder}, तुमचे ${med}${note} औषध घेण्याची वेळ झाली आहे. तुम्ही औषध घेतले का?`;
+    case 'Gujarati':
+      return `નમસ્તે ${elder}, તમારી ${med}${note} દવા લેવાનો સમય થઈ ગયો છે. શું તમે દવા લીધી?`;
+    case 'Kannada':
+      return `ನಮಸ್ಕಾರ ${elder}, ನಿಮ್ಮ ${med}${note} ಔಷಧಿ ತೆಗೆದುಕೊಳ್ಳುವ ಸಮಯವಾಗಿದೆ. ನೀವು ಔಷಧಿ ತೆಗೆದುಕೊಂಡಿದ್ದೀರಾ?`;
+    case 'Punjabi':
+      return `ਸਤ ਸ੍ਰੀ ਅਕਾਲ ${elder}, ਤੁਹਾਡੀ ${med}${note} ਦਵਾਈ ਲੈਣ ਦਾ ਸਮਾਂ ਹੋ ਗਿਆ ਹੈ। ਕੀ ਤੁਸੀਂ ਦਵਾਈ ਲੈ ਲਈ?`;
+    default:
+      return `Hello ${elder}, it is time for your ${med}${note}. Have you taken it?`;
+  }
+}
+
+export function resolveCallTriageLevel(call: {
+  triage_level?: TriageLevel | null;
+  urgent?: boolean;
+  problem?: string | null;
+  review_status?: 'ready' | 'needs_review';
+  call_status?: string;
+}): TriageLevel {
+  if (
+    call.triage_level === 'urgent' ||
+    call.triage_level === 'follow-up' ||
+    call.triage_level === 'normal'
+  ) {
+    return call.urgent ? 'urgent' : call.triage_level;
+  }
+  if (call.urgent) return 'urgent';
+  if (
+    call.problem ||
+    call.review_status === 'needs_review' ||
+    call.call_status === 'no_answer' ||
+    call.call_status === 'busy' ||
+    call.call_status === 'failed'
+  ) {
+    return 'follow-up';
+  }
+  return 'normal';
+}
+
+export type TtsPreviewResult =
+  | {
+      ok: true;
+      audio_base64: string;
+      content_type: string;
+      model: string;
+      speaker: string;
+    }
+  | { ok: false; error: string };
+
+export async function requestTtsPreview(params: {
+  text: string;
+  language: string;
+  signal?: AbortSignal;
+}): Promise<TtsPreviewResult> {
+  try {
+    const data = await apiRequestJson<{
+      ok?: boolean;
+      audio_base64?: string;
+      content_type?: string;
+      model?: string;
+      speaker?: string;
+    }>(
+      '/api/sarvam/tts-preview',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          text: params.text,
+          language: params.language,
+        }),
+        signal: params.signal,
+      },
+      'Could not reach the local server for voice preview. Make sure npm run dev is running.'
+    );
+
+    if (data.ok !== true || typeof data.audio_base64 !== 'string') {
+      return { ok: false, error: 'Could not generate voice preview right now.' };
+    }
+
+    return {
+      ok: true,
+      audio_base64: data.audio_base64,
+      content_type: typeof data.content_type === 'string' ? data.content_type : 'audio/wav',
+      model: typeof data.model === 'string' ? data.model : 'bulbul:v3',
+      speaker: typeof data.speaker === 'string' ? data.speaker : 'shubh',
+    };
+  } catch (err) {
+    if (err instanceof ApiRequestError && err.aborted) {
+      return { ok: false, error: 'Voice preview cancelled.' };
+    }
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Could not generate voice preview right now.',
+    };
+  }
+}
+
+export type SttMedicineResult =
+  | { ok: true; transcript: string; language_code: string | null }
+  | { ok: false; error: string };
+
+export async function transcribeMedicineSpeech(params: {
+  blob: Blob;
+  filename: string;
+  language?: string;
+  signal?: AbortSignal;
+}): Promise<SttMedicineResult> {
+  const formData = new FormData();
+  formData.append('file', params.blob, params.filename);
+  if (params.language) {
+    formData.append('language', getBcp47ForLanguage(params.language));
+  }
+
+  try {
+    const data = await apiRequestForm<{
+      ok?: boolean;
+      transcript?: string;
+      language_code?: string | null;
+    }>(
+      '/api/sarvam/stt-medicine',
+      formData,
+      params.signal,
+      'Could not reach the local server for voice input. Make sure npm run dev is running.'
+    );
+
+    if (data.ok !== true || typeof data.transcript !== 'string' || !data.transcript.trim()) {
+      return {
+        ok: false,
+        error: 'Could not hear the medicine name clearly. Please try again or type it.',
+      };
+    }
+
+    return {
+      ok: true,
+      transcript: data.transcript.trim(),
+      language_code: typeof data.language_code === 'string' ? data.language_code : null,
+    };
+  } catch (err) {
+    if (err instanceof ApiRequestError && err.aborted) {
+      return { ok: false, error: 'Voice transcription cancelled.' };
+    }
+    return {
+      ok: false,
+      error:
+        err instanceof Error
+          ? err.message
+          : 'Could not hear the medicine name clearly. Please try again or type it.',
+    };
+  }
+}
+
+export type TranslateSummaryResult =
+  | {
+      ok: true;
+      translated_text: string;
+      source_language_code: string;
+      target_language_code: string;
+    }
+  | { ok: false; error: string };
+
+export async function translateCallSummary(params: {
+  text: string;
+  targetLanguage: SupportedLanguageName;
+  sourceLanguage?: string;
+  signal?: AbortSignal;
+}): Promise<TranslateSummaryResult> {
+  try {
+    const data = await apiRequestJson<{
+      ok?: boolean;
+      translated_text?: string;
+      source_language_code?: string;
+      target_language_code?: string;
+    }>(
+      '/api/sarvam/translate-summary',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          text: params.text,
+          source_language: params.sourceLanguage
+            ? getBcp47ForLanguage(params.sourceLanguage)
+            : 'auto',
+          target_language: getBcp47ForLanguage(params.targetLanguage),
+        }),
+        signal: params.signal,
+      },
+      'Could not reach the local server for translation. Make sure npm run dev is running.'
+    );
+
+    if (data.ok !== true || typeof data.translated_text !== 'string') {
+      return { ok: false, error: 'Could not translate this summary right now.' };
+    }
+
+    return {
+      ok: true,
+      translated_text: data.translated_text,
+      source_language_code:
+        typeof data.source_language_code === 'string' ? data.source_language_code : 'auto',
+      target_language_code:
+        typeof data.target_language_code === 'string'
+          ? data.target_language_code
+          : getBcp47ForLanguage(params.targetLanguage),
+    };
+  } catch (err) {
+    if (err instanceof ApiRequestError && err.aborted) {
+      return { ok: false, error: 'Translation cancelled.' };
+    }
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Could not translate this summary right now.',
+    };
+  }
+}

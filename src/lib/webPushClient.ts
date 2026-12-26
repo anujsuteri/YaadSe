@@ -1,5 +1,5 @@
-import { getSupabaseClient } from './supabaseClient';
 import type { DeviceNotificationState } from '@/data/family';
+import { apiRequestJson } from './apiClient';
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
@@ -37,13 +37,9 @@ export function getDevicePushState(): DeviceNotificationState {
   return 'default';
 }
 
-export function isVapidConfigured(): boolean {
-  return Boolean(import.meta.env.VITE_VAPID_PUBLIC_KEY?.trim());
-}
-
 export async function subscribeDeviceForPush(params: {
-  ownerId: string;
   elderId?: string | null;
+  vapidPublicKey: string | null;
 }): Promise<{ ok: boolean; state: DeviceNotificationState; error?: string }> {
   const state = getDevicePushState();
   if (state === 'unsupported') {
@@ -54,18 +50,13 @@ export async function subscribeDeviceForPush(params: {
     };
   }
 
-  const vapidPublicKey = import.meta.env.VITE_VAPID_PUBLIC_KEY?.trim();
+  const vapidPublicKey = params.vapidPublicKey?.trim();
   if (!vapidPublicKey) {
     return {
       ok: false,
       state,
-      error: 'VITE_VAPID_PUBLIC_KEY is not configured yet.',
+      error: 'Add VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY to server/.env to enable Web Push.',
     };
-  }
-
-  const client = getSupabaseClient();
-  if (!client) {
-    return { ok: false, state, error: 'Supabase is not configured.' };
   }
 
   const permission = await Notification.requestPermission();
@@ -93,27 +84,28 @@ export async function subscribeDeviceForPush(params: {
     return { ok: false, state: 'default', error: 'Browser did not return valid push keys.' };
   }
 
-  const { error } = await client.from('push_subscriptions').upsert(
-    {
-      owner_id: params.ownerId,
-      elder_id: params.elderId ?? null,
-      endpoint: subscription.endpoint,
-      p256dh,
-      auth,
-      user_agent: navigator.userAgent.slice(0, 200),
-      is_active: true,
-      last_error: null,
-    },
-    { onConflict: 'owner_id,endpoint' }
-  );
-  if (error) {
-    return { ok: false, state: 'allowed', error: error.message };
+  try {
+    await apiRequestJson('/api/push/subscribe', {
+      method: 'POST',
+      body: JSON.stringify({
+        elderId: params.elderId ?? null,
+        endpoint: subscription.endpoint,
+        p256dh,
+        auth,
+        userAgent: navigator.userAgent.slice(0, 200),
+      }),
+    });
+    return { ok: true, state: 'allowed' };
+  } catch (err) {
+    return {
+      ok: false,
+      state: 'allowed',
+      error: err instanceof Error ? err.message : 'Could not save push subscription.',
+    };
   }
-
-  return { ok: true, state: 'allowed' };
 }
 
-export async function unsubscribeDeviceFromPush(ownerId: string): Promise<void> {
+export async function unsubscribeDeviceFromPush(): Promise<void> {
   if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
   const registration = await navigator.serviceWorker.getRegistration('/sw.js');
   const subscription = await registration?.pushManager.getSubscription();
@@ -121,11 +113,8 @@ export async function unsubscribeDeviceFromPush(ownerId: string): Promise<void> 
   const endpoint = subscription.endpoint;
   await subscription.unsubscribe().catch(() => undefined);
 
-  const client = getSupabaseClient();
-  if (!client) return;
-  await client
-    .from('push_subscriptions')
-    .delete()
-    .eq('owner_id', ownerId)
-    .eq('endpoint', endpoint);
+  await apiRequestJson('/api/push/unsubscribe', {
+    method: 'POST',
+    body: JSON.stringify({ endpoint }),
+  }).catch(() => undefined);
 }

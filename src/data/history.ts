@@ -25,6 +25,9 @@ export interface CallHistoryRow {
   language: string;
   attempts: number;
   urgent?: boolean;
+  triage_level?: 'normal' | 'follow-up' | 'urgent' | null;
+  triage_confidence?: number | null;
+  triage_source?: 'prism' | 'keyword_backup' | 'hybrid' | 'none' | null;
   stop_requested?: boolean;
   call_status?: string;
   review_status?: 'ready' | 'needs_review';

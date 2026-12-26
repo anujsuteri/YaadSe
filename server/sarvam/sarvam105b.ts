@@ -1,6 +1,8 @@
-// Shared Sarvam 105B summarization, urgent keyword backup, and stop_requested detection.
+// Local Sarvam 105B summarization, urgent keyword backup, and stop_requested detection.
 // Official API: POST https://api.sarvam.ai/v2/chat/completions (model: "sarvam-105b")
-// Docs: https://docs.sarvam.ai/api-reference-docs/chat/completions-v2
+
+import { sarvamCoreJson } from './client.ts';
+import { getSarvamApiKey } from './config.ts';
 
 export const SARVAM_CHAT_V2_URL = 'https://api.sarvam.ai/v2/chat/completions';
 export const SARVAM_MODEL_ID = 'sarvam-105b';
@@ -251,18 +253,15 @@ export async function summarizeTranscriptWithSarvam105B(params: {
   const { transcript, medicineName, lastProblem } = params;
   const urgentKeywordHit = detectUrgentKeyword(transcript);
   const stopKeywordHit = detectStopRequestKeyword(transcript);
-  const sarvamApiKey = Deno.env.get('SARVAM_API_KEY')?.trim();
+  const apiKey = getSarvamApiKey();
 
   let modelResult: CallSummaryOutput | null = null;
   let lastError: string | null = null;
 
-  if (!sarvamApiKey) {
-    lastError = 'SARVAM_API_KEY secret is not configured.';
+  if (!apiKey) {
+    lastError = 'SARVAM_API_KEY is not configured in Secrets or server/.env.';
   } else {
     for (let attempt = 1; attempt <= 2; attempt++) {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-
       const userContent = [
         medicineName ? `Scheduled medicine: ${medicineName}` : null,
         lastProblem ? `Previous open problem we asked about: ${lastProblem}` : null,
@@ -273,69 +272,59 @@ export async function summarizeTranscriptWithSarvam105B(params: {
         .filter(Boolean)
         .join('\n');
 
-      try {
-        const res = await fetch(SARVAM_CHAT_V2_URL, {
-          method: 'POST',
-          headers: {
-            'api-subscription-key': sarvamApiKey,
-            'Content-Type': 'application/json',
+      const res = await sarvamCoreJson<{
+        choices?: Array<{ message?: { content?: unknown } }>;
+      }>({
+        path: '/v2/chat/completions',
+        method: 'POST',
+        apiKey,
+        timeoutMs: REQUEST_TIMEOUT_MS,
+        body: {
+          model: SARVAM_MODEL_ID,
+          messages: [
+            { role: 'system', content: SYSTEM_PROMPT },
+            { role: 'user', content: userContent },
+          ],
+          temperature: 0.1,
+          max_tokens: 1500,
+          response_format: {
+            type: 'json_schema',
+            json_schema: CALL_SUMMARY_JSON_SCHEMA,
           },
-          body: JSON.stringify({
-            model: SARVAM_MODEL_ID,
-            messages: [
-              { role: 'system', content: SYSTEM_PROMPT },
-              { role: 'user', content: userContent },
-            ],
-            temperature: 0.1,
-            max_tokens: 1500,
-            response_format: {
-              type: 'json_schema',
-              json_schema: CALL_SUMMARY_JSON_SCHEMA,
-            },
-          }),
-          signal: controller.signal,
-        });
+        },
+      });
 
-        if (!res.ok) {
-          lastError = `Sarvam API HTTP ${res.status}`;
-          continue;
-        }
-
-        const payload = (await res.json()) as {
-          choices?: Array<{ message?: { content?: unknown } }>;
-        };
-        const rawContent = payload?.choices?.[0]?.message?.content;
-        if (typeof rawContent !== 'string' || !rawContent.trim()) {
-          lastError = 'Empty message content from Sarvam 105B.';
-          continue;
-        }
-
-        let parsed: unknown;
-        try {
-          parsed = JSON.parse(extractJsonObjectString(rawContent));
-        } catch {
-          lastError = 'Sarvam 105B output was not valid JSON.';
-          continue;
-        }
-
-        const validated = validateSummary(parsed);
-        if (!validated.valid) {
-          lastError = validated.reason;
-          continue;
-        }
-
-        modelResult = validated.data;
-        lastError = null;
-        break;
-      } catch (err) {
-        if (err instanceof DOMException && err.name === 'AbortError') {
-          lastError = 'Sarvam 105B request timed out.';
-        } else {
-          lastError = 'Network error calling Sarvam 105B.';
-        }
-      } finally {
-        clearTimeout(timeout);
+      if (!res.ok) {
+        lastError = res.timedOut
+          ? 'Sarvam 105B request timed out.'
+          : `Sarvam API HTTP ${res.status}: ${res.error}`;
+        if (res.unauthorized) break;
+        continue;
       }
+
+      const rawContent = res.data?.choices?.[0]?.message?.content;
+      if (typeof rawContent !== 'string' || !rawContent.trim()) {
+        lastError = 'Empty message content from Sarvam 105B.';
+        continue;
+      }
+
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(extractJsonObjectString(rawContent));
+      } catch {
+        lastError = 'Sarvam 105B output was not valid JSON.';
+        continue;
+      }
+
+      const validated = validateSummary(parsed);
+      if (!validated.valid) {
+        lastError = validated.reason;
+        continue;
+      }
+
+      modelResult = validated.data;
+      lastError = null;
+      break;
     }
   }
 
