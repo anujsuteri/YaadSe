@@ -4,7 +4,7 @@
 // saved in server/data/yaadse-db.json if environment fields are overwritten by autofill.
 
 import { readDb } from '../store.ts';
-import type { SamvaadVarsTarget } from './samvaadPayload.ts';
+import type { SamvaadVarsTarget } from './samvaad.ts';
 
 export function cleanEnv(name: string): string {
   const raw = process.env[name]?.trim() || '';
@@ -13,6 +13,20 @@ export function cleanEnv(name: string): string {
 
 export function getSarvamApiKey(): string {
   return cleanEnv('SARVAM_API_KEY');
+}
+
+/**
+ * Dedicated key for Sarvam Samvaad (apps.sarvam.ai, X-API-Key header).
+ * Falls back to SARVAM_API_KEY only when SARVAM_SAMVAAD_API_KEY is unset.
+ */
+export function getSamvaadApiKey(): string {
+  return cleanEnv('SARVAM_SAMVAAD_API_KEY') || cleanEnv('SARVAM_API_KEY');
+}
+
+export function getSamvaadApiKeySource(): 'dedicated' | 'fallback' | 'none' {
+  if (cleanEnv('SARVAM_SAMVAAD_API_KEY')) return 'dedicated';
+  if (cleanEnv('SARVAM_API_KEY')) return 'fallback';
+  return 'none';
 }
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -87,7 +101,7 @@ export interface SamvaadConfig {
 export function loadSamvaadConfig():
   | { ok: true; config: SamvaadConfig }
   | { ok: false; missing: string[]; invalid: string[]; reason: string } {
-  const apiKey = getSarvamApiKey();
+  const apiKey = getSamvaadApiKey();
   const scope = getEffectiveSamvaadScope();
   const { orgId, workspaceId, appId, appVersion } = scope;
   const connectionId = cleanEnv('SARVAM_CONNECTION_ID');
@@ -107,7 +121,7 @@ export function loadSamvaadConfig():
   const allowAllPhones = cleanEnv('ALLOW_ALL_PHONE_NUMBERS').toLowerCase() === 'true';
 
   const missing: string[] = [];
-  if (!apiKey) missing.push('SARVAM_API_KEY');
+  if (!apiKey) missing.push('SARVAM_SAMVAAD_API_KEY');
   if (!orgId) missing.push('SARVAM_ORG_ID');
   if (!workspaceId) missing.push('SARVAM_WORKSPACE_ID');
   if (!appId) missing.push('SARVAM_AGENT_APP_ID');
@@ -176,6 +190,8 @@ export function loadSamvaadConfig():
 export interface ApiStatusSnapshot {
   ok: true;
   sarvamKeyConfigured: boolean;
+  samvaadKeyConfigured: boolean;
+  samvaadKeySource: 'dedicated' | 'fallback' | 'none';
   samvaadConfigured: boolean;
   samvaadMissing: string[];
   samvaadInvalid: string[];
@@ -198,6 +214,7 @@ export interface ApiStatusSnapshot {
 export function getApiStatusSnapshot(): ApiStatusSnapshot {
   const samvaad = loadSamvaadConfig();
   const scope = getEffectiveSamvaadScope();
+  const samvaadKeySource = getSamvaadApiKeySource();
   const vapidPublicKey = cleanEnv('VAPID_PUBLIC_KEY');
   const vapidPrivateConfigured = Boolean(cleanEnv('VAPID_PRIVATE_KEY'));
   const allowAllPhones = cleanEnv('ALLOW_ALL_PHONE_NUMBERS').toLowerCase() === 'true';
@@ -206,13 +223,15 @@ export function getApiStatusSnapshot(): ApiStatusSnapshot {
   return {
     ok: true,
     sarvamKeyConfigured: Boolean(getSarvamApiKey()),
+    samvaadKeyConfigured: samvaadKeySource !== 'none',
+    samvaadKeySource,
     samvaadConfigured: samvaad.ok,
     samvaadMissing: samvaad.ok ? [] : samvaad.missing,
     samvaadInvalid: samvaad.ok ? [] : samvaad.invalid,
     samvaadScope: {
-      orgId: scope.orgId || null,
-      workspaceId: scope.workspaceId || null,
-      appId: scope.appId || null,
+      orgId: scope.orgId && !scope.orgId.startsWith('sk_') ? scope.orgId : null,
+      workspaceId: scope.workspaceId && !scope.workspaceId.startsWith('sk_') ? scope.workspaceId : null,
+      appId: scope.appId && !scope.appId.startsWith('sk_') ? scope.appId : null,
       appVersion: scope.appVersion,
       hasLocalOverride: scope.hasLocalOverride,
     },

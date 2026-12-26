@@ -12,7 +12,10 @@ export const SUPPORTED_LANGUAGE_MAP = {
   Marathi: 'mr-IN',
   Gujarati: 'gu-IN',
   Kannada: 'kn-IN',
+  Malayalam: 'ml-IN',
   Punjabi: 'pa-IN',
+  Odia: 'od-IN',
+  Assamese: 'as-IN',
 } as const;
 
 export type SupportedLanguageName = keyof typeof SUPPORTED_LANGUAGE_MAP;
@@ -28,7 +31,10 @@ export const SUPPORTED_LANGUAGE_NAMES: readonly SupportedLanguageName[] = [
   'Marathi',
   'Gujarati',
   'Kannada',
+  'Malayalam',
   'Punjabi',
+  'Odia',
+  'Assamese',
 ];
 
 const SUMMARY_LANG_STORAGE_KEY = 'yaadse_summary_language';
@@ -59,8 +65,32 @@ export function getBcp47ForLanguage(language: string): string {
   if (language in SUPPORTED_LANGUAGE_MAP) {
     return SUPPORTED_LANGUAGE_MAP[language as SupportedLanguageName];
   }
-  if (/^[a-z]{2}-IN$/.test(language)) return language;
+  if (language.toLowerCase() === 'or-in' || language.toLowerCase() === 'oriya') {
+    return 'od-IN';
+  }
+  if (/^[a-z]{2}-IN$/i.test(language)) return language;
   return 'hi-IN';
+}
+
+const BCP47_TO_LANGUAGE_NAME: Record<string, SupportedLanguageName> = {
+  'en-in': 'English',
+  'hi-in': 'Hindi',
+  'bn-in': 'Bengali',
+  'ta-in': 'Tamil',
+  'te-in': 'Telugu',
+  'mr-in': 'Marathi',
+  'gu-in': 'Gujarati',
+  'kn-in': 'Kannada',
+  'ml-in': 'Malayalam',
+  'pa-in': 'Punjabi',
+  'od-in': 'Odia',
+  'or-in': 'Odia',
+  'as-in': 'Assamese',
+};
+
+export function getLanguageNameForBcp47(code: string): string {
+  const normalized = code.trim().toLowerCase();
+  return BCP47_TO_LANGUAGE_NAME[normalized] ?? code;
 }
 
 export function isSarvamEdgeConfigured(): boolean {
@@ -97,8 +127,14 @@ export function buildReminderPreviewText(params: {
       return `નમસ્તે ${elder}, તમારી ${med}${note} દવા લેવાનો સમય થઈ ગયો છે. શું તમે દવા લીધી?`;
     case 'Kannada':
       return `ನಮಸ್ಕಾರ ${elder}, ನಿಮ್ಮ ${med}${note} ಔಷಧಿ ತೆಗೆದುಕೊಳ್ಳುವ ಸಮಯವಾಗಿದೆ. ನೀವು ಔಷಧಿ ತೆಗೆದುಕೊಂಡಿದ್ದೀರಾ?`;
+    case 'Malayalam':
+      return `നമസ്കാരം ${elder}, നിങ്ങളുടെ ${med}${note} മരുന്ന് കഴിക്കാനുള്ള സമയമായി. നിങ്ങൾ മരുന്ന് കഴിച്ചോ?`;
     case 'Punjabi':
       return `ਸਤ ਸ੍ਰੀ ਅਕਾਲ ${elder}, ਤੁਹਾਡੀ ${med}${note} ਦਵਾਈ ਲੈਣ ਦਾ ਸਮਾਂ ਹੋ ਗਿਆ ਹੈ। ਕੀ ਤੁਸੀਂ ਦਵਾਈ ਲੈ ਲਈ?`;
+    case 'Odia':
+      return `ନମସ୍କାର ${elder}, ଆପଣଙ୍କର ${med}${note} ଔଷଧ ଖାଇବାର ସମୟ ହୋଇଗଲା। ଆପଣ ଔଷଧ ଖାଇଲେ କି?`;
+    case 'Assamese':
+      return `নমস্কাৰ ${elder}, আপোনাৰ ${med}${note} দৰৱ খোৱাৰ সময় হৈছে। আপুনি দৰৱ খালে নেকি?`;
     default:
       return `Hello ${elder}, it is time for your ${med}${note}. Have you taken it?`;
   }
@@ -174,8 +210,8 @@ export async function requestTtsPreview(params: {
       ok: true,
       audio_base64: data.audio_base64,
       content_type: typeof data.content_type === 'string' ? data.content_type : 'audio/wav',
-      model: typeof data.model === 'string' ? data.model : 'bulbul:v3',
-      speaker: typeof data.speaker === 'string' ? data.speaker : 'shubh',
+      model: typeof data.model === 'string' ? data.model : 'bulbul:v4-flash',
+      speaker: typeof data.speaker === 'string' ? data.speaker : 'shubh_enhi_ads',
     };
   } catch (err) {
     if (err instanceof ApiRequestError && err.aborted) {

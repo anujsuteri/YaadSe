@@ -177,7 +177,7 @@ export function SarvamStatusPanel() {
             Sarvam &amp; Samvaad API status
           </h2>
           <p className="text-[12px] text-[#5E5B54]">
-            Checks your server-side <code className="text-[11px]">SARVAM_API_KEY</code> and workspace scope without placing a call.
+            Checks separate <code className="text-[11px]">SARVAM_API_KEY</code> (Core APIs) and <code className="text-[11px]">SARVAM_SAMVAAD_API_KEY</code> (Samvaad Voice Agents) without placing a call.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -209,6 +209,16 @@ export function SarvamStatusPanel() {
           <StatusChip
             ok={status.sarvamKeyConfigured}
             label={status.sarvamKeyConfigured ? 'SARVAM_API_KEY set' : 'SARVAM_API_KEY missing'}
+          />
+          <StatusChip
+            ok={status.samvaadKeySource === 'dedicated'}
+            label={
+              status.samvaadKeySource === 'dedicated'
+                ? 'SARVAM_SAMVAAD_API_KEY set'
+                : status.samvaadKeySource === 'fallback'
+                  ? 'Samvaad key: using SARVAM_API_KEY fallback'
+                  : 'SARVAM_SAMVAAD_API_KEY missing'
+            }
           />
           <StatusChip
             ok={status.samvaadConfigured}

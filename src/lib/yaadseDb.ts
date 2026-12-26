@@ -91,6 +91,8 @@ export interface CallDbRecord {
 export interface ServerStatusResponse {
   ok: boolean;
   sarvamKeyConfigured: boolean;
+  samvaadKeyConfigured?: boolean;
+  samvaadKeySource?: 'dedicated' | 'fallback' | 'none';
   samvaadConfigured: boolean;
   samvaadMissing: string[];
   samvaadInvalid?: string[];
@@ -126,6 +128,7 @@ export interface SarvamVerificationReport {
     workspaceId: string | null;
     appId: string | null;
     deploymentCount: number | null;
+    webhookCount?: number | null;
   };
 }
 

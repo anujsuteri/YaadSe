@@ -1,10 +1,12 @@
-// Sarvam Bulbul TTS client via unified Sarvam gateway.
-// Official API: POST https://api.sarvam.ai/text-to-speech
+// Sarvam Bulbul v4 Flash TTS client via unified Sarvam gateway.
+// Official API: POST https://api.sarvam.ai/text-to-speech (model: "bulbul:v4-flash")
 
 import { cleanEnv, getSarvamApiKey } from './config.ts';
 import { sarvamCoreJson } from './client.ts';
 import { normalizeSupportedLanguageCode } from './languages.ts';
 
+export const DEFAULT_TTS_MODEL = 'bulbul:v4-flash';
+export const DEFAULT_V4_SPEAKER = 'shubh_enhi_ads';
 const MAX_TEXT_CHARS = 500;
 
 export async function generateTtsPreview(params: {
@@ -45,24 +47,36 @@ export async function generateTtsPreview(params: {
     return {
       ok: false,
       status: 400,
-      error: 'Unsupported language. Choose one of the 9 supported YaadSe languages.',
+      error: 'Unsupported language. Choose one of the 12 supported YaadSe languages.',
     };
   }
 
-  const model = cleanEnv('SARVAM_TTS_MODEL') || 'bulbul:v3';
-  const speaker = cleanEnv('SARVAM_TTS_SPEAKER') || 'shubh';
+  const model = cleanEnv('SARVAM_TTS_MODEL') || DEFAULT_TTS_MODEL;
+  const configuredSpeaker = cleanEnv('SARVAM_TTS_SPEAKER');
+  const isV4Flash = model === 'bulbul:v4-flash';
+
+  // bulbul:v4-flash uses persona IDs (<name>_<lang>_<style>) and rejects legacy v3 short names
+  // like "shubh". Omit speaker when unset or non-persona so Sarvam uses its official default.
+  const effectiveSpeaker = isV4Flash
+    ? configuredSpeaker && configuredSpeaker.includes('_')
+      ? configuredSpeaker
+      : undefined
+    : configuredSpeaker || 'shubh';
+
+  const body: Record<string, unknown> = {
+    text,
+    language_code: languageCode,
+    model,
+    enable_preprocessing: true,
+    ...(effectiveSpeaker ? { speaker: effectiveSpeaker } : {}),
+  };
 
   const res = await sarvamCoreJson<{ audios?: unknown }>({
     path: '/text-to-speech',
     method: 'POST',
     apiKey,
     timeoutMs: 18000,
-    body: {
-      text,
-      language_code: languageCode,
-      model,
-      speaker,
-    },
+    body,
   });
 
   if (!res.ok) {
@@ -103,7 +117,7 @@ export async function generateTtsPreview(params: {
     audio_base64: audioBase64,
     content_type: 'audio/wav',
     model,
-    speaker,
+    speaker: effectiveSpeaker ?? (isV4Flash ? DEFAULT_V4_SPEAKER : 'shubh'),
     language_code: languageCode,
   };
 }

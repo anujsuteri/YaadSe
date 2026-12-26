@@ -2,6 +2,7 @@ import type { CallRecordRow, MedicineTakenValue } from './callSummaryLogic';
 import type { CallHistoryRow, HistoryDoseStatus } from '@/data/history';
 import type { CallSummaryRow } from '@/data/dashboard';
 import type { CallDbRecord } from './yaadseDb';
+import { getLanguageNameForBcp47 } from './sarvamExtras';
 
 function mapTakenToHistoryStatus(taken: MedicineTakenValue): HistoryDoseStatus {
   if (taken === 'yes') return 'taken';
@@ -80,7 +81,7 @@ export function mapCallRecordToHistoryRow(row: CallRecordRow | CallDbRecord): Ca
     food: row.food ?? 'Not mentioned',
     problem: row.problem,
     duration_label: formatDurationLabel(row.duration_seconds),
-    language: row.language === 'hi-IN' ? 'Hindi' : row.language === 'en-IN' ? 'English' : row.language,
+    language: getLanguageNameForBcp47(row.language),
     attempts: row.attempts,
     urgent: row.urgent,
     triage_level: triageLevel,
@@ -112,7 +113,7 @@ export function mapCallRecordToLatestSummary(row: CallRecordRow | CallDbRecord):
     elder_id: row.elder_id,
     called_at_label: parts.time_label,
     duration_label: formatDurationLabel(row.duration_seconds),
-    language: row.language === 'hi-IN' ? 'Hindi' : row.language === 'en-IN' ? 'English' : row.language,
+    language: getLanguageNameForBcp47(row.language),
     medicine: `${row.medicine_name ?? 'Medicine check-in'} — ${takenText}`,
     mood: row.mood ?? 'Not mentioned',
     food: row.food ?? 'Not mentioned',

@@ -1,7 +1,13 @@
 // Unified Sarvam AI & Samvaad HTTP gateway client.
 // Handles authentication headers, timeouts, structured error extraction, and live diagnostics.
 
-import { getEffectiveSamvaadScope, getSarvamApiKey, loadSamvaadConfig } from './config.ts';
+import {
+  getEffectiveSamvaadScope,
+  getSamvaadApiKey,
+  getSamvaadApiKeySource,
+  getSarvamApiKey,
+  loadSamvaadConfig,
+} from './config.ts';
 
 export const SARVAM_CORE_BASE = 'https://api.sarvam.ai';
 export const SAMVAAD_APPS_BASE = 'https://apps.sarvam.ai';
@@ -176,7 +182,7 @@ export async function samvaadAppsJson<T>(params: {
   timeoutMs?: number;
   apiKey?: string;
 }): Promise<SarvamClientResult<T>> {
-  const apiKey = params.apiKey ?? getSarvamApiKey();
+  const apiKey = params.apiKey ?? getSamvaadApiKey();
   if (!apiKey) {
     return {
       ok: false,
@@ -184,7 +190,7 @@ export async function samvaadAppsJson<T>(params: {
       rateLimited: false,
       unauthorized: true,
       timedOut: false,
-      error: 'SARVAM_API_KEY is not configured.',
+      error: 'SARVAM_SAMVAAD_API_KEY (or SARVAM_API_KEY) is not configured.',
     };
   }
   const headers: Record<string, string> = {
@@ -217,6 +223,7 @@ export interface SarvamVerificationReport {
     workspaceId: string | null;
     appId: string | null;
     deploymentCount: number | null;
+    webhookCount: number | null;
   };
 }
 
@@ -225,58 +232,73 @@ export interface SarvamVerificationReport {
  * 1) Core Sarvam API (`api.sarvam.ai/translate`) verifies `SARVAM_API_KEY`.
  * 2) Samvaad Workspace (`apps.sarvam.ai/api/app-authoring/v1/orgs/:org_id/workspaces/:workspace_id/deployments`)
  *    verifies that `SARVAM_API_KEY` belongs to the configured `SARVAM_ORG_ID` + `SARVAM_WORKSPACE_ID`.
+ * 3) Also checks `GET /api/scheduling/v1/orgs/:org_id/workspaces/:workspace_id/webhooks` for registered webhooks.
  */
 export async function verifySarvamConnections(): Promise<SarvamVerificationReport> {
-  const apiKey = getSarvamApiKey();
+  const coreKey = getSarvamApiKey();
+  const samvaadKey = getSamvaadApiKey();
+  const samvaadKeySource = getSamvaadApiKeySource();
+  const samvaadKeyLabel =
+    samvaadKeySource === 'dedicated'
+      ? 'SARVAM_SAMVAAD_API_KEY'
+      : samvaadKeySource === 'fallback'
+        ? 'SARVAM_API_KEY (fallback)'
+        : 'SARVAM_SAMVAAD_API_KEY';
   const scope = getEffectiveSamvaadScope();
-  const orgId = scope.orgId || null;
-  const workspaceId = scope.workspaceId || null;
-  const appId = scope.appId || null;
+  const orgId = scope.orgId && !scope.orgId.startsWith('sk_') ? scope.orgId : null;
+  const workspaceId =
+    scope.workspaceId && !scope.workspaceId.startsWith('sk_') ? scope.workspaceId : null;
+  const appId = scope.appId && !scope.appId.startsWith('sk_') ? scope.appId : null;
   const checkedAt = new Date().toISOString();
 
-  if (!apiKey) {
+  let coreApi: SarvamVerificationReport['coreApi'];
+  if (!coreKey) {
+    coreApi = {
+      ok: false,
+      status: 503,
+      message: 'SARVAM_API_KEY is missing from Secrets / server/.env.',
+    };
+  } else {
+    const coreRes = await sarvamCoreJson<{ translated_text?: unknown }>({
+      path: '/translate',
+      method: 'POST',
+      body: {
+        input: 'ok',
+        source_language_code: 'en-IN',
+        target_language_code: 'hi-IN',
+        model: 'sarvam-translate:v1',
+      },
+      timeoutMs: 10000,
+      apiKey: coreKey,
+    });
+    coreApi = coreRes.ok
+      ? { ok: true, status: coreRes.status, message: 'SARVAM_API_KEY accepted by api.sarvam.ai.' }
+      : {
+          ok: false,
+          status: coreRes.status,
+          message: coreRes.unauthorized
+            ? `Key rejected by api.sarvam.ai (${coreRes.error}). Check SARVAM_API_KEY.`
+            : `Core API check failed (HTTP ${coreRes.status}: ${coreRes.error}).`,
+        };
+  }
+
+  if (!samvaadKey) {
     return {
       ok: false,
       checkedAt,
-      coreApi: {
-        ok: false,
-        status: 503,
-        message: 'SARVAM_API_KEY is missing from Secrets / server/.env.',
-      },
+      coreApi,
       samvaadWorkspace: {
         ok: false,
         status: 503,
-        message: 'SARVAM_API_KEY is required before checking Samvaad.',
+        message: 'SARVAM_SAMVAAD_API_KEY is missing from Secrets / server/.env.',
         orgId,
         workspaceId,
         appId,
         deploymentCount: null,
+        webhookCount: null,
       },
     };
   }
-
-  const coreRes = await sarvamCoreJson<{ translated_text?: unknown }>({
-    path: '/translate',
-    method: 'POST',
-    body: {
-      input: 'ok',
-      source_language_code: 'en-IN',
-      target_language_code: 'hi-IN',
-      model: 'sarvam-translate:v1',
-    },
-    timeoutMs: 10000,
-    apiKey,
-  });
-
-  const coreApi = coreRes.ok
-    ? { ok: true, status: coreRes.status, message: 'SARVAM_API_KEY accepted by api.sarvam.ai.' }
-    : {
-        ok: false,
-        status: coreRes.status,
-        message: coreRes.unauthorized
-          ? `Key rejected by api.sarvam.ai (${coreRes.error}). Generate a fresh key in Sarvam Dashboard.`
-          : `Core API check failed (HTTP ${coreRes.status}: ${coreRes.error}).`,
-      };
 
   const samvaadCfg = loadSamvaadConfig();
   if (!samvaadCfg.ok) {
@@ -292,6 +314,7 @@ export async function verifySarvamConnections(): Promise<SarvamVerificationRepor
         workspaceId,
         appId,
         deploymentCount: null,
+        webhookCount: null,
       },
     };
   }
@@ -306,7 +329,7 @@ export async function verifySarvamConnections(): Promise<SarvamVerificationRepor
     )}/workspaces/${encodeURIComponent(samvaadCfg.config.workspaceId)}/deployments`,
     method: 'GET',
     timeoutMs: 10000,
-    apiKey,
+    apiKey: samvaadKey,
   });
 
   let samvaadWorkspace: SarvamVerificationReport['samvaadWorkspace'];
@@ -318,26 +341,51 @@ export async function verifySarvamConnections(): Promise<SarvamVerificationRepor
         : Array.isArray(depRes.data.data)
           ? depRes.data.data
           : [];
+
+    const whRes = await samvaadAppsJson<{
+      webhooks?: unknown[];
+      items?: unknown[];
+      data?: unknown[];
+    }>({
+      path: `/api/scheduling/v1/orgs/${encodeURIComponent(
+        samvaadCfg.config.orgId
+      )}/workspaces/${encodeURIComponent(samvaadCfg.config.workspaceId)}/webhooks`,
+      method: 'GET',
+      timeoutMs: 8000,
+      apiKey: samvaadKey,
+    });
+    const webhookList = whRes.ok
+      ? Array.isArray(whRes.data.webhooks)
+        ? whRes.data.webhooks
+        : Array.isArray(whRes.data.items)
+          ? whRes.data.items
+          : Array.isArray(whRes.data.data)
+            ? whRes.data.data
+            : []
+      : null;
+
     samvaadWorkspace = {
       ok: true,
       status: depRes.status,
-      message: `Authorized for org & workspace (${list.length} deployment${list.length === 1 ? '' : 's'} found).`,
+      message: `${samvaadKeyLabel} authorized for org & workspace (${list.length} deployment${list.length === 1 ? '' : 's'}${webhookList ? `, ${webhookList.length} webhook${webhookList.length === 1 ? '' : 's'}` : ''} found).`,
       orgId,
       workspaceId,
       appId,
       deploymentCount: list.length,
+      webhookCount: webhookList ? webhookList.length : null,
     };
   } else {
     samvaadWorkspace = {
       ok: false,
       status: depRes.status,
       message: depRes.unauthorized
-        ? `Key rejected for workspace "${samvaadCfg.config.workspaceId}" in org "${samvaadCfg.config.orgId}" (${depRes.error}). Create the API key inside that workspace.`
+        ? `${samvaadKeyLabel} rejected for workspace "${samvaadCfg.config.workspaceId}" in org "${samvaadCfg.config.orgId}" (${depRes.error}). Add a key created inside that workspace to SARVAM_SAMVAAD_API_KEY.`
         : `Samvaad check failed (HTTP ${depRes.status}: ${depRes.error}).`,
       orgId,
       workspaceId,
       appId,
       deploymentCount: null,
+      webhookCount: null,
     };
   }
 

@@ -47,7 +47,7 @@ export async function translateSummaryText(params: {
     return {
       ok: false,
       status: 400,
-      error: 'Unsupported target language. Choose one of the 9 YaadSe languages.',
+      error: 'Unsupported target language. Choose one of the 12 YaadSe languages.',
     };
   }
 

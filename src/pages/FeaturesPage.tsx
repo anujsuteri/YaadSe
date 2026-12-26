@@ -45,9 +45,9 @@ const CALL_CAPABILITIES: CapabilityItem[] = [
     availability: 'Preview ready',
   },
   {
-    title: '9-language greeting previews',
+    title: '12-language greeting previews',
     description:
-      'Preview warm, clear greetings in English, Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada, and Punjabi.',
+      'Preview warm, clear greetings in English, Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada, Malayalam, Punjabi, Odia, and Assamese.',
     icon: 'chat',
     iconColor: 'text-[#736405]',
     availability: 'Preview ready',

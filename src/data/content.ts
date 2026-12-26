@@ -313,12 +313,36 @@ export const LANGUAGES: LanguageOption[] = [
     meaning: 'Hello, did you take your tablet after breakfast?',
   },
   {
+    id: 'ml',
+    name: 'Malayalam',
+    nativeName: 'മലയാളം',
+    greeting: 'നമസ്കാരം, പ്രഭാതഭക്ഷണത്തിന് ശേഷം രാവിലത്തെ മരുന്ന് കഴിച്ചോ?',
+    transliteration: 'Namaskaram, prabhatabhakshanathinu shesham ravilathe marunnu kazhicho?',
+    meaning: 'Hello, did you take your morning medicine after breakfast?',
+  },
+  {
     id: 'pa',
     name: 'Punjabi',
     nativeName: 'ਪੰਜਾਬੀ',
     greeting: 'ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ, ਕੀ ਤੁਸੀਂ ਨਾਸ਼ਤੇ ਤੋਂ ਬਾਅਦ ਸਵੇਰ ਦੀ ਦਵਾਈ ਲੈ ਲਈ?',
     transliteration: 'Sat Sri Akal, ki tusi naashte ton baad saver di dawai lai lai?',
     meaning: 'Hello, did you take your morning medicine after breakfast?',
+  },
+  {
+    id: 'od',
+    name: 'Odia',
+    nativeName: 'ଓଡ଼ିଆ',
+    greeting: 'ନମସ୍କାର, ଜଳଖିଆ ପରେ ସକାଳର ଔଷଧ ଖାଇଲେ କି?',
+    transliteration: 'Namaskar, jalakhia pare sakalara aushadha khaile ki?',
+    meaning: 'Hello, did you take your morning medicine after breakfast?',
+  },
+  {
+    id: 'as',
+    name: 'Assamese',
+    nativeName: 'অসমীয়া',
+    greeting: 'নমস্কাৰ, ৰাতিপুৱাৰ জলপানৰ পিছত দৰৱ খালে নেকি?',
+    transliteration: 'Nomoskar, ratipuwar jolpanor pisot dorob khale neki?',
+    meaning: 'Hello, did you take your medicine after breakfast?',
   },
 ];
 

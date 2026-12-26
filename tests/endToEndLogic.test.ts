@@ -4,9 +4,7 @@ import {
   detectStopRequestKeyword,
   detectUrgentKeyword,
 } from '../src/lib/callSummaryLogic.ts';
-import {
-  buildSamvaadOutboundPayload,
-} from '../server/sarvam/samvaadPayload.ts';
+import { buildSamvaadOutboundPayload } from '../server/sarvam/samvaad.ts';
 import {
   ALLOWED_BCP47_CODES,
   combineTriageWithKeywordBackup,
@@ -221,13 +219,18 @@ await test('Samvaad outbound payload matches documented schema with metadata_onl
     metadata: { yaadse_call_id: 'call-1' },
   });
 
-  const appCfg = payload.app_config as Record<string, unknown>;
-  const userCfg = payload.user_config as Record<string, unknown>;
-  const whCfg = payload.webhook_config as Record<string, unknown>;
+  const appCfg = payload.app_config as unknown as Record<string, unknown>;
+  const connCfg = appCfg.connection_config as Record<string, unknown>;
+  const userCfg = payload.user_config as unknown as Record<string, unknown>;
+  const whCfg = payload.webhook_config as unknown as Record<string, unknown>;
   assert.equal('agent_variables' in appCfg, false);
   assert.equal('agent_variables' in userCfg, false);
   assert.equal(appCfg.app_id, 'yaadse-app-id');
   assert.equal(appCfg.app_version, 2);
+  assert.equal(connCfg.connection_id, 'conn-123');
+  assert.equal(connCfg.agent_phone_number, '+918000000000');
+  assert.equal('connection_id' in userCfg, false);
+  assert.equal('agent_phone_number' in userCfg, false);
   assert.equal(userCfg.user_phone_number, '+919999988888');
   assert.equal(whCfg.webhook_id, 'wh-123');
   assert.equal('url' in whCfg, false);
@@ -247,12 +250,12 @@ await test('Samvaad outbound payload matches documented schema with metadata_onl
     vars,
     metadata: { yaadse_call_id: 'call-2' },
   });
-  assert.deepEqual(
-    (optInPayload.app_config as Record<string, unknown>).initial_agent_variables,
-    vars
+  assert.deepEqual(optInPayload.app_config.initial_agent_variables, vars);
+  assert.equal(
+    optInPayload.webhook_config?.url,
+    'https://example.trycloudflare.com/api/webhooks/samvaad'
   );
-  assert.equal((optInPayload.webhook_config as Record<string, unknown>).url, 'https://example.trycloudflare.com/api/webhooks/samvaad');
-  assert.equal('webhook_id' in (optInPayload.webhook_config as Record<string, unknown>), false);
+  assert.equal('webhook_id' in (optInPayload.webhook_config ?? {}), false);
 });
 
 await test('Webhook status prefers connectivity_status over completion_status and handles Analytics transcript messages', () => {
@@ -355,10 +358,14 @@ await test('Emergency keyword check always overrides Prism normal/follow-up to u
   assert.equal(fallbackUrgent.triage_source, 'keyword_backup');
 });
 
-await test('Supported language allowlist enforces exactly 9 Indian languages and rejects Spanish', () => {
-  assert.equal(ALLOWED_BCP47_CODES.size, 9);
+await test('Supported language allowlist enforces all 12 Samvaad languages and rejects Spanish', () => {
+  assert.equal(ALLOWED_BCP47_CODES.size, 12);
   assert.equal(normalizeSupportedLanguageCode('Hindi'), 'hi-IN');
   assert.equal(normalizeSupportedLanguageCode('pa-IN'), 'pa-IN');
+  assert.equal(normalizeSupportedLanguageCode('Malayalam'), 'ml-IN');
+  assert.equal(normalizeSupportedLanguageCode('Odia'), 'od-IN');
+  assert.equal(normalizeSupportedLanguageCode('or-IN'), 'od-IN');
+  assert.equal(normalizeSupportedLanguageCode('Assamese'), 'as-IN');
   assert.equal(normalizeSupportedLanguageCode('Spanish'), null);
   assert.equal(normalizeSupportedLanguageCode('es-ES'), null);
 });
