@@ -61,6 +61,84 @@ export function saveSummaryLanguage(language: SupportedLanguageName): void {
   }
 }
 
+export interface BulbulVoiceOption {
+  id: string;
+  label: string;
+  hint: string;
+}
+
+export const BULBUL_V4_VOICES: readonly BulbulVoiceOption[] = [
+  { id: 'shubh_enhi_ads', label: 'Shubh', hint: 'Default · Warm Hinglish' },
+  { id: 'simran_en_customer', label: 'Simran', hint: 'English · Friendly' },
+  { id: 'kavya_hi_conversational', label: 'Kavya', hint: 'Hindi · Conversational' },
+  { id: 'ishita_hi_devotional', label: 'Ishita', hint: 'Hindi · Calm & gentle' },
+  { id: 'aayan_hi_conversational', label: 'Aayan', hint: 'Hindi · Conversational' },
+  { id: 'amit_hi_conversational', label: 'Amit', hint: 'Hindi · Conversational' },
+  { id: 'kabir_hi_conversational', label: 'Kabir', hint: 'Hindi · Conversational' },
+  { id: 'rahul_hi_conversational', label: 'Rahul', hint: 'Hindi · Conversational' },
+  { id: 'sumit_hi_conversational', label: 'Sumit', hint: 'Hindi · Conversational' },
+];
+
+const TTS_SPEAKER_STORAGE_KEY = 'yaadse_tts_speaker';
+
+export function getSavedTtsSpeaker(): string {
+  if (typeof window === 'undefined') return BULBUL_V4_VOICES[0].id;
+  try {
+    const raw = window.localStorage.getItem(TTS_SPEAKER_STORAGE_KEY);
+    if (raw && BULBUL_V4_VOICES.some((v) => v.id === raw)) {
+      return raw;
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return BULBUL_V4_VOICES[0].id;
+}
+
+export function saveTtsSpeaker(speakerId: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(TTS_SPEAKER_STORAGE_KEY, speakerId);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export interface AgentVoiceInfo {
+  source: 'samvaad' | 'env' | 'default';
+  speaker: string;
+  model: string;
+  perLanguageVoices: Record<string, string>;
+  syncedFromAgent: boolean;
+}
+
+export async function fetchAgentVoice(): Promise<AgentVoiceInfo | null> {
+  try {
+    const data = await apiRequestJson<{
+      ok?: boolean;
+      source?: string;
+      speaker?: string;
+      model?: string;
+      perLanguageVoices?: Record<string, string>;
+      syncedFromAgent?: boolean;
+    }>('/api/sarvam/agent-voice');
+    if (data.ok !== true || typeof data.speaker !== 'string') return null;
+    const source: AgentVoiceInfo['source'] =
+      data.source === 'samvaad' || data.source === 'env' ? data.source : 'default';
+    return {
+      source,
+      speaker: data.speaker,
+      model: typeof data.model === 'string' ? data.model : 'bulbul:v4-flash',
+      perLanguageVoices:
+        data.perLanguageVoices && typeof data.perLanguageVoices === 'object'
+          ? data.perLanguageVoices
+          : {},
+      syncedFromAgent: data.syncedFromAgent === true,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export function getBcp47ForLanguage(language: string): string {
   if (language in SUPPORTED_LANGUAGE_MAP) {
     return SUPPORTED_LANGUAGE_MAP[language as SupportedLanguageName];
@@ -180,6 +258,7 @@ export type TtsPreviewResult =
 export async function requestTtsPreview(params: {
   text: string;
   language: string;
+  speaker?: string;
   signal?: AbortSignal;
 }): Promise<TtsPreviewResult> {
   try {
@@ -196,6 +275,7 @@ export async function requestTtsPreview(params: {
         body: JSON.stringify({
           text: params.text,
           language: params.language,
+          ...(params.speaker ? { speaker: params.speaker } : {}),
         }),
         signal: params.signal,
       },

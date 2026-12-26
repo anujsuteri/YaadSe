@@ -67,7 +67,10 @@ export async function subscribeDeviceForPush(params: {
     return { ok: false, state: 'default', error: 'Permission was not granted.' };
   }
 
-  const registration = await navigator.serviceWorker.register('/sw.js');
+  let registration = await navigator.serviceWorker.getRegistration();
+  if (!registration) {
+    registration = await navigator.serviceWorker.register('/sw.js');
+  }
   await navigator.serviceWorker.ready;
 
   let subscription = await registration.pushManager.getSubscription();
@@ -107,7 +110,7 @@ export async function subscribeDeviceForPush(params: {
 
 export async function unsubscribeDeviceFromPush(): Promise<void> {
   if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
-  const registration = await navigator.serviceWorker.getRegistration('/sw.js');
+  const registration = await navigator.serviceWorker.getRegistration();
   const subscription = await registration?.pushManager.getSubscription();
   if (!subscription) return;
   const endpoint = subscription.endpoint;

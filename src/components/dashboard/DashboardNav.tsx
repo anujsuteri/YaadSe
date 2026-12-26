@@ -4,6 +4,7 @@ import { HugeiconsIcon } from '@hugeicons/react';
 import { ArrowLeft01Icon } from '@hugeicons/core-free-icons';
 import { FilledIcon, type FilledIconName } from './FilledIcon';
 import { YaadSeLogo } from '../YaadSeLogo';
+import { PWAInstallButton } from '../PWAInstallButton';
 
 export type DashboardSectionId = 'today' | 'schedule' | 'history' | 'family';
 
@@ -67,7 +68,8 @@ export function DashboardNav({ activeSection, onSelectSection }: DashboardNavPro
           </nav>
         </div>
 
-        <div className="pt-3 border-t border-[#141413]/8 flex flex-col gap-1">
+        <div className="pt-3 border-t border-[#141413]/8 flex flex-col gap-1.5">
+          <PWAInstallButton variant="sidebar" />
           <Link
             to="/"
             className="h-9 px-2.5 rounded-lg inline-flex items-center gap-1.5 text-[12px] font-medium text-[#5E5B54] hover:text-[#141413] hover:bg-[#E2DED4]/75 transition-colors w-full whitespace-nowrap"

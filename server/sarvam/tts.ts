@@ -12,6 +12,7 @@ const MAX_TEXT_CHARS = 500;
 export async function generateTtsPreview(params: {
   text: string;
   language: string;
+  speaker?: string;
 }): Promise<
   | {
       ok: true;
@@ -52,16 +53,18 @@ export async function generateTtsPreview(params: {
   }
 
   const model = cleanEnv('SARVAM_TTS_MODEL') || DEFAULT_TTS_MODEL;
+  const requestedSpeaker = typeof params.speaker === 'string' ? params.speaker.trim() : '';
   const configuredSpeaker = cleanEnv('SARVAM_TTS_SPEAKER');
+  const candidateSpeaker = requestedSpeaker || configuredSpeaker;
   const isV4Flash = model === 'bulbul:v4-flash';
 
   // bulbul:v4-flash uses persona IDs (<name>_<lang>_<style>) and rejects legacy v3 short names
   // like "shubh". Omit speaker when unset or non-persona so Sarvam uses its official default.
   const effectiveSpeaker = isV4Flash
-    ? configuredSpeaker && configuredSpeaker.includes('_')
-      ? configuredSpeaker
+    ? candidateSpeaker && candidateSpeaker.includes('_')
+      ? candidateSpeaker
       : undefined
-    : configuredSpeaker || 'shubh';
+    : candidateSpeaker || 'shubh';
 
   const body: Record<string, unknown> = {
     text,

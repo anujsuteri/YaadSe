@@ -1,7 +1,9 @@
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import multer from 'multer';
 import { scanMedicineImageBuffer } from '../sarvam/vision.ts';
-import { generateTtsPreview } from '../sarvam/tts.ts';
+import { generateTtsPreview, DEFAULT_TTS_MODEL, DEFAULT_V4_SPEAKER } from '../sarvam/tts.ts';
+import { cleanEnv } from '../sarvam/config.ts';
+import { fetchSamvaadAgentVoice } from '../sarvam/samvaad.ts';
 import { transcribeMedicineAudioBuffer } from '../sarvam/stt.ts';
 import { translateSummaryText } from '../sarvam/translate.ts';
 
@@ -36,6 +38,34 @@ function handleSingleUpload(fieldName: string) {
 export function createSarvamRouter(): Router {
   const router = Router();
 
+  router.get('/agent-voice', async (_req, res) => {
+    const envModel = cleanEnv('SARVAM_TTS_MODEL') || DEFAULT_TTS_MODEL;
+    const envSpeaker = cleanEnv('SARVAM_TTS_SPEAKER');
+    const live = await fetchSamvaadAgentVoice().catch(() => ({
+      speaker: null,
+      model: null,
+      perLanguageVoices: {},
+      sourceEndpoint: null,
+    }));
+
+    const speaker = live.speaker || envSpeaker || DEFAULT_V4_SPEAKER;
+    const model = live.model || envModel;
+    const source: 'samvaad' | 'env' | 'default' = live.speaker
+      ? 'samvaad'
+      : envSpeaker
+        ? 'env'
+        : 'default';
+
+    res.json({
+      ok: true,
+      source,
+      speaker,
+      model,
+      perLanguageVoices: live.perLanguageVoices,
+      syncedFromAgent: source === 'samvaad',
+    });
+  });
+
   router.post('/scan-medicine', handleSingleUpload('file'), async (req, res) => {
     if (!req.file?.buffer) {
       res.status(400).json({
@@ -57,7 +87,8 @@ export function createSarvamRouter(): Router {
   router.post('/tts-preview', async (req, res) => {
     const text = typeof req.body?.text === 'string' ? req.body.text : '';
     const language = typeof req.body?.language === 'string' ? req.body.language : 'Hindi';
-    const result = await generateTtsPreview({ text, language });
+    const speaker = typeof req.body?.speaker === 'string' ? req.body.speaker.trim() : undefined;
+    const result = await generateTtsPreview({ text, language, speaker });
     if (!result.ok) {
       res.status(result.status).json(result);
       return;

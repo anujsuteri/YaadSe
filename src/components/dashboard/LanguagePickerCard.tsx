@@ -1,43 +1,72 @@
 import { useEffect, useState } from 'react';
 import { HugeiconsIcon } from '@hugeicons/react';
-import { CheckmarkCircle02Icon, TranslateIcon } from '@hugeicons/core-free-icons';
+import { CheckmarkCircle02Icon, TranslateIcon, VolumeHighIcon } from '@hugeicons/core-free-icons';
 import { LANGUAGES } from '@/data/content';
-import { buildReminderPreviewText } from '@/lib/sarvamExtras';
+import {
+  BULBUL_V4_VOICES,
+  buildReminderPreviewText,
+  getBcp47ForLanguage,
+  type AgentVoiceInfo,
+} from '@/lib/sarvamExtras';
 import { VoicePreviewButton } from '@/components/dashboard/VoicePreviewButton';
 
 interface LanguagePickerCardProps {
   selectedLanguage: string;
+  selectedSpeaker: string;
+  agentVoice?: AgentVoiceInfo | null;
   elderName: string;
   sampleMedicineName: string;
   sampleNote?: string;
   canSaveDirectly: boolean;
   saving: boolean;
+  onSpeakerChange: (speakerId: string) => void;
   onSelectAndSave: (languageName: string) => Promise<void>;
 }
 
 export function LanguagePickerCard({
   selectedLanguage,
+  selectedSpeaker,
+  agentVoice = null,
   elderName,
   sampleMedicineName,
   sampleNote = '',
   canSaveDirectly,
   saving,
+  onSpeakerChange,
   onSelectAndSave,
 }: LanguagePickerCardProps) {
-  const [previewLangName, setPreviewLangName] = useState<string>(selectedLanguage || 'Hindi');
+  const [draftLang, setDraftLang] = useState<string>(selectedLanguage || 'Hindi');
 
   useEffect(() => {
     if (selectedLanguage) {
-      setPreviewLangName(selectedLanguage);
+      setDraftLang(selectedLanguage);
     }
   }, [selectedLanguage]);
 
   const activePreview =
-    LANGUAGES.find((l) => l.name === previewLangName) ??
+    LANGUAGES.find((l) => l.name === draftLang) ??
     LANGUAGES.find((l) => l.name === selectedLanguage) ??
     LANGUAGES[0];
 
+  const langBcp47 = getBcp47ForLanguage(activePreview.name).toLowerCase();
+  const activeAgentSpeaker =
+    agentVoice?.perLanguageVoices?.[langBcp47] || agentVoice?.speaker || null;
+
   const isSelected = activePreview.name === selectedLanguage;
+  const isMatchingAgentVoice = !activeAgentSpeaker || selectedSpeaker === activeAgentSpeaker;
+
+  const voiceOptions = (() => {
+    const base = [...BULBUL_V4_VOICES];
+    if (activeAgentSpeaker && !base.some((v) => v.id === activeAgentSpeaker)) {
+      base.unshift({
+        id: activeAgentSpeaker,
+        label: activeAgentSpeaker,
+        hint: 'Live agent voice',
+      });
+    }
+    return base;
+  })();
+
   const previewText = buildReminderPreviewText({
     elderName: elderName.trim() || 'Amma',
     medicineName: sampleMedicineName.trim() || 'Vitamin D3',
@@ -47,119 +76,132 @@ export function LanguagePickerCard({
 
   return (
     <section
-      aria-label="Preview and choose call language"
-      className="rounded-2xl yaadse-card p-4 sm:p-5 flex flex-col gap-3.5"
+      aria-label="Language and voice selector"
+      className="rounded-2xl yaadse-card p-4 sm:p-5 flex flex-col gap-3"
     >
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5">
-        <div>
-          <h2 className="text-[15.5px] font-medium text-[#141413] inline-flex items-center gap-1.5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="flex flex-col gap-1">
+          <label
+            htmlFor="compact-language-select"
+            className="text-[12px] font-medium text-[#141413] inline-flex items-center gap-1.5"
+          >
             <HugeiconsIcon
               icon={TranslateIcon}
-              size={15}
+              size={12}
               strokeWidth={2}
               aria-hidden="true"
               className="text-[#5E5B54]"
             />
-            <span>Preview &amp; set call language (12)</span>
-          </h2>
-          <p className="text-[12px] text-[#5E5B54]">
-            Tap any language to hear a sample reminder with Bulbul v4 Flash before setting it for calls.
-          </p>
+            <span>Language (12)</span>
+          </label>
+          <select
+            id="compact-language-select"
+            value={activePreview.name}
+            onChange={(e) => setDraftLang(e.target.value)}
+            className="h-9 px-3 rounded-lg yaadse-well text-[13px] text-[#141413]"
+          >
+            {LANGUAGES.map((lang) => (
+              <option key={lang.id} value={lang.name}>
+                {lang.name} ({lang.nativeName})
+              </option>
+            ))}
+          </select>
         </div>
-        <span className="self-start sm:self-center text-[11.5px] font-medium text-[#141413] bg-[#CFBD3D]/24 border border-[#CFBD3D] px-2.5 py-1 rounded-md whitespace-nowrap">
-          Active: {selectedLanguage}
-        </span>
-      </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
-        {LANGUAGES.map((lang) => {
-          const isActiveSaved = lang.name === selectedLanguage;
-          const isViewing = lang.name === activePreview.name;
-          return (
-            <button
-              key={lang.id}
-              type="button"
-              onClick={() => setPreviewLangName(lang.name)}
-              aria-pressed={isViewing}
-              className={`rounded-xl px-3 py-2.5 text-left transition-colors cursor-pointer border flex flex-col gap-0.5 ${
-                isViewing
-                  ? 'bg-[#FFFFFF] border-[#141413] ring-1 ring-[#141413]/15'
-                  : isActiveSaved
-                    ? 'bg-[#CFBD3D]/14 border-[#CFBD3D] hover:bg-[#CFBD3D]/22'
-                    : 'yaadse-well border-transparent hover:border-[#141413]/18'
-              }`}
-            >
-              <span className="flex items-center justify-between gap-1">
-                <span className="text-[12.5px] font-medium text-[#141413] truncate">
-                  {lang.name}
-                </span>
-                {isActiveSaved ? (
-                  <HugeiconsIcon
-                    icon={CheckmarkCircle02Icon}
-                    size={14}
-                    strokeWidth={2}
-                    aria-hidden="true"
-                    className="text-[#3D5B1C] shrink-0"
-                  />
-                ) : null}
-              </span>
-              <span className="text-[12px] text-[#5E5B54] truncate">{lang.nativeName}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="rounded-xl yaadse-well p-3.5 sm:p-4 border border-[#141413]/10 flex flex-col gap-3">
         <div className="flex flex-col gap-1">
-          <p className="text-[11.5px] font-medium text-[#5E5B54]">
-            Sample {activePreview.name} ({activePreview.nativeName}) reminder
-          </p>
-          <p className="text-[14px] text-[#141413] leading-relaxed font-medium">
-            {previewText}
-          </p>
-          <p className="text-[11.5px] text-[#5E5B54] italic">{activePreview.transliteration}</p>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <VoicePreviewButton
-              language={activePreview.name}
-              label={`Hear ${activePreview.name}`}
-              text={previewText}
-            />
-            {isSelected ? (
-              <span className="inline-flex items-center gap-1 text-[12px] font-medium text-[#3D5B1C]">
-                <HugeiconsIcon
-                  icon={CheckmarkCircle02Icon}
-                  size={14}
-                  strokeWidth={2}
-                  aria-hidden="true"
-                />
-                <span>Currently set for calls</span>
-              </span>
-            ) : (
+          <label
+            htmlFor="compact-voice-select"
+            className="text-[12px] font-medium text-[#141413] inline-flex items-center justify-between gap-2"
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <HugeiconsIcon
+                icon={VolumeHighIcon}
+                size={12}
+                strokeWidth={2}
+                aria-hidden="true"
+                className="text-[#5E5B54]"
+              />
+              <span>Voice ({agentVoice?.model || 'bulbul:v4-flash'})</span>
+            </span>
+            {activeAgentSpeaker && !isMatchingAgentVoice ? (
               <button
                 type="button"
-                disabled={saving}
-                onClick={() => void onSelectAndSave(activePreview.name)}
-                className="h-9 px-4 rounded-full yaadse-btn-dark text-[12px] font-medium cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                onClick={() => onSpeakerChange(activeAgentSpeaker)}
+                className="text-[11px] font-medium text-[#141413] underline underline-offset-2 hover:opacity-75 cursor-pointer whitespace-nowrap"
               >
-                {saving
-                  ? 'Saving…'
-                  : canSaveDirectly
-                    ? `Use ${activePreview.name} & save`
-                    : `Use ${activePreview.name}`}
+                Match call voice
               </button>
-            )}
-          </div>
-
-          {activePreview.name === 'Assamese' ? (
-            <p className="text-[11px] text-[#5E5B54]">
-              Note: Assamese voice preview requires `as-IN` beta access from Sarvam.
-            </p>
-          ) : null}
+            ) : null}
+          </label>
+          <select
+            id="compact-voice-select"
+            value={selectedSpeaker}
+            onChange={(e) => onSpeakerChange(e.target.value)}
+            className="h-9 px-3 rounded-lg yaadse-well text-[13px] text-[#141413]"
+          >
+            {voiceOptions.map((voice) => (
+              <option key={voice.id} value={voice.id}>
+                {voice.label} — {voice.hint}
+                {activeAgentSpeaker === voice.id ? ' (Call voice)' : ''}
+              </option>
+            ))}
+          </select>
         </div>
       </div>
+
+      <div className="rounded-xl yaadse-well px-3.5 py-2.5 border border-[#141413]/8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+        <p className="text-[12.5px] text-[#141413] leading-snug min-w-0">
+          {previewText}
+        </p>
+
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <VoicePreviewButton
+            compact
+            language={activePreview.name}
+            speaker={selectedSpeaker}
+            label="Preview"
+            text={previewText}
+          />
+          {isSelected ? (
+            <span className="inline-flex items-center gap-1 text-[11.5px] font-medium text-[#3D5B1C] whitespace-nowrap">
+              <HugeiconsIcon
+                icon={CheckmarkCircle02Icon}
+                size={13}
+                strokeWidth={2}
+                aria-hidden="true"
+              />
+              <span>Saved</span>
+            </span>
+          ) : (
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => void onSelectAndSave(activePreview.name)}
+              className="h-8 px-3 rounded-full yaadse-btn-dark text-[12px] font-medium cursor-pointer disabled:opacity-60 whitespace-nowrap"
+            >
+              {saving ? 'Saving…' : canSaveDirectly ? 'Set & save' : 'Set language'}
+            </button>
+          )}
+        </div>
+      </div>
+
+      <p className="text-[11px] text-[#5E5B54] leading-snug">
+        {agentVoice?.syncedFromAgent ? (
+          <>
+            Synced with live Samvaad call voice (<strong>{activeAgentSpeaker}</strong>). To change the voice on actual phone calls, update it in Sarvam Indus (Settings → Speakers &amp; voice).
+          </>
+        ) : (
+          <>
+            Live call voice comes from your Samvaad agent in Sarvam Indus (Settings → Speakers &amp; voice). Preview voices here; set <code className="font-mono text-[10.5px]">SARVAM_TTS_SPEAKER</code> to match your agent&apos;s speaker ID.
+          </>
+        )}
+      </p>
+
+      {activePreview.name === 'Assamese' ? (
+        <p className="text-[11px] text-[#5E5B54]">
+          Note: Assamese voice preview requires <code className="font-mono text-[10.5px]">as-IN</code> beta access from Sarvam.
+        </p>
+      ) : null}
     </section>
   );
 }

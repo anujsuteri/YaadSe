@@ -383,3 +383,116 @@ export async function listSamvaadWebhooks(params: {
           : [];
   return { ok: true, webhooks: list as Record<string, unknown>[] };
 }
+
+export interface SamvaadAgentVoiceInfo {
+  speaker: string | null;
+  model: string | null;
+  perLanguageVoices: Record<string, string>;
+  sourceEndpoint: string | null;
+}
+
+function extractVoiceFieldsDeep(
+  input: unknown,
+  found: {
+    speaker: string | null;
+    model: string | null;
+    perLanguageVoices: Record<string, string>;
+  },
+  depth = 0
+): void {
+  if (!input || typeof input !== 'object' || depth > 8) return;
+  if (Array.isArray(input)) {
+    for (const item of input) extractVoiceFieldsDeep(item, found, depth + 1);
+    return;
+  }
+  const obj = input as Record<string, unknown>;
+  for (const [rawKey, val] of Object.entries(obj)) {
+    const k = rawKey.toLowerCase();
+    // Never touch secret/prompt/key fields
+    if (/key|secret|token|password|prompt|instruction/.test(k)) continue;
+
+    if (typeof val === 'string' && val.trim()) {
+      const v = val.trim();
+      if (
+        !found.speaker &&
+        /^(speaker|speaker_id|voice|voice_id|tts_speaker|default_speaker|default_voice|bulbul_speaker)$/.test(k) &&
+        /^[a-z0-9_-]{2,64}$/i.test(v)
+      ) {
+        found.speaker = v;
+      }
+      if (
+        !found.model &&
+        /^(tts_model|voice_model|speech_model)$/.test(k) &&
+        /bulbul/i.test(v)
+      ) {
+        found.model = v;
+      }
+      if (
+        !found.model &&
+        k === 'model' &&
+        /bulbul/i.test(v)
+      ) {
+        found.model = v;
+      }
+    } else if (val && typeof val === 'object') {
+      if (/per_language|language_voice|voice_map|speaker_map/.test(k) && !Array.isArray(val)) {
+        for (const [langCode, speakerVal] of Object.entries(val as Record<string, unknown>)) {
+          if (typeof speakerVal === 'string' && /^[a-z0-9_-]{2,64}$/i.test(speakerVal.trim())) {
+            found.perLanguageVoices[langCode.toLowerCase()] = speakerVal.trim();
+          }
+        }
+      }
+      extractVoiceFieldsDeep(val, found, depth + 1);
+    }
+  }
+}
+
+export async function fetchSamvaadAgentVoice(): Promise<SamvaadAgentVoiceInfo> {
+  const empty: SamvaadAgentVoiceInfo = {
+    speaker: null,
+    model: null,
+    perLanguageVoices: {},
+    sourceEndpoint: null,
+  };
+
+  const loaded = loadSamvaadConfig();
+  if (!loaded.ok) return empty;
+  const { apiKey, orgId, workspaceId, appId, appVersion } = loaded.config;
+  if (!apiKey || !orgId || !workspaceId || !appId) return empty;
+
+  const candidates = [
+    `/api/app-authoring/v1/orgs/${encodeURIComponent(orgId)}/workspaces/${encodeURIComponent(workspaceId)}/apps/${encodeURIComponent(appId)}/versions/${encodeURIComponent(String(appVersion))}`,
+    `/api/app-authoring/v1/orgs/${encodeURIComponent(orgId)}/workspaces/${encodeURIComponent(workspaceId)}/apps/${encodeURIComponent(appId)}`,
+    `/api/app-authoring/v1/orgs/${encodeURIComponent(orgId)}/workspaces/${encodeURIComponent(workspaceId)}/deployments`,
+  ];
+
+  for (const candidatePath of candidates) {
+    const res = await samvaadAppsJson<unknown>({
+      path: candidatePath,
+      method: 'GET',
+      apiKey,
+      timeoutMs: 6000,
+    });
+    if (!res.ok) continue;
+
+    const extracted = {
+      speaker: null as string | null,
+      model: null as string | null,
+      perLanguageVoices: {} as Record<string, string>,
+    };
+    extractVoiceFieldsDeep(res.data, extracted);
+    if (extracted.speaker || Object.keys(extracted.perLanguageVoices).length > 0) {
+      return {
+        ...extracted,
+        sourceEndpoint: candidatePath.includes('/deployments')
+          ? 'deployments'
+          : candidatePath.includes('/versions/')
+            ? 'app_version'
+            : 'app',
+      };
+    }
+  }
+
+  return empty;
+}
+

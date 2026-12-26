@@ -21,7 +21,13 @@ import { MedicineVoiceBox } from '@/components/dashboard/MedicineVoiceBox';
 import { VoicePreviewButton } from '@/components/dashboard/VoicePreviewButton';
 import { LanguagePickerCard } from '@/components/dashboard/LanguagePickerCard';
 import { SarvamStatusPanel } from '@/components/dashboard/SarvamStatusPanel';
-import { buildReminderPreviewText } from '@/lib/sarvamExtras';
+import {
+  buildReminderPreviewText,
+  fetchAgentVoice,
+  getSavedTtsSpeaker,
+  saveTtsSpeaker,
+  type AgentVoiceInfo,
+} from '@/lib/sarvamExtras';
 import { ScrollReveal } from '@/components/Reveal';
 import {
   clearSchedule,
@@ -55,6 +61,8 @@ export function SchedulePage() {
   const [childName, setChildName] = useState('');
   const [elderPhone, setElderPhone] = useState('');
   const [language, setLanguage] = useState('Hindi');
+  const [speaker, setSpeaker] = useState<string>(() => getSavedTtsSpeaker());
+  const [agentVoice, setAgentVoice] = useState<AgentVoiceInfo | null>(null);
   const [consentGiven, setConsentGiven] = useState(false);
   const [consentNote, setConsentNote] = useState('');
   const [callsPaused, setCallsPaused] = useState(false);
@@ -118,6 +126,19 @@ export function SchedulePage() {
 
   useEffect(() => {
     void loadSchedule();
+    let cancelled = false;
+    void fetchAgentVoice().then((info) => {
+      if (cancelled || !info) return;
+      setAgentVoice(info);
+      // When the live Samvaad agent exposes its call voice (or env override is set),
+      // default previews to that exact voice so previews match real calls.
+      if (info.syncedFromAgent || info.source === 'env') {
+        setSpeaker(info.speaker);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [loadSchedule]);
 
   const totalCalls = countDailyCalls(medicines);
@@ -537,6 +558,7 @@ export function SchedulePage() {
                     <VoicePreviewButton
                       compact
                       language={language}
+                      speaker={speaker}
                       label="Preview voice"
                       text={buildReminderPreviewText({
                         elderName: elder?.display_name || elderName.trim() || 'Amma',
@@ -578,15 +600,21 @@ export function SchedulePage() {
                 </section>
               </ScrollReveal>
 
-              {/* Interactive 12-Language Preview & Quick Selector */}
+              {/* Compact Language & Voice Dropdowns */}
               <ScrollReveal y={14} delay={0.05}>
                 <LanguagePickerCard
                   selectedLanguage={language}
+                  selectedSpeaker={speaker}
+                  agentVoice={agentVoice}
                   elderName={elder?.display_name || elderName}
                   sampleMedicineName={medicines[0]?.medicine_name || 'Vitamin D3'}
                   sampleNote={medicines[0]?.note || ''}
                   canSaveDirectly={Boolean(elder)}
                   saving={saveStatus === 'saving'}
+                  onSpeakerChange={(nextSpeaker) => {
+                    setSpeaker(nextSpeaker);
+                    saveTtsSpeaker(nextSpeaker);
+                  }}
                   onSelectAndSave={handleSelectAndSaveLanguage}
                 />
               </ScrollReveal>
@@ -755,6 +783,7 @@ export function SchedulePage() {
                       </button>
                       <VoicePreviewButton
                         language={language}
+                        speaker={speaker}
                         label="Voice preview"
                         text={buildReminderPreviewText({
                           elderName: elder?.display_name || elderName.trim() || 'Amma',
@@ -817,6 +846,7 @@ export function SchedulePage() {
                                 <VoicePreviewButton
                                   compact
                                   language={language}
+                                  speaker={speaker}
                                   label="Preview"
                                   text={buildReminderPreviewText({
                                     elderName: elder?.display_name || elderName.trim() || 'Amma',

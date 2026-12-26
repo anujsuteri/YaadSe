@@ -6,6 +6,7 @@ import { requestTtsPreview } from '@/lib/sarvamExtras';
 interface VoicePreviewButtonProps {
   text: string;
   language: string;
+  speaker?: string;
   label?: string;
   compact?: boolean;
 }
@@ -13,6 +14,7 @@ interface VoicePreviewButtonProps {
 export function VoicePreviewButton({
   text,
   language,
+  speaker,
   label = 'Voice preview',
   compact = false,
 }: VoicePreviewButtonProps) {
@@ -45,7 +47,7 @@ export function VoicePreviewButton({
     }
     setErrorMsg('');
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [text, language]);
+  }, [text, language, speaker]);
 
   const handleClick = async () => {
     if (status === 'playing' || status === 'loading') {
@@ -67,6 +69,7 @@ export function VoicePreviewButton({
     const result = await requestTtsPreview({
       text: cleanText,
       language,
+      speaker,
       signal: controller.signal,
     });
 

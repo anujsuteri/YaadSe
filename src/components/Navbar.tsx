@@ -5,6 +5,7 @@ import { HugeiconsIcon } from '@hugeicons/react';
 import { Menu01Icon, Cancel01Icon } from '@hugeicons/core-free-icons';
 import { NAV_ITEMS } from '../data/content';
 import { YaadSeLogo } from './YaadSeLogo';
+import { PWAInstallButton } from './PWAInstallButton';
 import { YAADSE_EASE } from './Reveal';
 
 interface NavbarProps {
@@ -86,6 +87,7 @@ export function Navbar({ onOpenReminder }: NavbarProps) {
         </nav>
 
         <div className="flex items-center gap-2 shrink-0">
+          <PWAInstallButton variant="header" />
           <motion.button
             type="button"
             whileHover={{ y: -0.5 }}
@@ -153,6 +155,7 @@ export function Navbar({ onOpenReminder }: NavbarProps) {
                   </a>
                 );
               })}
+              <PWAInstallButton variant="menu" />
               <Link
                 to="/privacy"
                 onClick={handleClose}
