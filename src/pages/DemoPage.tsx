@@ -4,7 +4,6 @@ import { HugeiconsIcon } from '@hugeicons/react';
 import {
   ArrowRight01Icon,
   Call02Icon,
-  Download04Icon,
   PauseIcon,
   PlayIcon,
 } from '@hugeicons/core-free-icons';
@@ -203,30 +202,6 @@ export function DemoPage() {
                 />
 
                 <div className="relative z-10 rounded-xl sm:rounded-2xl bg-[#FFFFFF] border border-[#141413]/10 shadow-[0_24px_54px_-24px_rgba(20,20,19,0.3)] overflow-hidden">
-                  {/* Editorial window bar */}
-                  <div className="px-3.5 py-2.5 bg-[#F8F6F1] border-b border-[#141413]/8 flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className="inline-flex items-center gap-1" aria-hidden="true">
-                        <span className="w-2.5 h-2.5 rounded-full bg-[#FF7850]" />
-                        <span className="w-2.5 h-2.5 rounded-full bg-[#FFAA55]" />
-                        <span className="w-2.5 h-2.5 rounded-full bg-[#83BEF8]" />
-                      </span>
-                      <span className="text-[12px] font-medium text-[#141413] ml-1">
-                        YaadSe Launch Walkthrough
-                      </span>
-                    </div>
-
-                    <a
-                      href={DEMO_VIDEO_SRC}
-                      download="yaadse-demo.mp4"
-                      onClick={() => haptic.light()}
-                      className="inline-flex items-center gap-1 text-[11.5px] font-medium text-[#5E5B54] hover:text-[#141413] transition-colors"
-                    >
-                      <HugeiconsIcon icon={Download04Icon} size={13} strokeWidth={2} aria-hidden="true" />
-                      <span>Download MP4</span>
-                    </a>
-                  </div>
-
                   {/* Embedded video */}
                   <div className="bg-[#141413]">
                     <video
