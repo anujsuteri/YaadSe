@@ -56,10 +56,10 @@
 
 ## Demo Video
 
-Watch the **39-second walkthrough** inside the interactive [`/demo`](src/pages/DemoPage.tsx) page (`http://localhost:3000/demo`) or directly below from [`public/assets/aistudio/yaadse-launch_0ed6273a.mp4`](./public/assets/aistudio/yaadse-launch_0ed6273a.mp4):
+Watch the **39-second walkthrough** inside the interactive [`/demo`](src/pages/DemoPage.tsx) page (`http://localhost:3000/demo`) or directly below from [`public/assets/yaadse-demo.mp4`](./public/assets/yaadse-demo.mp4):
 
-<video src="./public/assets/aistudio/yaadse-launch_0ed6273a.mp4" controls playsinline width="100%">
-  <p>Your Markdown viewer does not render inline HTML5 video — <a href="./public/assets/aistudio/yaadse-launch_0ed6273a.mp4">watch or download the 39s MP4 demo here</a>.</p>
+<video src="./public/assets/yaadse-demo.mp4" controls playsinline width="100%">
+  <p>Your Markdown viewer does not render inline HTML5 video — <a href="./public/assets/yaadse-demo.mp4">watch or download the 39s MP4 demo here</a>.</p>
 </video>
 
 | Timestamp | Moment | What Happens |
@@ -176,7 +176,7 @@ npm install
 cp server/.env.example server/.env
 ```
 
-Fill in your credentials inside `server/.env` (or AI Studio Secrets — never prefix secret keys with `VITE_`).
+Fill in your credentials inside `server/.env` (or your hosting environment secrets — never prefix secret keys with `VITE_`).
 
 <details>
 <summary><strong>Required &amp; optional environment variables</strong></summary>

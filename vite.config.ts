@@ -89,7 +89,7 @@ export default defineConfig(() => {
         },
         injectManifest: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
-          globIgnores: ['**/assets/aistudio/**'],
+          globIgnores: ['**/*.mp4'],
           maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         },
         devOptions: {

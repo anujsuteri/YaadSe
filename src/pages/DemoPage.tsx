@@ -15,7 +15,7 @@ import { FilledIcon, type FilledIconName } from '../components/dashboard/FilledI
 import { ScrollReveal, StaggerGroup, StaggerItem } from '../components/Reveal';
 import { haptic } from '../lib/haptics';
 
-const DEMO_VIDEO_SRC = '/assets/aistudio/yaadse-launch_0ed6273a.mp4';
+const DEMO_VIDEO_SRC = '/assets/yaadse-demo.mp4';
 
 interface VideoChapter {
   id: string;
