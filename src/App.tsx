@@ -4,10 +4,10 @@
  */
 
 import { useEffect, useState } from 'react';
-import { BrowserRouter, Route, Routes, Navigate, useLocation } from 'react-router-dom';
+import { BrowserRouter, Link, Route, Routes, Navigate, useLocation } from 'react-router-dom';
 import { MotionConfig, motion } from 'motion/react';
 import { HugeiconsIcon } from '@hugeicons/react';
-import { Call02Icon, TelephoneIcon } from '@hugeicons/core-free-icons';
+import { Call02Icon, PlayIcon, TelephoneIcon } from '@hugeicons/core-free-icons';
 import { Navbar } from './components/Navbar';
 import { CallDemoCard } from './components/CallDemoCard';
 import { Sticker } from './components/Sticker';
@@ -29,6 +29,7 @@ import { HistoryPage } from './pages/HistoryPage';
 import { FamilyPage } from './pages/FamilyPage';
 import { FeaturesPage } from './pages/FeaturesPage';
 import { HowItWorksPage } from './pages/HowItWorksPage';
+import { DemoPage } from './pages/DemoPage';
 import { PrivacyPage } from './pages/PrivacyPage';
 import { TermsPage } from './pages/TermsPage';
 
@@ -160,7 +161,7 @@ function HomePage() {
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.48, delay: 0.16, ease: YAADSE_EASE }}
-                className="mt-5 flex items-center justify-center gap-2.5"
+                className="mt-5 flex flex-wrap items-center justify-center gap-2.5"
               >
                 <motion.button
                   type="button"
@@ -172,6 +173,13 @@ function HomePage() {
                   <HugeiconsIcon icon={Call02Icon} size={13} strokeWidth={2} aria-hidden="true" />
                   <span>Set a reminder</span>
                 </motion.button>
+                <Link
+                  to="/demo"
+                  className="min-h-[38px] px-4 rounded-full yaadse-btn-soft text-[12.5px] font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+                >
+                  <HugeiconsIcon icon={PlayIcon} size={13} strokeWidth={2} aria-hidden="true" />
+                  <span>Watch demo</span>
+                </Link>
               </motion.div>
             </div>
 
@@ -225,6 +233,7 @@ export default function App() {
           <Route path="/" element={<HomePage />} />
           <Route path="/features" element={<FeaturesPage />} />
           <Route path="/how-it-works" element={<HowItWorksPage />} />
+          <Route path="/demo" element={<DemoPage />} />
           <Route path="/privacy" element={<PrivacyPage />} />
           <Route path="/terms" element={<TermsPage />} />
           <Route path="/tos" element={<Navigate to="/terms" replace />} />

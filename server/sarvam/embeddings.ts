@@ -1,4 +1,4 @@
-// Sarvam EmbeddingGemma 2 client via unified Sarvam gateway.
+// Sarvam Token Factory (EmbeddingGemma 2) client.
 // Official API: POST https://api.sarvam.ai/v2/embeddings (model: "embeddinggemma-2")
 //
 // Required EmbeddingGemma 2 task prefixes (verified per docs.sarvam.ai):
@@ -7,10 +7,10 @@
 // - Problem similarity: "task: sentence similarity | query: <text>"
 
 import crypto from 'node:crypto';
-import { sarvamCoreJson } from './client.ts';
 import { cleanEnv, getSarvamApiKey } from './config.ts';
 
 export const DEFAULT_EMBEDDINGS_MODEL = 'embeddinggemma-2';
+export const SARVAM_EMBEDDINGS_ENDPOINT = 'https://api.sarvam.ai/v2/embeddings';
 const EMBEDDINGS_TIMEOUT_MS = 18000;
 const MAX_INPUT_CHARS = 4000;
 
@@ -88,37 +88,80 @@ export async function createEmbeddings(params: {
     };
   }
 
-  const model = params.model?.trim() || cleanEnv('SARVAM_EMBEDDINGS_MODEL') || DEFAULT_EMBEDDINGS_MODEL;
+  const overrideModel = params.model?.trim() || cleanEnv('SARVAM_EMBEDDINGS_MODEL');
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), EMBEDDINGS_TIMEOUT_MS);
 
-  const res = await sarvamCoreJson<{
+  let status = 502;
+  let rawText = '';
+  let parsed: {
     model?: unknown;
     data?: Array<{ index?: unknown; embedding?: unknown }>;
-  }>({
-    path: '/v2/embeddings',
-    method: 'POST',
-    apiKey,
-    timeoutMs: EMBEDDINGS_TIMEOUT_MS,
-    body: {
-      model,
-      input: cleanInputs.length === 1 ? cleanInputs[0] : cleanInputs,
-    },
-  });
+    detail?: unknown;
+    message?: unknown;
+    error?: { message?: unknown };
+  } = {};
 
-  if (!res.ok) {
+  try {
+    // Sarvam Token Factory (EmbeddingGemma 2)
+    const response = await fetch('https://api.sarvam.ai/v2/embeddings', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'api-subscription-key': apiKey,
+      },
+      body: JSON.stringify({
+        ...(overrideModel && overrideModel !== 'embeddinggemma-2'
+          ? { model: overrideModel }
+          : { model: 'embeddinggemma-2' }),
+        input: cleanInputs.length === 1 ? cleanInputs[0] : cleanInputs,
+      }),
+      signal: controller.signal,
+    });
+
+    status = response.status;
+    rawText = await response.text();
+    try {
+      parsed = rawText ? (JSON.parse(rawText) as typeof parsed) : {};
+    } catch {
+      parsed = {};
+    }
+
+    if (!response.ok) {
+      const errDetail =
+        (typeof parsed.error?.message === 'string' && parsed.error.message) ||
+        (typeof parsed.detail === 'string' && parsed.detail) ||
+        (typeof parsed.message === 'string' && parsed.message) ||
+        rawText.slice(0, 300) ||
+        `HTTP ${status}`;
+      const unauthorized = status === 401 || status === 403;
+      return {
+        ok: false,
+        status,
+        isNotFound: status === 404,
+        error:
+          status === 404
+            ? `Sarvam Token Factory (EmbeddingGemma 2) POST /v2/embeddings returned HTTP 404 (${errDetail}).`
+            : unauthorized
+              ? `Sarvam Token Factory (EmbeddingGemma 2) rejected SARVAM_API_KEY (${errDetail}).`
+              : `Sarvam Token Factory (EmbeddingGemma 2) error (HTTP ${status}): ${errDetail}`,
+      };
+    }
+  } catch (err) {
+    const timedOut = err instanceof Error && err.name === 'AbortError';
     return {
       ok: false,
-      status: res.status,
-      isNotFound: res.status === 404,
-      error:
-        res.status === 404
-          ? `Sarvam Embeddings endpoint POST /v2/embeddings returned HTTP 404 (${res.error}).`
-          : res.unauthorized
-            ? `Sarvam Embeddings rejected SARVAM_API_KEY (${res.error}).`
-            : `Sarvam Embeddings error (HTTP ${res.status}): ${res.error}`,
+      status: timedOut ? 504 : 502,
+      isNotFound: false,
+      error: timedOut
+        ? 'Sarvam Token Factory (EmbeddingGemma 2) request timed out.'
+        : 'Network error reaching https://api.sarvam.ai/v2/embeddings.',
     };
+  } finally {
+    clearTimeout(timeout);
   }
 
-  const rawData = Array.isArray(res.data?.data) ? res.data.data : [];
+  const rawData = Array.isArray(parsed.data) ? parsed.data : [];
   if (rawData.length === 0) {
     return {
       ok: false,
@@ -160,7 +203,7 @@ export async function createEmbeddings(params: {
 
   return {
     ok: true,
-    model: typeof res.data?.model === 'string' ? res.data.model : model,
+    model: typeof parsed.model === 'string' ? parsed.model : 'embeddinggemma-2',
     vectors,
   };
 }

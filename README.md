@@ -23,6 +23,7 @@
 
 <p>
   <a href="#overview">Overview</a> •
+  <a href="#demo-video">Demo</a> •
   <a href="#how-it-works">How It Works</a> •
   <a href="#sarvam-ai-stack">Sarvam Stack</a> •
   <a href="#semantic-history--problem-recurrence">Semantic History</a> •
@@ -53,6 +54,23 @@
 
 ---
 
+## Demo Video
+
+Watch the **39-second walkthrough** inside the interactive [`/demo`](src/pages/DemoPage.tsx) page (`http://localhost:3000/demo`) or directly below from [`public/assets/aistudio/yaadse-launch_0ed6273a.mp4`](./public/assets/aistudio/yaadse-launch_0ed6273a.mp4):
+
+<video src="./public/assets/aistudio/yaadse-launch_0ed6273a.mp4" controls playsinline width="100%">
+  <p>Your Markdown viewer does not render inline HTML5 video — <a href="./public/assets/aistudio/yaadse-launch_0ed6273a.mp4">watch or download the 39s MP4 demo here</a>.</p>
+</video>
+
+| Timestamp | Moment | What Happens |
+| :---: | :--- | :--- |
+| **0:00** | **8:00 AM reminder** | Amma's tablet is due while you're in a meeting — YaadSe calls her landline instead. |
+| **0:08** | **Calm voice check-in** | Confirms morning Amlodipine 5 mg after breakfast and logs how she feels (`Rested`). |
+| **0:24** | **Daily family summary** | Logs `Taken`, `Not taken`, and `No answer`, surfacing **"Call Amma"** with the exact reason. |
+| **0:33** | **Every call that matters** | Handles routine reminders while bringing family together when it counts. |
+
+---
+
 ## How It Works
 
 ```mermaid
@@ -79,7 +97,7 @@ All Sarvam credentials stay strictly on the server (`/server/sarvam/`). Zero key
 | **Sarvam Samvaad** | Outbound phone calls, transcripts, deployments &amp; webhooks | `POST /api/outbounds/.../outbounds` (`X-API-Key`) | [`samvaad.ts`](server/sarvam/samvaad.ts) |
 | **Sarvam 105B** | Strict JSON extraction (taken/mood/food/problem) + urgent/stop guards | `POST /v2/chat/completions` (`sarvam-105b`) | [`sarvam105b.ts`](server/sarvam/sarvam105b.ts) |
 | **Prism Decisions** | Calibrated triage (`normal` / `follow-up` / `urgent`) with probabilities | `POST /v2/systemone` (`sarvam-prism`) | [`prism.ts`](server/sarvam/prism.ts) |
-| **EmbeddingGemma 2** | Cross-lingual Hindi/English History search &amp; recurring problem detection | `POST /v2/embeddings` (`embeddinggemma-2`) | [`embeddings.ts`](server/sarvam/embeddings.ts) |
+| **Sarvam Token Factory (EmbeddingGemma 2)** | Cross-lingual Hindi/English History search &amp; recurring problem detection | `POST https://api.sarvam.ai/v2/embeddings` (`embeddinggemma-2`) | [`embeddings.ts`](server/sarvam/embeddings.ts), [`vectorStore.ts`](server/sarvam/vectorStore.ts), [`HistoryPage.tsx`](src/pages/HistoryPage.tsx) |
 | **Bulbul TTS** | Live voice previews synced to deployed Samvaad speaker (`audio/wav`) | `POST /text-to-speech` (`bulbul:v4-flash`) | [`tts.ts`](server/sarvam/tts.ts) |
 | **Saaras STT** | Spoken medicine name transcription with confirm/edit gate | `POST /speech-to-text` (`saaras:v4`) | [`stt.ts`](server/sarvam/stt.ts) |
 | **Sarvam Vision** | Medicine label photo extraction via async job polling | `POST /doc-ai/v1/job/extract` | [`vision.ts`](server/sarvam/vision.ts) |

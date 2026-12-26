@@ -69,6 +69,7 @@ export interface FaqItem {
 export const NAV_ITEMS: NavItem[] = [
   { label: 'How it works', href: '#how-it-works' },
   { label: 'Features', href: '#features' },
+  { label: 'Demo', href: '/demo' },
   { label: 'Dashboard', href: '#dashboard' },
   { label: 'Languages', href: '#languages' },
   { label: 'FAQ', href: '#faq' },

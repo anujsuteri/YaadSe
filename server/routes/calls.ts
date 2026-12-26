@@ -20,6 +20,7 @@ export function createCallsRouter(): Router {
     res.json({ ok: true, calls });
   });
 
+  // Sarvam Token Factory (EmbeddingGemma 2) semantic search over local call history vectors
   router.post('/calls/search', async (req, res) => {
     const body = (req.body ?? {}) as Record<string, unknown>;
     const query = typeof body.query === 'string' ? body.query.trim() : '';
