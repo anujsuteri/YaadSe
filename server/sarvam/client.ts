@@ -224,6 +224,7 @@ export interface SarvamVerificationReport {
     appId: string | null;
     deploymentCount: number | null;
     webhookCount: number | null;
+    webhooks: Array<{ webhook_id: string; name: string; url: string }> | null;
   };
 }
 
@@ -296,6 +297,7 @@ export async function verifySarvamConnections(): Promise<SarvamVerificationRepor
         appId,
         deploymentCount: null,
         webhookCount: null,
+        webhooks: null,
       },
     };
   }
@@ -315,15 +317,12 @@ export async function verifySarvamConnections(): Promise<SarvamVerificationRepor
         appId,
         deploymentCount: null,
         webhookCount: null,
+        webhooks: null,
       },
     };
   }
 
-  const depRes = await samvaadAppsJson<{
-    deployments?: unknown[];
-    items?: unknown[];
-    data?: unknown[];
-  }>({
+  const depRes = await samvaadAppsJson<unknown>({
     path: `/api/app-authoring/v1/orgs/${encodeURIComponent(
       samvaadCfg.config.orgId
     )}/workspaces/${encodeURIComponent(samvaadCfg.config.workspaceId)}/deployments`,
@@ -334,19 +333,18 @@ export async function verifySarvamConnections(): Promise<SarvamVerificationRepor
 
   let samvaadWorkspace: SarvamVerificationReport['samvaadWorkspace'];
   if (depRes.ok) {
-    const list = Array.isArray(depRes.data.deployments)
-      ? depRes.data.deployments
-      : Array.isArray(depRes.data.items)
-        ? depRes.data.items
-        : Array.isArray(depRes.data.data)
-          ? depRes.data.data
-          : [];
+    const depBody = depRes.data as Record<string, unknown>;
+    const list = Array.isArray(depRes.data)
+      ? depRes.data
+      : Array.isArray(depBody?.deployments)
+        ? depBody.deployments
+        : Array.isArray(depBody?.items)
+          ? depBody.items
+          : Array.isArray(depBody?.data)
+            ? depBody.data
+            : [];
 
-    const whRes = await samvaadAppsJson<{
-      webhooks?: unknown[];
-      items?: unknown[];
-      data?: unknown[];
-    }>({
+    const whRes = await samvaadAppsJson<unknown>({
       path: `/api/scheduling/v1/orgs/${encodeURIComponent(
         samvaadCfg.config.orgId
       )}/workspaces/${encodeURIComponent(samvaadCfg.config.workspaceId)}/webhooks`,
@@ -354,14 +352,38 @@ export async function verifySarvamConnections(): Promise<SarvamVerificationRepor
       timeoutMs: 8000,
       apiKey: samvaadKey,
     });
+    const whBody = whRes.ok ? (whRes.data as Record<string, unknown>) : null;
     const webhookList = whRes.ok
-      ? Array.isArray(whRes.data.webhooks)
-        ? whRes.data.webhooks
-        : Array.isArray(whRes.data.items)
-          ? whRes.data.items
-          : Array.isArray(whRes.data.data)
-            ? whRes.data.data
-            : []
+      ? Array.isArray(whRes.data)
+        ? whRes.data
+        : Array.isArray(whBody?.webhooks)
+          ? whBody.webhooks
+          : Array.isArray(whBody?.items)
+            ? whBody.items
+            : Array.isArray(whBody?.data)
+              ? whBody.data
+              : []
+      : null;
+
+    const webhookSummaries = Array.isArray(webhookList)
+      ? webhookList
+          .map((item) => {
+            if (!item || typeof item !== 'object') return null;
+            const rec = item as Record<string, unknown>;
+            const id =
+              typeof rec.webhook_id === 'string'
+                ? rec.webhook_id
+                : typeof rec.id === 'string'
+                  ? rec.id
+                  : '';
+            if (!id) return null;
+            return {
+              webhook_id: id,
+              name: typeof rec.name === 'string' ? rec.name : 'Webhook',
+              url: typeof rec.url === 'string' ? rec.url : '',
+            };
+          })
+          .filter((x): x is { webhook_id: string; name: string; url: string } => x !== null)
       : null;
 
     samvaadWorkspace = {
@@ -373,6 +395,7 @@ export async function verifySarvamConnections(): Promise<SarvamVerificationRepor
       appId,
       deploymentCount: list.length,
       webhookCount: webhookList ? webhookList.length : null,
+      webhooks: webhookSummaries,
     };
   } else {
     samvaadWorkspace = {
@@ -386,6 +409,7 @@ export async function verifySarvamConnections(): Promise<SarvamVerificationRepor
       appId,
       deploymentCount: null,
       webhookCount: null,
+      webhooks: null,
     };
   }
 

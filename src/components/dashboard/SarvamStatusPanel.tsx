@@ -63,6 +63,7 @@ export function SarvamStatusPanel() {
   const [wsInput, setWsInput] = useState('');
   const [scopeError, setScopeError] = useState('');
   const [scopeSaving, setScopeSaving] = useState(false);
+  const [copiedWebhookId, setCopiedWebhookId] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -408,6 +409,36 @@ export function SarvamStatusPanel() {
               {report.samvaadWorkspace.message}
             </p>
           </div>
+          {report.samvaadWorkspace.webhooks?.length ? (
+            <div className="sm:col-span-2 rounded-xl yaadse-well px-3.5 py-2.5 border border-[#141413]/10 flex flex-col gap-2">
+              <p className="text-[11.5px] font-medium text-[#141413]">
+                Registered Samvaad Webhooks (copy ID into <code className="text-[11px]">SARVAM_WEBHOOK_ID</code>)
+              </p>
+              {report.samvaadWorkspace.webhooks.map((wh) => (
+                <div
+                  key={wh.webhook_id}
+                  className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 rounded-lg bg-[#FFFFFF] border border-[#141413]/10 px-3 py-2 text-[11.5px]"
+                >
+                  <div className="min-w-0">
+                    <p className="font-medium text-[#141413]">{wh.name}</p>
+                    <p className="text-[#5E5B54] truncate">{wh.url || '—'}</p>
+                    <p className="font-mono text-[#141413] break-all mt-0.5">{wh.webhook_id}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void navigator.clipboard?.writeText(wh.webhook_id);
+                      setCopiedWebhookId(wh.webhook_id);
+                      setTimeout(() => setCopiedWebhookId((cur) => (cur === wh.webhook_id ? null : cur)), 2000);
+                    }}
+                    className="h-8 px-3 rounded-full yaadse-btn-soft text-[11.5px] font-medium cursor-pointer shrink-0 self-start sm:self-center"
+                  >
+                    {copiedWebhookId === wh.webhook_id ? 'Copied!' : 'Copy ID'}
+                  </button>
+                </div>
+              ))}
+            </div>
+          ) : null}
         </div>
       ) : null}
     </section>

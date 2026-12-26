@@ -256,6 +256,22 @@ await test('Samvaad outbound payload matches documented schema with metadata_onl
     'https://example.trycloudflare.com/api/webhooks/samvaad'
   );
   assert.equal('webhook_id' in (optInPayload.webhook_config ?? {}), false);
+
+  const noWebhookPayload = buildSamvaadOutboundPayload({
+    config: {
+      appId: 'yaadse-app-id',
+      appVersion: 2,
+      connectionId: 'conn-123',
+      agentPhoneNumber: '+918000000000',
+      webhookId: null,
+      webhookUrl: null,
+      varsTarget: 'metadata_only',
+    },
+    toPhoneE164: '+919999988888',
+    vars,
+    metadata: { yaadse_call_id: 'call-3' },
+  });
+  assert.equal('webhook_config' in noWebhookPayload, false);
 });
 
 await test('Webhook status prefers connectivity_status over completion_status and handles Analytics transcript messages', () => {

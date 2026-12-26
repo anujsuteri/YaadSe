@@ -279,6 +279,46 @@ export function createWorkspaceRouter(): Router {
     res.json({ ok: true });
   });
 
+  router.delete('/schedule', (req, res) => {
+    const clearElder =
+      req.query.clearElder === 'true' ||
+      (req.body && typeof req.body === 'object' && (req.body as Record<string, unknown>).clearElder === true);
+
+    const result = updateDb<{ removedMedicines: number; clearedElder: boolean }>((db) => {
+      const elder = db.elders[0];
+      if (!elder) {
+        return { removedMedicines: 0, clearedElder: false };
+      }
+
+      let removedMedicines = 0;
+      const nowIso = new Date().toISOString();
+      for (const med of db.medicines) {
+        if (med.elder_id === elder.id && med.is_active) {
+          med.is_active = false;
+          med.updated_at = nowIso;
+          removedMedicines++;
+        }
+      }
+      for (const ct of db.call_times) {
+        if (ct.elder_id === elder.id && ct.is_active) {
+          ct.is_active = false;
+        }
+      }
+
+      let clearedElder = false;
+      if (clearElder) {
+        db.elders = db.elders.filter((e) => e.id !== elder.id);
+        db.medicines = db.medicines.filter((m) => m.elder_id !== elder.id);
+        db.call_times = db.call_times.filter((ct) => ct.elder_id !== elder.id);
+        clearedElder = true;
+      }
+
+      return { removedMedicines, clearedElder };
+    });
+
+    res.json({ ok: true, ...result });
+  });
+
   // ---------------------------------------------------------------------------
   // Health issues
   // ---------------------------------------------------------------------------

@@ -204,6 +204,8 @@ export interface ApiStatusSnapshot {
   };
   webhookTokenConfigured: boolean;
   webhookHmacConfigured: boolean;
+  webhookIdConfigured: boolean;
+  webhookUrlConfigured: boolean;
   testNumberGuardActive: boolean;
   allowedTestPhoneConfigured: boolean;
   cronEnabled: boolean;
@@ -237,6 +239,8 @@ export function getApiStatusSnapshot(): ApiStatusSnapshot {
     },
     webhookTokenConfigured: Boolean(cleanEnv('WEBHOOK_SECRET_TOKEN')),
     webhookHmacConfigured: Boolean(cleanEnv('SARVAM_WEBHOOK_SECRET')),
+    webhookIdConfigured: Boolean(cleanEnv('SARVAM_WEBHOOK_ID')),
+    webhookUrlConfigured: Boolean(cleanEnv('SARVAM_WEBHOOK_URL')),
     testNumberGuardActive: !allowAllPhones,
     allowedTestPhoneConfigured: allowedTestPhoneSet,
     cronEnabled: cleanEnv('DISABLE_CRON').toLowerCase() !== 'true',

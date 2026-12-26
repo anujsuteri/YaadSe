@@ -129,6 +129,7 @@ export interface SarvamVerificationReport {
     appId: string | null;
     deploymentCount: number | null;
     webhookCount?: number | null;
+    webhooks?: Array<{ webhook_id: string; name: string; url: string }> | null;
   };
 }
 
@@ -313,6 +314,24 @@ export async function deleteMedicine(medicineId: string): Promise<void> {
   await apiRequestJson(`/api/medicines/${encodeURIComponent(medicineId)}`, {
     method: 'DELETE',
   });
+}
+
+export async function clearSchedule(options?: {
+  clearElder?: boolean;
+}): Promise<{ removedMedicines: number; clearedElder: boolean }> {
+  const clearElder = Boolean(options?.clearElder);
+  const data = await apiRequestJson<{
+    ok: true;
+    removedMedicines: number;
+    clearedElder: boolean;
+  }>(`/api/schedule${clearElder ? '?clearElder=true' : ''}`, {
+    method: 'DELETE',
+    body: JSON.stringify({ clearElder }),
+  });
+  return {
+    removedMedicines: data.removedMedicines ?? 0,
+    clearedElder: Boolean(data.clearedElder),
+  };
 }
 
 export async function fetchCalls(limit = 60): Promise<CallDbRecord[]> {

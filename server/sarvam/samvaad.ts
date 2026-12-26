@@ -103,23 +103,30 @@ export function buildSamvaadOutboundPayload(params: {
     userConfig.agent_variables = vars;
   }
 
-  const webhookConfig: NonNullable<SamvaadOutboundPayload['webhook_config']> = {
-    metadata: {
-      ...vars,
-      ...metadata,
-    },
-  };
-  if (config.webhookId) {
-    webhookConfig.webhook_id = config.webhookId;
-  } else if (config.webhookUrl) {
-    webhookConfig.url = config.webhookUrl;
-  }
-
-  return {
+  const payload: SamvaadOutboundPayload = {
     app_config: appConfig,
     user_config: userConfig,
-    webhook_config: webhookConfig,
   };
+
+  if (config.webhookId) {
+    payload.webhook_config = {
+      webhook_id: config.webhookId,
+      metadata: {
+        ...vars,
+        ...metadata,
+      },
+    };
+  } else if (config.webhookUrl) {
+    payload.webhook_config = {
+      url: config.webhookUrl,
+      metadata: {
+        ...vars,
+        ...metadata,
+      },
+    };
+  }
+
+  return payload;
 }
 
 export function checkTestNumberGuard(
@@ -155,17 +162,63 @@ export async function placeSamvaadOutboundCall(params: {
   | { ok: false; rateLimited: boolean; status: number; error: string }
 > {
   const { config, toPhoneE164, vars, metadata } = params;
-  const body = buildSamvaadOutboundPayload({ config, toPhoneE164, vars, metadata });
+  const endpointPath = `/api/outbounds/v1/orgs/${encodeURIComponent(
+    config.orgId
+  )}/workspaces/${encodeURIComponent(config.workspaceId)}/outbounds`;
 
-  const res = await samvaadAppsJson<Record<string, unknown>>({
-    path: `/api/outbounds/v1/orgs/${encodeURIComponent(
-      config.orgId
-    )}/workspaces/${encodeURIComponent(config.workspaceId)}/outbounds`,
+  let body = buildSamvaadOutboundPayload({ config, toPhoneE164, vars, metadata });
+
+  let res = await samvaadAppsJson<Record<string, unknown>>({
+    path: endpointPath,
     method: 'POST',
     body: body as unknown as Record<string, unknown>,
     apiKey: config.apiKey,
     timeoutMs: 15000,
   });
+
+  // Live Instant Outbound schema currently requires `webhook_config.url` even when `webhook_id` is sent.
+  // If Sarvam returns 422 requiring `webhook_config.url`, resolve the stored webhook's HTTPS url once.
+  if (
+    !res.ok &&
+    res.status === 422 &&
+    config.webhookId &&
+    !config.webhookUrl &&
+    /webhook_config\.url/i.test(res.error)
+  ) {
+    const whLookup = await listSamvaadWebhooks({
+      orgId: config.orgId,
+      workspaceId: config.workspaceId,
+      apiKey: config.apiKey,
+    });
+    if (whLookup.ok) {
+      const matched = whLookup.webhooks.find(
+        (w) => w.webhook_id === config.webhookId || w.id === config.webhookId
+      );
+      let resolvedUrl =
+        matched && typeof matched.url === 'string' && matched.url.trim()
+          ? matched.url.trim()
+          : '';
+      const token = process.env.WEBHOOK_SECRET_TOKEN?.trim().replace(/^['"]|['"]$/g, '');
+      if (resolvedUrl && token && !resolvedUrl.includes('token=')) {
+        resolvedUrl = `${resolvedUrl}${resolvedUrl.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}`;
+      }
+      if (resolvedUrl) {
+        body = buildSamvaadOutboundPayload({
+          config: { ...config, webhookId: null, webhookUrl: resolvedUrl },
+          toPhoneE164,
+          vars,
+          metadata,
+        });
+        res = await samvaadAppsJson<Record<string, unknown>>({
+          path: endpointPath,
+          method: 'POST',
+          body: body as unknown as Record<string, unknown>,
+          apiKey: config.apiKey,
+          timeoutMs: 15000,
+        });
+      }
+    }
+  }
 
   if (!res.ok) {
     if (res.rateLimited) {
@@ -305,11 +358,7 @@ export async function listSamvaadWebhooks(params: {
   workspaceId: string;
   apiKey?: string;
 }): Promise<{ ok: true; webhooks: Record<string, unknown>[] } | { ok: false; status: number; error: string }> {
-  const res = await samvaadAppsJson<{
-    webhooks?: unknown[];
-    items?: unknown[];
-    data?: unknown[];
-  }>({
+  const res = await samvaadAppsJson<unknown>({
     path: `/api/scheduling/v1/orgs/${encodeURIComponent(
       params.orgId
     )}/workspaces/${encodeURIComponent(params.workspaceId)}/webhooks`,
@@ -322,12 +371,15 @@ export async function listSamvaadWebhooks(params: {
     return { ok: false, status: res.status, error: res.error };
   }
 
-  const list = Array.isArray(res.data?.webhooks)
-    ? res.data.webhooks
-    : Array.isArray(res.data?.items)
-      ? res.data.items
-      : Array.isArray(res.data?.data)
-        ? res.data.data
-        : [];
+  const body = res.data as Record<string, unknown>;
+  const list = Array.isArray(res.data)
+    ? res.data
+    : Array.isArray(body?.webhooks)
+      ? body.webhooks
+      : Array.isArray(body?.items)
+        ? body.items
+        : Array.isArray(body?.data)
+          ? body.data
+          : [];
   return { ok: true, webhooks: list as Record<string, unknown>[] };
 }

@@ -19,10 +19,12 @@ import { FilledIcon } from '@/components/dashboard/FilledIcon';
 import { MedicineScanBox } from '@/components/dashboard/MedicineScanBox';
 import { MedicineVoiceBox } from '@/components/dashboard/MedicineVoiceBox';
 import { VoicePreviewButton } from '@/components/dashboard/VoicePreviewButton';
+import { LanguagePickerCard } from '@/components/dashboard/LanguagePickerCard';
 import { SarvamStatusPanel } from '@/components/dashboard/SarvamStatusPanel';
 import { buildReminderPreviewText } from '@/lib/sarvamExtras';
 import { ScrollReveal } from '@/components/Reveal';
 import {
+  clearSchedule,
   deleteMedicine,
   fetchMedicinesWithTimes,
   fetchPrimaryElder,
@@ -74,6 +76,8 @@ export function SchedulePage() {
   const [scanBoxKey, setScanBoxKey] = useState(0);
 
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [confirmClearSchedule, setConfirmClearSchedule] = useState(false);
+  const [clearingSchedule, setClearingSchedule] = useState(false);
 
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
   const [saveMessage, setSaveMessage] = useState<string>('');
@@ -313,6 +317,73 @@ export function SchedulePage() {
     }
   };
 
+  const handleSelectAndSaveLanguage = async (nextLanguage: string) => {
+    setLanguage(nextLanguage);
+    if (!elder) {
+      setSaveStatus('success');
+      setSaveMessage(`Call language set to ${nextLanguage}. Save elder details to keep it.`);
+      return;
+    }
+
+    setSaveStatus('saving');
+    setSaveMessage('');
+    try {
+      const saved = await upsertElder({
+        id: elder.id,
+        fullName: elderName.trim() || elder.full_name,
+        childName: childName.trim() || elder.child_name || 'Family',
+        phoneInput: validateIndiaPhone(elderPhone) || elder.phone_e164,
+        preferredLanguage: nextLanguage,
+        consentGiven,
+        consentNote,
+        previousConsentAt: elder.consent_recorded_at,
+        callsPaused,
+        pausedReason: callsPaused ? (elder.paused_reason ?? 'Paused from Schedule screen') : null,
+      });
+      setElder(saved);
+      setSaveStatus('success');
+      setSaveMessage(`Call language updated to ${nextLanguage}.`);
+    } catch (err) {
+      setSaveStatus('error');
+      setSaveMessage(err instanceof Error ? err.message : 'Could not update language.');
+    }
+  };
+
+  const handleClearSchedule = async (clearElderProfile: boolean) => {
+    setClearingSchedule(true);
+    setSaveMessage('');
+    try {
+      const res = await clearSchedule({ clearElder: clearElderProfile });
+      setMedicines([]);
+      setConfirmClearSchedule(false);
+      setConfirmDeleteId(null);
+      closeMedForm();
+      if (clearElderProfile && res.clearedElder) {
+        setElder(null);
+        setElderName('');
+        setChildName('');
+        setElderPhone('');
+        setConsentGiven(false);
+        setConsentNote('');
+        setCallsPaused(false);
+        setSaveStatus('success');
+        setSaveMessage('Schedule and elder profile deleted.');
+      } else {
+        setSaveStatus('success');
+        setSaveMessage(
+          res.removedMedicines === 1
+            ? 'Removed 1 medicine from schedule.'
+            : `Removed ${res.removedMedicines} medicines from schedule.`
+        );
+      }
+    } catch (err) {
+      setSaveStatus('error');
+      setSaveMessage(err instanceof Error ? err.message : 'Could not delete schedule.');
+    } finally {
+      setClearingSchedule(false);
+    }
+  };
+
   return (
     <div className="dashboard-theme min-h-screen flex flex-col lg:flex-row">
       <a
@@ -505,6 +576,19 @@ export function SchedulePage() {
                     </label>
                   </div>
                 </section>
+              </ScrollReveal>
+
+              {/* Interactive 12-Language Preview & Quick Selector */}
+              <ScrollReveal y={14} delay={0.05}>
+                <LanguagePickerCard
+                  selectedLanguage={language}
+                  elderName={elder?.display_name || elderName}
+                  sampleMedicineName={medicines[0]?.medicine_name || 'Vitamin D3'}
+                  sampleNote={medicines[0]?.note || ''}
+                  canSaveDirectly={Boolean(elder)}
+                  saving={saveStatus === 'saving'}
+                  onSelectAndSave={handleSelectAndSaveLanguage}
+                />
               </ScrollReveal>
 
               {/* Inline Add / Edit Medicine Form (keeps Sarvam Vision MedicineScanBox!) */}
@@ -806,15 +890,62 @@ export function SchedulePage() {
                     <p className="text-[13px] font-medium text-[#141413] tabular-nums">
                       {summaryLabel} · Saved locally on this server
                     </p>
-                    <button
-                      type="button"
-                      onClick={() => void handleSaveElder()}
-                      disabled={saveStatus === 'saving'}
-                      className="h-9 px-4 rounded-full yaadse-btn-dark text-[12.5px] font-medium cursor-pointer disabled:opacity-65"
-                    >
-                      {saveStatus === 'saving' ? 'Saving…' : 'Save elder & consent'}
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {elder || medicines.length > 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmClearSchedule((v) => !v)}
+                          disabled={clearingSchedule}
+                          className="h-9 px-3.5 rounded-full yaadse-btn-soft hover:!bg-[#FF7850]/18 text-[12.5px] font-medium cursor-pointer disabled:opacity-65"
+                        >
+                          Delete schedule
+                        </button>
+                      ) : null}
+                      <button
+                        type="button"
+                        onClick={() => void handleSaveElder()}
+                        disabled={saveStatus === 'saving'}
+                        className="h-9 px-4 rounded-full yaadse-btn-dark text-[12.5px] font-medium cursor-pointer disabled:opacity-65"
+                      >
+                        {saveStatus === 'saving' ? 'Saving…' : 'Save elder & consent'}
+                      </button>
+                    </div>
                   </div>
+                  {confirmClearSchedule ? (
+                    <div className="rounded-xl bg-[#FF7850]/16 border border-[#FF7850]/75 px-3.5 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+                      <p className="text-[12.5px] font-medium text-[#141413]">
+                        Delete all scheduled medicine calls? You can keep the elder profile or reset everything.
+                      </p>
+                      <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          disabled={clearingSchedule}
+                          onClick={() => setConfirmClearSchedule(false)}
+                          className="h-8 px-3 rounded-full yaadse-btn-soft text-[12px] font-medium cursor-pointer"
+                        >
+                          Keep
+                        </button>
+                        {medicines.length > 0 ? (
+                          <button
+                            type="button"
+                            disabled={clearingSchedule}
+                            onClick={() => void handleClearSchedule(false)}
+                            className="h-8 px-3 rounded-full yaadse-btn-soft text-[12px] font-medium cursor-pointer"
+                          >
+                            Clear medicines only
+                          </button>
+                        ) : null}
+                        <button
+                          type="button"
+                          disabled={clearingSchedule}
+                          onClick={() => void handleClearSchedule(true)}
+                          className="h-8 px-3 rounded-full yaadse-btn-dark text-[12px] font-medium cursor-pointer disabled:opacity-65"
+                        >
+                          {clearingSchedule ? 'Deleting…' : 'Delete all & reset'}
+                        </button>
+                      </div>
+                    </div>
+                  ) : null}
                 </section>
               </ScrollReveal>
 
