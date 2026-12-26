@@ -21,6 +21,7 @@ import { CtaSection } from './components/CtaSection';
 import { Footer } from './components/Footer';
 import { ReminderModal } from './components/ReminderModal';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { HapticsProvider } from './components/HapticsProvider';
 import { ParallaxFloat, ScrollReveal, YAADSE_EASE } from './components/Reveal';
 import { DashboardPage } from './pages/DashboardPage';
 import { SchedulePage } from './pages/SchedulePage';
@@ -234,6 +235,7 @@ export default function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
         <OfflineIndicator />
+        <HapticsProvider />
       </BrowserRouter>
     </MotionConfig>
   );

@@ -2,13 +2,34 @@
 
 <img src="./docs/banner.svg" alt="YaadSe — Timely calls. Peace of mind." width="100%" />
 
+<br />
+<br />
+
 <h1>YaadSe</h1>
 
 <p><strong>Timely calls. Peace of mind.</strong></p>
 
 <p>
-  YaadSe calls elderly parents at medicine time in their language, checks how they're feeling,
-  and tells their children when to call. Built with Sarvam AI — running locally with a single Node/Express server and JSON datastore.
+  Automated phone reminders for elderly parents in their own language — checking medicine intake, meals, and comfort, then telling adult children <em>when and why</em> to call back.
+</p>
+
+<p>
+  <img src="https://img.shields.io/badge/Sarvam_AI-8_APIs-FF7850?style=flat-square&labelColor=141413" alt="Sarvam AI 8 APIs" />
+  <img src="https://img.shields.io/badge/Languages-12_Indian_%2B_EN-83BEF8?style=flat-square&labelColor=141413" alt="12 Languages" />
+  <img src="https://img.shields.io/badge/React_19_%2B_Express-TypeScript-F3F1EB?style=flat-square&labelColor=141413" alt="React 19 and Express TypeScript" />
+  <img src="https://img.shields.io/badge/PWA-Offline_%2B_Web_Push-CFBD3D?style=flat-square&labelColor=141413" alt="Installable PWA + Web Push" />
+  <img src="https://img.shields.io/badge/Haptics-web--haptics-FFAA55?style=flat-square&labelColor=141413" alt="web-haptics" />
+</p>
+
+<p>
+  <a href="#overview">Overview</a> •
+  <a href="#how-it-works">How It Works</a> •
+  <a href="#sarvam-ai-stack">Sarvam Stack</a> •
+  <a href="#semantic-history--problem-recurrence">Semantic History</a> •
+  <a href="#supported-languages">Languages</a> •
+  <a href="#pwa--tactile-haptics">PWA &amp; Haptics</a> •
+  <a href="#local-setup">Local Setup</a> •
+  <a href="#privacy--safety">Safety</a>
 </p>
 
 </div>
@@ -17,136 +38,190 @@
 
 ## Overview
 
-**Problem.** Adult children living away often miss the right moment to call their parents. App notifications rarely stick for older adults, and automated bots should never replace real family phone calls.
+> **The problem:** Adult children living away from aging parents often miss the right moment to call. App notifications and chatbots rarely stick for older adults — and an automated voice should **never** replace real family phone calls.
+>
+> **The solution:** **YaadSe** calls any mobile or landline at medicine time in your parent's preferred language, confirms the dose, asks gently how they feel, summarizes the conversation, and gives family a clear **"Call Amma"** prompt with the exact reason.
 
-**Solution.** YaadSe reminds parents by medicine name on any mobile or landline in their language, checks how they feel, summarizes the call, and surfaces a clear **"Call Amma"** prompt with the exact reason so family knows when and why to pick up the phone.
-
----
-
-## Features & Architecture
-
-- **Modular Express server (`server/index.ts` + `server/routes/*`)**: Serves `/api/*` (`system.ts`, `webhooks.ts`, `workspace.ts`, `calls.ts`, `sarvam.ts`) and mounts the Vite React frontend on `http://localhost:3000` (with explicit `no-cache` headers on `sw.js` and `application/manifest+json` MIME headers on `.webmanifest`), paired with a unified frontend transport (`src/lib/apiClient.ts`).
-- **Installable PWA & Web Push (`vite-plugin-pwa` + `src/sw.ts`)**: Full standalone Progressive Web App with crisp brand icons (`pwa-192x192.png`, `pwa-512x512.png`, padded `pwa-maskable-512x512.png`, opaque `apple-touch-icon.png`, `favicon.ico`, `icon.svg`), dashboard shortcuts, Workbox offline shell/font/read-only API caching (`NetworkFirst` on safe `GET` routes), an in-app **Install app / Add to home** prompt (`src/components/PWAInstallButton.tsx` with iPhone/iPad Safari instructions), a floating connectivity banner (`src/components/OfflineIndicator.tsx`), and preserved **VAPID Web Push** notifications sharing the same unified service worker.
-- **Unified Sarvam gateway (`server/sarvam/config.ts` + `server/sarvam/client.ts`)**: Cleanly separates `SARVAM_API_KEY` (`api-subscription-key` for `api.sarvam.ai`: TTS, STT, 105B, Prism, Vision, Translate) from `SARVAM_SAMVAAD_API_KEY` (`X-API-Key` for `apps.sarvam.ai`: Samvaad calls, Analytics, Deployments, Webhooks — falls back to `SARVAM_API_KEY` only if unset), with strict UUID validation on `SARVAM_ORG_ID` / `SARVAM_WORKSPACE_ID` and live diagnostics via `POST /api/sarvam/verify`.
-- **Schedule management & live previews (`/dashboard/schedule`)**: Compact side-by-side **Language (12)** and **Voice (`bulbul:v4-flash`)** dropdowns (`src/components/dashboard/LanguagePickerCard.tsx`), inline **Delete schedule** confirmation (`DELETE /api/schedule` — clear medicines only or reset everything), and one-click voice/language previews before calling.
-- **Local JSON datastore (`server/data/yaadse-db.json`)**: Gitignored, atomic temp-file writes (`server/store.ts`). No external database or login required for local use.
-- **Every-minute IST scheduler (`server/cron.ts`)**: `node-cron` (`Asia/Kolkata`) drains queued calls, runs the single +15 min retry after `no_answer`/`busy`, and triggers due `call_times` with duplicate-slot protection.
-- **Cloudflared / HTTPS webhook (`POST /api/webhooks/samvaad`)**: Verifies `WEBHOOK_SECRET_TOKEN` (via `?token=`, `X-Webhook-Token`, or `Authorization: Bearer`) and/or optional Sarvam HMAC-SHA256 (`Sarvam-Signature` + `Sarvam-Timestamp`) on the raw request body.
-- **Safety guard**: Outbound calls are locked to `ALLOWED_TEST_PHONE_NUMBER` until `ALLOW_ALL_PHONE_NUMBERS=true`, and require recorded consent and `calls_paused = false`.
-
-## Sarvam AI Integrations (All Server-Side in `/server/sarvam/`)
-
-| Product | Purpose | Endpoint & Model | Files |
-| --- | --- | --- | --- |
-| **Sarvam 105B** | Strict JSON call summaries, retry, `needs_review` fallback, Hindi/Hinglish/English urgent & `stop_requested` keyword backups | `POST /v2/chat/completions` (`sarvam-105b`) | `server/sarvam/sarvam105b.ts` |
-| **Prism Decisions** | Calibrated call triage into `normal`, `follow-up`, or `urgent` with confidence & probabilities; always overridden by mandatory emergency keyword check | `POST /v2/systemone` (`sarvam-prism`) | `server/sarvam/prism.ts`, `server/sarvam/languages.ts`, `src/components/dashboard/TriageBadge.tsx` |
-| **Bulbul TTS** | Reminder voice preview (`POST /api/sarvam/tts-preview`) generating `audio/wav` (11 languages active; `as-IN` requires Sarvam beta access) before saving or calling | `POST /text-to-speech` (`bulbul:v4-flash`, default persona `shubh_enhi_ads`) | `server/sarvam/tts.ts`, `src/components/dashboard/VoicePreviewButton.tsx` |
-| **Saaras STT** | Spoken medicine name transcription (`POST /api/sarvam/stt-medicine`) with 5 MB upload cap & user confirm/edit gate before saving | `POST /speech-to-text` (`saaras:v4`, `mode: "transcribe"`) | `server/sarvam/stt.ts`, `src/components/dashboard/MedicineVoiceBox.tsx` |
-| **Sarvam Vision** | Medicine pack photo name extraction + job polling; requires confirm/edit before saving | `POST /doc-ai/v1/job/extract` | `server/sarvam/vision.ts`, `src/components/dashboard/MedicineScanBox.tsx` |
-| **Sarvam Samvaad** | Instant outbound calls, Analytics transcripts & interactions, Deployment/Webhook workspace checks | `POST /api/outbounds/v1/orgs/:org_id/workspaces/:workspace_id/outbounds` (`X-API-Key`, nested `app_config.connection_config`) | `server/sarvam/samvaad.ts`, `server/dispatch.ts` |
-| **Sarvam Translate** | Translate call summaries into the family member's chosen language | `POST /translate` (`sarvam-translate:v1`) | `server/sarvam/translate.ts`, `src/components/dashboard/SummaryTranslateBar.tsx` |
-
-### Prism Decisions, Bulbul TTS & Saaras STT Details
-
-- **Prism Decisions (`server/sarvam/prism.ts`)**: Runs after `summarizeTranscriptWithSarvam105B` on connected webhook calls (`server/webhookHandler.ts`) and manual summaries (`POST /api/calls/summarize`). Sends `state` (summary, `medicine_taken`, reported problem, and truncated transcript) to `POST https://api.sarvam.ai/v2/systemone` (`model: "sarvam-prism"`, `type: "choice"`) and extracts `top_option` (`normal` | `follow-up` | `urgent`), `confidence`, and `probabilities`. `combineTriageWithKeywordBackup` in `server/sarvam/languages.ts` guarantees any Hindi/Hinglish/English urgent keyword hit escalates triage to `urgent` (`triage_source: "hybrid"` or `"keyword_backup"`), rendered via `TriageBadge.tsx`.
-- **Bulbul TTS (`server/sarvam/tts.ts`)**: Exposed via `POST /api/sarvam/tts-preview` and triggered in the Schedule UI by `VoicePreviewButton.tsx` and the compact `LanguagePickerCard.tsx`. Accepts up to 500 characters, optional `speaker` persona ID, and the 12 supported Samvaad languages (mapped to `en-IN`…`as-IN`, with `or-IN` normalized to `od-IN`), calling `POST https://api.sarvam.ai/text-to-speech` with `model: "bulbul:v4-flash"` (`enable_preprocessing: true`, defaulting to `shubh_enhi_ads`). Nine live-verified `bulbul:v4-flash` personas are selectable (`shubh_enhi_ads`, `simran_en_customer`, `kavya_hi_conversational`, `ishita_hi_devotional`, `aayan_hi_conversational`, `amit_hi_conversational`, `kabir_hi_conversational`, `rahul_hi_conversational`, `sumit_hi_conversational`). `GET /api/sarvam/agent-voice` checks the deployed Samvaad agent, `SARVAM_TTS_SPEAKER`, or the default persona so previews stay aligned with real calls — note that Sarvam's outbound call API does **not** accept a per-call voice override, so actual phone call voices are always set in **Sarvam Indus → Settings → Speakers & voice** (set `SARVAM_TTS_SPEAKER` to match). *Note:* 11 languages work out of the box on `bulbul:v4-flash`; Assamese (`as-IN`) TTS requires beta access enabled on your Sarvam account.
-- **Saaras STT (`server/sarvam/stt.ts`)**: Exposed via `POST /api/sarvam/stt-medicine` (5 MB `multer` memory upload) and triggered in the Add/Edit Medicine form by `MedicineVoiceBox.tsx` (records up to 15 seconds via `MediaRecorder` in `webm`/`m4a`/`ogg`). Validates MIME type/extension (`webm`, `ogg`, `opus`, `wav`, `mp3`, `m4a`, `mp4`, `aac`, `flac`), forwards `file`, `model: "saaras:v4"`, `mode: "transcribe"`, and optional `language_code` to `POST https://api.sarvam.ai/speech-to-text`, and requires family confirmation or edit in `SchedulePage.tsx` before saving.
-
-## Supported Languages (12 — 11 Indian Languages + English)
-
-| Language | BCP-47 Code | Bulbul v4 Flash TTS | Saaras STT | Translate | Samvaad |
-| --- | --- | :---: | :---: | :---: | :---: |
-| English | `en-IN` | Yes | Yes | Yes | Yes |
-| Hindi | `hi-IN` | Yes | Yes | Yes | Yes |
-| Bengali | `bn-IN` | Yes | Yes | Yes | Yes |
-| Tamil | `ta-IN` | Yes | Yes | Yes | Yes |
-| Telugu | `te-IN` | Yes | Yes | Yes | Yes |
-| Marathi | `mr-IN` | Yes | Yes | Yes | Yes |
-| Gujarati | `gu-IN` | Yes | Yes | Yes | Yes |
-| Kannada | `kn-IN` | Yes | Yes | Yes | Yes |
-| Malayalam | `ml-IN` | Yes | Yes | Yes | Yes |
-| Punjabi | `pa-IN` | Yes | Yes | Yes | Yes |
-| Odia | `od-IN` (`or-IN` accepted) | Yes | Yes | Yes | Yes |
-| Assamese | `as-IN` | Beta access required | Yes | Yes | Yes |
+| Highlight | What It Does |
+| :--- | :--- |
+| **Voice-first reminders** | Places real phone calls via **Sarvam Samvaad** at scheduled IST times (`node-cron`), with a single +15 min retry on unanswered calls. |
+| **Actionable call triage** | Combines **Sarvam 105B**, **Prism Decisions**, and Hindi/Hinglish/English safety keywords into `normal`, `follow-up`, or `urgent` status. |
+| **Semantic call history** | **EmbeddingGemma 2** lets families search past calls across **Hindi &amp; English** and highlights *"This problem came up N times"* — strictly factual, zero diagnosis. |
+| **1-tap schedule &amp; voice setup** | Compact **12-language** &amp; **9-voice** (`bulbul:v4-flash`) pickers synced with your live Samvaad agent, plus photo scan (`Vision`) &amp; voice input (`Saaras v4`). |
+| **Installable PWA + Web Push** | Offline-ready shell and read-only caching (`src/sw.ts`) paired with ES256 **VAPID Web Push** notifications for mobile &amp; desktop. |
+| **Tactile feedback** | Calibrated multi-beat haptics via `web-haptics` across key actions, with a clean on-device toggle. |
 
 ---
 
-### Latest Sarvam Samvaad (Voice Agents) Endpoints Used
+## How It Works
 
-All Samvaad requests target **`https://apps.sarvam.ai`** and authenticate with **`X-API-Key`** (Bearer tokens and `api-subscription-key` are not used here):
+```mermaid
+flowchart LR
+    A[IST Scheduler<br/>node-cron / Test Call] -->|Consent & Guard Checks| B[Sarvam Samvaad<br/>Outbound Phone Call]
+    B -->|Webhook + Analytics| C[Sarvam 105B<br/>Structured Summary]
+    C --> D[Prism Decisions<br/>normal / follow-up / urgent]
+    D -->|Keyword Safety Net| E[EmbeddingGemma 2<br/>Local Vector Store]
+    E --> F[Today Dashboard +<br/>History + Web Push]
+```
 
-- **Instant Outbound Call:** `POST /api/outbounds/v1/orgs/{org_id}/workspaces/{workspace_id}/outbounds` — sends `app_config.connection_config` (`connection_id`, `agent_phone_number`), `user_config.user_phone_number`, and optional `webhook_config` (mutually exclusive `webhook_id` or `url`, plus `metadata`); automatically resolves `SARVAM_WEBHOOK_ID` to its registered HTTPS `url` once if Sarvam returns `422 webhook_config.url: Field required`; returns `{ attempt_id }`.
-- **Fetch Call Transcript:** `GET /api/analytics/v1/{org_id}/{workspace_id}/{app_id}/transcripts/{interaction_id}` — returns `{ messages: [...] }`.
-- **List Interactions:** `GET /api/analytics/v1/{org_id}/{workspace_id}/{app_id}/interactions?include_transcript=true`.
-- **Verify Deployments:** `GET /api/app-authoring/v1/orgs/{org_id}/workspaces/{workspace_id}/deployments`.
-- **Verify Webhook Configs:** `GET /api/scheduling/v1/orgs/{org_id}/workspaces/{workspace_id}/webhooks` (handles top-level JSON array responses).
-- **Signed Webhook Verification:** Validates `Sarvam-Signature` (`sha256=<hex>`) and `Sarvam-Timestamp` (<= 5 min drift) via HMAC-SHA256 over `{timestamp}.{raw_body}` using your full `whsec_...` secret.
+1. **Schedule once in `/dashboard/schedule`** — Add your parent's phone number, consent, preferred language (from 12 supported options), medicines (typed, scanned via **Sarvam Vision**, or spoken via **Saaras v4**), and call times.
+2. **YaadSe places the call** — Runs every minute in `Asia/Kolkata` (`server/cron.ts`), respects `calls_paused`, `consent_given`, and `ALLOWED_TEST_PHONE_NUMBER` locks, and schedules one +15 minute retry if unanswered.
+3. **Structured digest &amp; family nudge** — Connected calls are summarized (`Sarvam 105B`), triaged (`Prism Decisions` + emergency keyword escalation), indexed locally (`EmbeddingGemma 2`), saved atomically to `server/data/yaadse-db.json`, and pushed to family browsers via **Web Push**.
 
-### Required APIs, Keys & Where to Get Them
+---
 
-| Secret / Env Variable | Required? | Where to Get It |
-| --- | :---: | --- |
-| `SARVAM_API_KEY` | Yes (Core AI) | **Sarvam API Dashboard** → **API Keys** (header: `api-subscription-key`). Used for **Bulbul v4 Flash TTS**, **Saaras v4 STT**, **Sarvam 105B**, **Prism Decisions**, **Vision**, and **Translate** on `api.sarvam.ai`. |
-| `SARVAM_SAMVAAD_API_KEY` | Yes (Samvaad) | **Samvaad Dashboard** → select your workspace → **Settings → API Keys** → create key (header: `X-API-Key`). Dedicated to `apps.sarvam.ai` (outbound calls, transcripts, deployments, webhooks). Falls back to `SARVAM_API_KEY` only if unset. |
-| `SARVAM_ORG_ID` | Yes (calls) | **UUID** copied from your Samvaad browser URL (`/orgs/<uuid>/workspaces/<uuid>`) or **Settings → Organisation**. |
-| `SARVAM_WORKSPACE_ID` | Yes (calls) | **UUID** copied from your Samvaad browser URL (`/workspaces/<uuid>`) or **Settings → Organisation → Workspaces**. |
-| `SARVAM_AGENT_APP_ID` | Yes (calls) | Open your published **YaadSe** agent in **Voice Agents (Samvaad)** → copy its `app_id`. |
-| `SARVAM_AGENT_APP_VERSION` | Yes (calls) | The published version number shown on your agent (e.g. `6`). |
-| `SARVAM_CONNECTION_ID` | Yes (calls) | **Telephony / Connections** in Samvaad (e.g. Exotel/Plivo connection ID like `Exotel-Sarv-...`). |
-| `SARVAM_AGENT_PHONE_NUMBER` | Yes (calls) | Your provisioned caller ID phone number in E.164 format (`+91...`) linked to that connection. |
-| `SARVAM_WEBHOOK_ID` | Recommended | Created in Samvaad **Webhooks** (or `POST /api/scheduling/v1/.../webhooks`). Enables automatic HMAC-SHA256 signed callbacks. |
-| `SARVAM_WEBHOOK_SECRET` | If using `webhook_id` | Returned **once** (`whsec_...`) when creating a webhook config — copy it immediately into Secrets. |
-| `SARVAM_WEBHOOK_URL` | Alternative | Your `https://...trycloudflare.com/api/webhooks/samvaad` URL (only when `SARVAM_WEBHOOK_ID` is empty). |
-| `WEBHOOK_SECRET_TOKEN` | Recommended | Any random string you generate (`openssl rand -hex 24`) appended as `?token=...` on raw webhook URLs. |
-| `ALLOWED_TEST_PHONE_NUMBER` | Yes (safety) | Your own Indian phone number in E.164 format (`+91...`). |
-| `SARVAM_TTS_MODEL` | Optional | Defaults to `bulbul:v4-flash`. |
-| `SARVAM_TTS_SPEAKER` | Optional | Set to match the speaker ID configured in Sarvam Indus (**Settings → Speakers & voice**) so previews match live phone calls (defaults to `shubh_enhi_ads`). |
-| `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | Optional (Push) | Free ES256 Web Push keypair for background family notifications (`POST /api/push/*`). |
+## Sarvam AI Stack
 
-## PWA & Offline Behavior
+All Sarvam credentials stay strictly on the server (`/server/sarvam/`). Zero keys ever reach the client bundle.
 
-- **Manifest & Icons (`vite.config.ts` + `/public/`)**: Configured via `vite-plugin-pwa` (`strategies: 'injectManifest'`, `registerType: 'autoUpdate'`, `devOptions.enabled: true`) with `display: 'standalone'`, `theme_color`/`background_color: '#F3F1EB'`, separate `any` (`pwa-192x192.png`, `pwa-512x512.png`) and padded `maskable` (`pwa-maskable-512x512.png`) icons, opaque `apple-touch-icon.png` (180×180), `favicon.ico`, `icon.svg`, and 4 home-screen shortcuts (`Today`, `Schedule`, `History`, `Family`).
-- **Unified Service Worker (`src/sw.ts`)**: Combines Workbox precaching + SPA offline fallback (`NavigationRoute`), `CacheFirst` fonts, `StaleWhileRevalidate` images, and `NetworkFirst` caching on safe read-only dashboard endpoints (`/api/status`, `/api/elders`, `/api/dashboard`, `/api/schedule`, `/api/history`, `/api/family`, `/api/sarvam/agent-voice`) alongside YaadSe's existing Web Push (`push` & `notificationclick`) handlers with app icon badges.
-- **In-App Install & Connectivity UI**: `PWAInstallButton.tsx` renders in the landing header, mobile menu, and dashboard sidebar (auto-hidden when already running standalone; displays an iPhone/iPad Safari **Add to Home Screen** guide on WebKit). `OfflineIndicator.tsx` surfaces a non-intrusive toast when offline and confirms when connectivity returns.
+| Product | Role in YaadSe | Endpoint &amp; Model | Source |
+| :--- | :--- | :--- | :--- |
+| **Sarvam Samvaad** | Outbound phone calls, transcripts, deployments &amp; webhooks | `POST /api/outbounds/.../outbounds` (`X-API-Key`) | [`samvaad.ts`](server/sarvam/samvaad.ts) |
+| **Sarvam 105B** | Strict JSON extraction (taken/mood/food/problem) + urgent/stop guards | `POST /v2/chat/completions` (`sarvam-105b`) | [`sarvam105b.ts`](server/sarvam/sarvam105b.ts) |
+| **Prism Decisions** | Calibrated triage (`normal` / `follow-up` / `urgent`) with probabilities | `POST /v2/systemone` (`sarvam-prism`) | [`prism.ts`](server/sarvam/prism.ts) |
+| **EmbeddingGemma 2** | Cross-lingual Hindi/English History search &amp; recurring problem detection | `POST /v2/embeddings` (`embeddinggemma-2`) | [`embeddings.ts`](server/sarvam/embeddings.ts) |
+| **Bulbul TTS** | Live voice previews synced to deployed Samvaad speaker (`audio/wav`) | `POST /text-to-speech` (`bulbul:v4-flash`) | [`tts.ts`](server/sarvam/tts.ts) |
+| **Saaras STT** | Spoken medicine name transcription with confirm/edit gate | `POST /speech-to-text` (`saaras:v4`) | [`stt.ts`](server/sarvam/stt.ts) |
+| **Sarvam Vision** | Medicine label photo extraction via async job polling | `POST /doc-ai/v1/job/extract` | [`vision.ts`](server/sarvam/vision.ts) |
+| **Sarvam Translate** | On-demand translation of English call summaries for family | `POST /translate` (`sarvam-translate:v1`) | [`translate.ts`](server/sarvam/translate.ts) |
+
+---
+
+## Semantic History &amp; Problem Recurrence
+
+In `/dashboard/history`, **EmbeddingGemma 2** powers two privacy-friendly features stored **100% locally** beside your JSON database in `server/data/yaadse-db.vectors.json` (768-dimension L2-normalized vectors, deduplicated by SHA-256 hash — no external vector DB required):
+
+- **Bilingual Semantic Search (`POST /api/calls/search`)** — Search in Hindi or English across calls in either language (e.g. searching `"knee pain walking"` surfaces a Hindi call noting `"बाएं घुटने में हल्का दर्द"`). Only genuine semantic matches above `SEARCH_MIN_SIMILARITY = 0.72` are returned; unrelated queries honestly return empty results.
+- **Recurring Problem Notices (`GET /api/calls/recurrence`)** — Compares reported problem notes symmetrically (`PROBLEM_RECURRENCE_THRESHOLD = 0.87`) and shows a factual **"This problem came up N times"** notice with clickable past call dates — **without diagnosing or prescribing**.
+
+<details>
+<summary><strong>Under the hood: Official EmbeddingGemma 2 task prefixes &amp; indexing</strong></summary>
+
+<br />
+
+| Purpose | Formatted Input Sent to `POST /v2/embeddings` |
+| :--- | :--- |
+| **Search query** | `task: search result \| query: <query>` |
+| **Call document** | `title: none \| text: <summary + problem + medicine name>` |
+| **Problem similarity** | `task: sentence similarity \| query: <problem text>` |
+
+- Documents use `title: none` so English medicine brand names do not dilute cross-lingual symptom matching, while keeping the medicine name inside the body text.
+- Deleted calls are automatically pruned from `yaadse-db.vectors.json`, keeping local vector cache size tight.
+
+</details>
+
+---
+
+## Supported Languages
+
+YaadSe supports **12 languages** (11 Indian languages + English) with a compact dropdown selector on `/dashboard/schedule` (`LanguagePickerCard.tsx`), paired with **9 live-verified `bulbul:v4-flash` personas** (`GET /api/sarvam/agent-voice`).
+
+<details>
+<summary><strong>View all 12 supported languages &amp; service coverage</strong></summary>
+
+<br />
+
+| Language | BCP-47 | Bulbul v4 Flash TTS | Saaras v4 STT | Translate | Samvaad |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **English** | `en-IN` | Yes | Yes | Yes | Yes |
+| **Hindi** | `hi-IN` | Yes | Yes | Yes | Yes |
+| **Bengali** | `bn-IN` | Yes | Yes | Yes | Yes |
+| **Tamil** | `ta-IN` | Yes | Yes | Yes | Yes |
+| **Telugu** | `te-IN` | Yes | Yes | Yes | Yes |
+| **Marathi** | `mr-IN` | Yes | Yes | Yes | Yes |
+| **Gujarati** | `gu-IN` | Yes | Yes | Yes | Yes |
+| **Kannada** | `kn-IN` | Yes | Yes | Yes | Yes |
+| **Malayalam** | `ml-IN` | Yes | Yes | Yes | Yes |
+| **Punjabi** | `pa-IN` | Yes | Yes | Yes | Yes |
+| **Odia** | `od-IN` (`or-IN`) | Yes | Yes | Yes | Yes |
+| **Assamese** | `as-IN` | Beta access required | Yes | Yes | Yes |
+
+> **Note on call voices:** Sarvam's outbound call API does not accept a per-call voice override, so live phone call voices follow **Sarvam Indus → Settings → Speakers &amp; voice**. Set `SARVAM_TTS_SPEAKER` in `server/.env` to match your deployed agent if you customize it.
+
+</details>
+
+---
+
+## PWA &amp; Tactile Haptics
+
+- **Installable PWA (`vite-plugin-pwa` + `src/sw.ts`)** — Standalone mobile/desktop app with custom square (`192`, `512`), padded maskable (`512`), and opaque iOS (`180`) icons, 4 home-screen shortcuts (`Today`, `Schedule`, `History`, `Family`), Workbox offline shell &amp; safe `NetworkFirst` dashboard caching, an install prompt (`PWAInstallButton.tsx` with iPad/iPhone Safari instructions), floating connectivity toast (`OfflineIndicator.tsx`), and shared **VAPID Web Push** notifications.
+- **Premium Web Haptics (`src/lib/haptics.ts` + `HapticsProvider.tsx`)** — Subtle cooldown-throttled (`28ms`) tactile feedback via `web-haptics`, with custom multi-beat patterns (`callConnected`, `doseConfirmed`, `deleteConfirmed`) and a **Touch haptics on this device** toggle persisted in `localStorage`.
+
+---
 
 ## Local Setup
 
-1. **Install dependencies:**
-   ```bash
-   npm install
-   ```
-2. **Create `server/.env` (gitignored) or configure AI Studio Secrets:**
-   ```bash
-   cp server/.env.example server/.env
-   ```
-   Fill in your credentials from the table above (never prefix server keys with `VITE_`).
-3. **Start frontend + backend + cron together:**
-   ```bash
-   npm run dev
-   ```
-   Open `http://localhost:3000/dashboard`, or visit `http://localhost:3000/dashboard/schedule` and click **Test Sarvam & Samvaad** to verify `api.sarvam.ai`, deployments, and webhooks live.
-4. **Expose webhook via `cloudflared` (separate terminal):**
-   ```bash
-   cloudflared tunnel --url http://localhost:3000
-   ```
-   Copy the generated `https://...trycloudflare.com` URL and either register it in Samvaad Webhooks (preferred, gives you `SARVAM_WEBHOOK_ID` + `whsec_...` `SARVAM_WEBHOOK_SECRET`) or set `SARVAM_WEBHOOK_URL=https://<your-tunnel-url>/api/webhooks/samvaad`.
-5. **Place one test call:**
-   Go to `/dashboard/schedule`, save your elder profile (with your allowed test phone number and consent checked), add a medicine, then go to `/dashboard` and click **Place test call**.
-
-## Scripts & Tests
+### 1. Install dependencies &amp; configure environment
 
 ```bash
-npm run dev                         # Express + Vite + node-cron on http://localhost:3000
-npm run lint                        # TypeScript check (tsc --noEmit)
-npm run build                       # Build frontend (dist/) + server bundle (dist/server.mjs)
-npm start                           # Run production server from dist/
-npx tsx tests/callSummary.test.ts
-npx tsx tests/endToEndLogic.test.ts
+npm install
+cp server/.env.example server/.env
 ```
 
-## Privacy & Safety
+Fill in your credentials inside `server/.env` (or AI Studio Secrets — never prefix secret keys with `VITE_`).
 
-- **Consent first:** Calls are blocked unless recorded consent exists; `stop_requested` pauses future calls automatically.
-- **Test-number lock:** Only `ALLOWED_TEST_PHONE_NUMBER` can be dialed until `ALLOW_ALL_PHONE_NUMBERS=true`.
-- **No diagnosis or dosage advice:** Vision scan and STT only populate the medicine name after user confirmation.
-- **Not an emergency service:** In a medical emergency, call **112** (India).
+<details>
+<summary><strong>Required &amp; optional environment variables</strong></summary>
+
+<br />
+
+| Variable | Required | Purpose &amp; Where to Find It |
+| :--- | :---: | :--- |
+| `SARVAM_API_KEY` | **Yes** | Sarvam API Dashboard (`api-subscription-key`) for 105B, Prism, Embeddings, Bulbul TTS, Saaras STT, Vision &amp; Translate |
+| `SARVAM_SAMVAAD_API_KEY` | **Yes (calls)** | Samvaad Workspace → Settings → API Keys (`X-API-Key`; falls back to `SARVAM_API_KEY` if empty) |
+| `SARVAM_ORG_ID` / `SARVAM_WORKSPACE_ID` | **Yes (calls)** | UUIDs from your Samvaad dashboard URL |
+| `SARVAM_AGENT_APP_ID` / `SARVAM_AGENT_APP_VERSION` | **Yes (calls)** | Published YaadSe agent ID &amp; version in Samvaad |
+| `SARVAM_CONNECTION_ID` / `SARVAM_AGENT_PHONE_NUMBER` | **Yes (calls)** | Telephony connection ID &amp; provisioned `+91...` caller number |
+| `SARVAM_WEBHOOK_ID` + `SARVAM_WEBHOOK_SECRET` | Recommended | Samvaad webhook config ID &amp; HMAC-SHA256 `whsec_...` signing secret |
+| `SARVAM_WEBHOOK_URL` + `WEBHOOK_SECRET_TOKEN` | Alternative | `https://...trycloudflare.com/api/webhooks/samvaad?token=...` if not using `SARVAM_WEBHOOK_ID` |
+| `ALLOWED_TEST_PHONE_NUMBER` | **Yes (safety)** | Your Indian phone (`+91...`) locked for safe local testing until `ALLOW_ALL_PHONE_NUMBERS=true` |
+| `SARVAM_TTS_MODEL` / `SARVAM_TTS_SPEAKER` | Optional | Defaults to `bulbul:v4-flash` / `shubh_enhi_ads` (or synced from deployed Samvaad agent) |
+| `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | Optional | ES256 Web Push keypair for background family push notifications |
+
+</details>
+
+### 2. Start the full-stack server (`http://localhost:3000`)
+
+```bash
+npm run dev
+```
+
+Open `/dashboard/schedule` and click **Test Sarvam &amp; Samvaad** to verify API keys, workspace deployments, and webhook configs live.
+
+### 3. Expose webhooks locally (separate terminal)
+
+```bash
+cloudflared tunnel --url http://localhost:3000
+```
+
+Register the generated `https://...trycloudflare.com/api/webhooks/samvaad` URL in Samvaad Webhooks (or set `SARVAM_WEBHOOK_URL`).
+
+<details>
+<summary><strong>Scripts, verification tests &amp; backend API routes</strong></summary>
+
+<br />
+
+```bash
+npm run dev                         # Express + Vite + IST node-cron on :3000
+npm run lint                        # Strict TypeScript check (tsc --noEmit)
+npm run build                       # Vite production client + esbuild server bundle
+npm start                           # Serve production build from dist/
+npx tsx tests/callSummary.test.ts   # Summarization, urgent & stop keyword tests
+npx tsx tests/endToEndLogic.test.ts # Samvaad, HMAC, Prism, VAPID & EmbeddingGemma 2 tests
+```
+
+- **System:** `GET /api/health`, `GET /api/status`, `POST /api/sarvam/verify`, `PUT|DELETE /api/sarvam/scope`
+- **Schedule &amp; Family:** `GET|PUT /api/elder`, `POST /api/elder/resume`, `GET|POST|PUT|DELETE /api/medicines`, `DELETE /api/schedule`, `GET|POST /api/health-issues`, `GET|POST|PUT|PATCH|DELETE /api/family`, `POST /api/push/subscribe|unsubscribe|test`
+- **Calls &amp; Search:** `GET /api/calls`, `POST /api/calls/search`, `GET /api/calls/recurrence`, `POST /api/calls/start`, `POST /api/calls/summarize`, `POST /api/webhooks/samvaad`
+- **Sarvam Utilities:** `GET /api/sarvam/agent-voice`, `POST /api/sarvam/scan-medicine`, `POST /api/sarvam/tts-preview`, `POST /api/sarvam/stt-medicine`, `POST /api/sarvam/translate-summary`
+
+</details>
+
+---
+
+## Privacy &amp; Safety
+
+- **Consent &amp; pause-by-voice:** Calls are blocked unless elder consent is recorded; saying *"stop calling"* (`stop_requested`) pauses future reminders automatically.
+- **Test-number lock:** Outbound calls are locked to `ALLOWED_TEST_PHONE_NUMBER` until `ALLOW_ALL_PHONE_NUMBERS=true` is explicitly enabled.
+- **Zero medical diagnosis:** Medicine scan (`Vision`), voice input (`Saaras`), triage (`Prism`), and recurring problem notices (`EmbeddingGemma 2`) only surface factual summaries and family check-in cues — never diagnoses or prescriptions.
+- **Not an emergency service:** In any medical emergency in India, always call **112**.

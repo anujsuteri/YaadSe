@@ -29,6 +29,11 @@ import {
   subscribeDeviceForPush,
   unsubscribeDeviceFromPush,
 } from '@/lib/webPushClient';
+import {
+  haptic,
+  isHapticsEnabled,
+  setHapticsEnabled,
+} from '@/lib/haptics';
 
 interface MemberFormState {
   full_name: string;
@@ -94,6 +99,7 @@ function AlertToggle({
       type="button"
       role="switch"
       aria-checked={checked}
+      data-haptic="off"
       onClick={onChange}
       className="h-9 w-full px-3 rounded-lg yaadse-well flex items-center justify-between gap-2.5 hover:bg-[#E8E4DA] cursor-pointer"
     >
@@ -118,6 +124,7 @@ export function FamilyPage() {
   const [elder, setElder] = useState<ElderRecord | null>(null);
   const [members, setMembers] = useState<FamilyMemberRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [hapticsOn, setHapticsOn] = useState<boolean>(() => isHapticsEnabled());
   const [errorMsg, setErrorMsg] = useState('');
   const [filter, setFilter] = useState<FamilyFilter>('all');
 
@@ -243,9 +250,11 @@ export function FamilyPage() {
       setMembers((prev) =>
         editingId ? prev.map((m) => (m.id === editingId ? mapped : m)) : [...prev, mapped]
       );
+      haptic.success();
       closeForm();
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Could not save family member.');
+      haptic.error();
     }
   };
 
@@ -255,8 +264,10 @@ export function FamilyPage() {
       setMembers((prev) => prev.filter((m) => m.id !== id));
       setConfirmRemoveId(null);
       if (editingId === id) closeForm();
+      haptic.deleteConfirmed();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Could not remove member.');
+      haptic.error();
     }
   };
 
@@ -265,12 +276,14 @@ export function FamilyPage() {
     field: 'problem_alerts_enabled' | 'no_answer_alerts_enabled'
   ) => {
     const nextValue = !member[field];
+    haptic.toggle(nextValue);
     setMembers((prev) =>
       prev.map((m) => (m.id === member.id ? { ...m, [field]: nextValue } : m))
     );
     try {
       await toggleFamilyAlertField(member.id, field, nextValue);
     } catch {
+      haptic.error();
       setMembers((prev) =>
         prev.map((m) => (m.id === member.id ? { ...m, [field]: !nextValue } : m))
       );
@@ -292,6 +305,8 @@ export function FamilyPage() {
           ? 'Subscribed this device for urgent, problem, and no-answer Web Push alerts.'
           : res.error ?? 'Could not enable notifications.',
       });
+      if (res.ok) haptic.success();
+      else haptic.error();
     } finally {
       setPushBusy(false);
     }
@@ -304,6 +319,7 @@ export function FamilyPage() {
       await unsubscribeDeviceFromPush();
       setDeviceState(getDevicePushState());
       setPushMessage({ ok: true, text: 'Push subscription removed from this device.' });
+      haptic.toggle(false);
     } finally {
       setPushBusy(false);
     }
@@ -314,14 +330,17 @@ export function FamilyPage() {
     setPushMessage(null);
     try {
       const res = await triggerTestPush();
+      const ok = res.ok && res.sent > 0;
       setPushMessage({
-        ok: res.ok && res.sent > 0,
+        ok,
         text: res.ok
           ? res.sent > 0
             ? `Sent test alert to ${res.sent} active ${res.sent === 1 ? 'device' : 'devices'}.`
             : 'No active subscriptions found yet. Enable notifications on this device first.'
           : res.error ?? 'Could not send test push.',
       });
+      if (ok) haptic.success();
+      else haptic.warning();
     } finally {
       setPushBusy(false);
     }
@@ -448,6 +467,20 @@ export function FamilyPage() {
                     {pushMessage.text}
                   </p>
                 ) : null}
+
+                <div className="pt-3 border-t border-[#141413]/8 max-w-xs">
+                  <AlertToggle
+                    id="device-haptics-toggle"
+                    label="Touch haptics on this device"
+                    checked={hapticsOn}
+                    onChange={() => {
+                      const next = !hapticsOn;
+                      setHapticsOn(next);
+                      setHapticsEnabled(next);
+                      if (next) haptic.toggle(true);
+                    }}
+                  />
+                </div>
               </div>
             </section>
           </ScrollReveal>

@@ -6,6 +6,7 @@ import {
   Call02Icon,
 } from '@hugeicons/core-free-icons';
 import { LANGUAGES } from '../data/content';
+import { haptic } from '@/lib/haptics';
 
 interface ReminderModalProps {
   open: boolean;
@@ -68,18 +69,22 @@ export function ReminderModal({ open, onClose }: ReminderModalProps) {
     event.preventDefault();
     if (!form.personName.trim()) {
       setError('Please enter who we should call.');
+      haptic.error();
       return;
     }
     if (form.phone.replace(/\D/g, '').length < 7) {
       setError('Please enter a valid mobile or landline phone number.');
+      haptic.error();
       return;
     }
     if (!form.medicineName.trim()) {
       setError('Please enter the medicine name.');
+      haptic.error();
       return;
     }
     setError('');
     setSubmitted(true);
+    haptic.success();
   };
 
   const formattedTime = (() => {
@@ -248,6 +253,7 @@ export function ReminderModal({ open, onClose }: ReminderModalProps) {
 
               <button
                 type="submit"
+                data-haptic="off"
                 className="mt-1.5 w-full min-h-[42px] rounded-full bg-[#141413] text-[#F3F1EB] text-[13px] font-medium hover:bg-[#2E2D2A] active:scale-[0.98] transition-[background-color,transform] cursor-pointer"
               >
                 Preview reminder call

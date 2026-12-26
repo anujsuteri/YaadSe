@@ -28,6 +28,7 @@ import {
   saveTtsSpeaker,
   type AgentVoiceInfo,
 } from '@/lib/sarvamExtras';
+import { haptic } from '@/lib/haptics';
 import { ScrollReveal } from '@/components/Reveal';
 import {
   clearSchedule,
@@ -236,12 +237,14 @@ export function SchedulePage() {
     const cleanTimes = medForm.call_times.filter((t) => /^\d{2}:\d{2}$/.test(t));
     if (cleanTimes.length === 0) {
       setMedError('Add at least one valid call time.');
+      haptic.error();
       return;
     }
 
     const uniqueSortedTimes = Array.from(new Set(cleanTimes)).sort();
     if (uniqueSortedTimes.length !== cleanTimes.length) {
       setMedError('Remove duplicate call times for the same medicine.');
+      haptic.error();
       return;
     }
 
@@ -273,9 +276,11 @@ export function SchedulePage() {
       });
       setSaveStatus('success');
       setSaveMessage(`Saved ${saved.medicine_name} locally.`);
+      haptic.success();
       closeMedForm();
     } catch (err) {
       setMedError(err instanceof Error ? err.message : 'Could not save medicine.');
+      haptic.error();
     } finally {
       setMedSaving(false);
     }
@@ -289,9 +294,11 @@ export function SchedulePage() {
       if (editingId === id) closeMedForm();
       setSaveStatus('success');
       setSaveMessage('Medicine removed from schedule.');
+      haptic.deleteConfirmed();
     } catch (err) {
       setSaveStatus('error');
       setSaveMessage(err instanceof Error ? err.message : 'Could not delete medicine.');
+      haptic.error();
     }
   };
 
@@ -308,6 +315,7 @@ export function SchedulePage() {
     if (Object.keys(nextErrors).length > 0) {
       setSaveStatus('error');
       setSaveMessage('Please fix the highlighted elder details before saving.');
+      haptic.error();
       return;
     }
 
@@ -332,9 +340,11 @@ export function SchedulePage() {
       setSaveMessage(
         `Saved ${saved.full_name} locally (${saved.consent_given ? 'consent recorded' : 'consent required before calls'}).`
       );
+      haptic.success();
     } catch (err) {
       setSaveStatus('error');
       setSaveMessage(err instanceof Error ? err.message : 'Could not save elder details.');
+      haptic.error();
     }
   };
 
@@ -343,6 +353,7 @@ export function SchedulePage() {
     if (!elder) {
       setSaveStatus('success');
       setSaveMessage(`Call language set to ${nextLanguage}. Save elder details to keep it.`);
+      haptic.success();
       return;
     }
 
@@ -364,9 +375,11 @@ export function SchedulePage() {
       setElder(saved);
       setSaveStatus('success');
       setSaveMessage(`Call language updated to ${nextLanguage}.`);
+      haptic.success();
     } catch (err) {
       setSaveStatus('error');
       setSaveMessage(err instanceof Error ? err.message : 'Could not update language.');
+      haptic.error();
     }
   };
 
@@ -397,9 +410,11 @@ export function SchedulePage() {
             : `Removed ${res.removedMedicines} medicines from schedule.`
         );
       }
+      haptic.deleteConfirmed();
     } catch (err) {
       setSaveStatus('error');
       setSaveMessage(err instanceof Error ? err.message : 'Could not delete schedule.');
+      haptic.error();
     } finally {
       setClearingSchedule(false);
     }

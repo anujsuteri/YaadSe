@@ -20,6 +20,7 @@ import { FilledIcon } from '@/components/dashboard/FilledIcon';
 import { TriageBadge } from '@/components/dashboard/TriageBadge';
 import { SummaryTranslateBar } from '@/components/dashboard/SummaryTranslateBar';
 import { resolveCallTriageLevel } from '@/lib/sarvamExtras';
+import { haptic } from '@/lib/haptics';
 import { ScrollReveal } from '@/components/Reveal';
 import { mapCallRecordToLatestSummary } from '@/lib/callsApi';
 import {
@@ -234,6 +235,7 @@ export function DashboardPage() {
     if (!elder) return;
     setTestCallBusy(true);
     setTestCallMessage(null);
+    haptic.callConnected();
     try {
       const firstMed = medicines[0];
       const result = await triggerStartCall({
@@ -252,18 +254,21 @@ export function DashboardPage() {
               ? result.reason ?? 'Call queued — concurrency is full.'
               : 'Test call started via your published YaadSe Samvaad agent.',
         });
+        haptic.success();
         void loadData();
       } else {
         setTestCallMessage({
           ok: false,
           text: result.reason ?? result.error ?? 'Could not start the test call.',
         });
+        haptic.error();
       }
     } catch (err) {
       setTestCallMessage({
         ok: false,
         text: err instanceof Error ? err.message : 'Could not reach the call service.',
       });
+      haptic.error();
     } finally {
       setTestCallBusy(false);
     }
@@ -274,6 +279,7 @@ export function DashboardPage() {
     try {
       await resolveHealthIssue(issueId);
       setOpenIssues((prev) => prev.filter((i) => i.id !== issueId));
+      haptic.doseConfirmed();
     } finally {
       setResolvingId(null);
     }
@@ -287,6 +293,7 @@ export function DashboardPage() {
       setElder((prev) =>
         prev ? { ...prev, calls_paused: false, paused_reason: null, paused_at: null } : prev
       );
+      haptic.toggle(true);
     } finally {
       setResuming(false);
     }

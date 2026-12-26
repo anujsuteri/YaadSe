@@ -14,6 +14,7 @@ import {
   type DoseStatus,
 } from '../data/content';
 import { StatusBadge } from './StatusBadge';
+import { haptic } from '@/lib/haptics';
 
 type PlaybackState = 'idle' | 'playing' | 'paused' | 'done';
 
@@ -58,6 +59,7 @@ export function CallDemoCard() {
       setVisibleCount((prev) => prev + 1);
       if (nextTurn.flipsStatus) {
         setDoseStatus('taken');
+        haptic.doseConfirmed();
       }
     }, delay);
 
@@ -79,6 +81,7 @@ export function CallDemoCard() {
     setElapsedSec(0);
     setDoseStatus('calling');
     setPlayback('playing');
+    haptic.callConnected();
   };
 
   const handleTogglePlay = () => {
@@ -86,8 +89,10 @@ export function CallDemoCard() {
       startCall();
     } else if (playback === 'playing') {
       setPlayback('paused');
+      haptic.soft();
     } else {
       setPlayback('playing');
+      haptic.callConnected();
     }
   };
 
@@ -96,6 +101,7 @@ export function CallDemoCard() {
     setVisibleCount(2);
     setElapsedSec(0);
     setDoseStatus('scheduled');
+    haptic.rigid();
   };
 
   const formatDuration = (sec: number) => {
@@ -202,6 +208,7 @@ export function CallDemoCard() {
           <div className="flex items-center gap-2">
             <button
               type="button"
+              data-haptic="off"
               onClick={handleTogglePlay}
               className="flex-1 min-h-[36px] px-3 rounded-full yaadse-btn-dark text-[12px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
@@ -224,6 +231,7 @@ export function CallDemoCard() {
             {playback !== 'idle' ? (
               <button
                 type="button"
+                data-haptic="off"
                 onClick={handleReset}
                 aria-label="Reset sample call"
                 className="w-9 h-9 rounded-full yaadse-btn-soft inline-flex items-center justify-center shrink-0 cursor-pointer"

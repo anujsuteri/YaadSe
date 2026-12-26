@@ -29,6 +29,7 @@ import {
 } from './sarvam/languages.ts';
 import { fetchSarvamInteractionTranscript } from './sarvam/samvaad.ts';
 import { dispatchLocalPushAlerts } from './push.ts';
+import { ensureCallEmbeddings } from './sarvam/vectorStore.ts';
 
 const RETRY_DELAY_MINUTES = 15;
 
@@ -490,6 +491,14 @@ export async function handleSamvaadWebhook(params: {
         if (c) c.push_sent_at = new Date().toISOString();
       });
     }
+  }
+
+  // Index call & problem vectors locally for History semantic search & recurrence detection
+  const savedCallSnapshot = readDb().calls.find((c) => c.id === savedCallId);
+  if (savedCallSnapshot) {
+    void ensureCallEmbeddings([savedCallSnapshot, ...readDb().calls.filter((c) => c.id !== savedCallId).slice(0, 40)]).catch(
+      () => undefined
+    );
   }
 
   return {

@@ -11,10 +11,28 @@ import {
   normalizeSupportedLanguageCode,
   parsePrismTriageResponse,
 } from '../server/sarvam/languages.ts';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import {
   verifySarvamWebhookSignature,
   verifyWebhookToken,
 } from '../server/webhookVerify.ts';
+import {
+  cosineSimilarity,
+  formatSearchDocumentInput,
+  formatSearchQueryInput,
+  formatSimilarityInput,
+  normalizeL2,
+} from '../server/sarvam/embeddings.ts';
+import {
+  buildCallEmbeddingSource,
+  computeProblemRecurrence,
+  getVectorsFilePath,
+  readVectorStore,
+  semanticSearchCalls,
+} from '../server/sarvam/vectorStore.ts';
+import type { CallRecord } from '../server/store.ts';
 
 // Ensure globalThis.crypto is available for Web Crypto helpers under Node/tsx
 if (!globalThis.crypto) {
@@ -384,6 +402,176 @@ await test('Supported language allowlist enforces all 12 Samvaad languages and r
   assert.equal(normalizeSupportedLanguageCode('Assamese'), 'as-IN');
   assert.equal(normalizeSupportedLanguageCode('Spanish'), null);
   assert.equal(normalizeSupportedLanguageCode('es-ES'), null);
+});
+
+await test('EmbeddingGemma 2 task prefixes, L2 normalization, and cosine similarity match docs', () => {
+  assert.equal(
+    formatSearchQueryInput('  knee pain   walking  '),
+    'task: search result | query: knee pain walking'
+  );
+  assert.equal(
+    formatSearchDocumentInput('बाएं घुटने में हल्का दर्द', 'Metformin 500 mg'),
+    'title: Metformin 500 mg | text: बाएं घुटने में हल्का दर्द'
+  );
+  assert.equal(
+    formatSearchDocumentInput('Slept well after lunch', null),
+    'title: none | text: Slept well after lunch'
+  );
+  assert.equal(
+    formatSimilarityInput('चक्कर आना और कमजोरी'),
+    'task: sentence similarity | query: चक्कर आना और कमजोरी'
+  );
+
+  const normed = normalizeL2([3, 4]);
+  assert.ok(Math.abs(normed[0] - 0.6) < 1e-6);
+  assert.ok(Math.abs(normed[1] - 0.8) < 1e-6);
+  assert.ok(Math.abs(cosineSimilarity([1, 0, 0], [1, 0, 0]) - 1) < 1e-6);
+  assert.ok(Math.abs(cosineSimilarity([1, 0, 0], [0, 1, 0])) < 1e-6);
+});
+
+await test('Local vector store caches vectors by hash, returns only real matches, and counts problem recurrence', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'yaadse-vec-test-'));
+  const prevDataFile = process.env.DATA_FILE;
+  process.env.DATA_FILE = path.join(tmpDir, 'yaadse-db.json');
+
+  try {
+    const baseCall = (overrides: Partial<CallRecord>): CallRecord => ({
+      id: 'c1',
+      owner_id: 'local-owner',
+      elder_id: 'elder_1',
+      elder_uuid: null,
+      medicine_id: null,
+      call_time_id: null,
+      medicine_name: 'Metformin 500 mg',
+      medicine_note: 'After lunch',
+      transcript: '',
+      language: 'Hindi',
+      called_at: '2026-12-24T08:00:00Z',
+      dose_date: '2026-12-24',
+      scheduled_time_hhmm: '13:30',
+      duration_seconds: 42,
+      attempts: 1,
+      attempt_number: 1,
+      is_retry: false,
+      retry_of_call_id: null,
+      retry_scheduled_at: null,
+      call_status: 'connected',
+      connectivity_status: 'connected',
+      provider_attempt_id: null,
+      provider_interaction_id: null,
+      webhook_event_key: null,
+      medicine_taken: 'yes',
+      summary: 'All fine.',
+      mood: 'Fine',
+      food: 'Lunch',
+      problem: null,
+      urgent: false,
+      urgent_keyword_hit: null,
+      triage_level: 'normal',
+      triage_confidence: 0.9,
+      triage_probabilities: null,
+      triage_source: 'prism',
+      stop_requested: false,
+      review_status: 'ready',
+      outputs_source: 'sarvam_105b',
+      raw_model_error: null,
+      last_problem_sent: null,
+      push_sent_at: null,
+      raw_webhook_payload: null,
+      is_test_data: false,
+      created_at: '2026-12-24T08:00:00Z',
+      updated_at: '2026-12-24T08:00:00Z',
+      ...overrides,
+    });
+
+    const calls: CallRecord[] = [
+      baseCall({
+        id: 'call_knee_hi',
+        summary: 'सुबह टहलते समय बाएं घुटने में हल्का दर्द और अकड़न बताई।',
+        problem: 'बाएं घुटने में दर्द',
+      }),
+      baseCall({
+        id: 'call_dizzy_1',
+        summary: 'Felt dizzy before lunch and skipped dose.',
+        problem: 'Mild dizziness before lunch',
+      }),
+      baseCall({
+        id: 'call_dizzy_2',
+        summary: 'सुबह उठते समय हल्का चक्कर आया।',
+        problem: 'सुबह हल्का चक्कर आना',
+      }),
+      baseCall({
+        id: 'call_fine',
+        summary: 'Took medicine after breakfast. Feeling cheerful.',
+        problem: null,
+      }),
+    ];
+
+    let apiCalls = 0;
+    // Deterministic 4D concept space: [knee, dizzy, fine, unrelated]
+    const mockEmbed = async ({ inputs }: { inputs: string[] }) => {
+      apiCalls++;
+      const vectors = inputs.map((text) => {
+        const lower = text.toLowerCase();
+        if (lower.includes('knee') || lower.includes('घुटने')) return normalizeL2([0.96, 0.05, 0.05, 0]);
+        if (lower.includes('dizzy') || lower.includes('dizziness') || lower.includes('चक्कर')) {
+          return normalizeL2([0.05, 0.96, 0.05, 0]);
+        }
+        if (lower.includes('rocket') || lower.includes('quantum')) return normalizeL2([0, 0, 0, 1]);
+        return normalizeL2([0.05, 0.05, 0.95, 0]);
+      });
+      return { ok: true as const, model: 'embeddinggemma-2', vectors };
+    };
+
+    const kneeSearch = await semanticSearchCalls({
+      query: 'knee pain walking',
+      calls,
+      embedFn: mockEmbed,
+    });
+    assert.equal(kneeSearch.ok, true);
+    if (kneeSearch.ok) {
+      assert.deepEqual(
+        kneeSearch.matches.map((m) => m.call_id),
+        ['call_knee_hi']
+      );
+    }
+    assert.equal(apiCalls, 2); // 1 batch for indexing docs/problems + 1 query call
+
+    // Second search must reuse local vectors on disk (only 1 query embed call)
+    const noMatchSearch = await semanticSearchCalls({
+      query: 'quantum rocket',
+      calls,
+      embedFn: mockEmbed,
+    });
+    assert.equal(noMatchSearch.ok, true);
+    if (noMatchSearch.ok) {
+      assert.deepEqual(noMatchSearch.matches, []);
+    }
+    assert.equal(apiCalls, 3);
+
+    const recurrence = await computeProblemRecurrence({ calls, embedFn: mockEmbed });
+    assert.equal(recurrence.ok, true);
+    if (recurrence.ok) {
+      assert.equal(recurrence.recurrenceByCallId.call_dizzy_1?.count, 2);
+      assert.deepEqual(recurrence.recurrenceByCallId.call_dizzy_1?.related_call_ids, ['call_dizzy_2']);
+      assert.equal(recurrence.recurrenceByCallId.call_knee_hi, undefined);
+    }
+
+    assert.ok(fs.existsSync(getVectorsFilePath()));
+    const persisted = readVectorStore();
+    assert.equal(Object.keys(persisted.vectors).length, 4);
+    const built = buildCallEmbeddingSource(calls[0]);
+    assert.equal(built.title, null);
+    assert.ok(built.docInput.startsWith('title: none | text: '));
+    assert.ok(built.docInput.includes('Metformin 500 mg'));
+  } finally {
+    if (prevDataFile === undefined) {
+      delete process.env.DATA_FILE;
+    } else {
+      process.env.DATA_FILE = prevDataFile;
+    }
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 });
 
 console.log(`\nSummary: ${passed} passed, ${failed} failed`);

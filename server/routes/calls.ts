@@ -4,6 +4,10 @@ import { initiateYaadSeCall } from '../dispatch.ts';
 import { summarizeTranscriptWithSarvam105B } from '../sarvam/sarvam105b.ts';
 import { classifyCallWithPrism } from '../sarvam/prism.ts';
 import { combineTriageWithKeywordBackup } from '../sarvam/languages.ts';
+import {
+  computeProblemRecurrence,
+  semanticSearchCalls,
+} from '../sarvam/vectorStore.ts';
 
 export function createCallsRouter(): Router {
   const router = Router();
@@ -14,6 +18,64 @@ export function createCallsRouter(): Router {
       .sort((a, b) => b.called_at.localeCompare(a.called_at))
       .slice(0, 100);
     res.json({ ok: true, calls });
+  });
+
+  router.post('/calls/search', async (req, res) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const query = typeof body.query === 'string' ? body.query.trim() : '';
+    if (!query || query.length < 2 || query.length > 400) {
+      res.status(400).json({
+        ok: false,
+        error: 'Search query must be between 2 and 400 characters.',
+      });
+      return;
+    }
+
+    const db = readDb();
+    const sortedCalls = [...db.calls]
+      .sort((a, b) => b.called_at.localeCompare(a.called_at))
+      .slice(0, 100);
+
+    const result = await semanticSearchCalls({
+      query,
+      calls: sortedCalls,
+    });
+
+    if (!result.ok) {
+      res.status(result.status).json(result);
+      return;
+    }
+
+    res.json({
+      ok: true,
+      model: result.model,
+      vector_count: result.vectorCount,
+      query,
+      matches: result.matches,
+    });
+  });
+
+  router.get('/calls/recurrence', async (_req, res) => {
+    const db = readDb();
+    const sortedCalls = [...db.calls]
+      .sort((a, b) => b.called_at.localeCompare(a.called_at))
+      .slice(0, 100);
+
+    const result = await computeProblemRecurrence({
+      calls: sortedCalls,
+    });
+
+    if (!result.ok) {
+      res.status(result.status).json(result);
+      return;
+    }
+
+    res.json({
+      ok: true,
+      model: result.model,
+      vector_count: result.vectorCount,
+      recurrence_by_call_id: result.recurrenceByCallId,
+    });
   });
 
   router.post('/calls/start', async (req, res) => {

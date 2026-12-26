@@ -339,6 +339,52 @@ export async function fetchCalls(limit = 60): Promise<CallDbRecord[]> {
   return (data.calls ?? []).slice(0, limit);
 }
 
+export interface SemanticSearchMatch {
+  call_id: string;
+  similarity: number;
+}
+
+export interface SemanticSearchResponse {
+  ok: true;
+  model: string;
+  vector_count: number;
+  query: string;
+  matches: SemanticSearchMatch[];
+}
+
+export async function searchCallsSemantic(query: string): Promise<SemanticSearchResponse> {
+  return apiRequestJson<SemanticSearchResponse>(
+    '/api/calls/search',
+    {
+      method: 'POST',
+      body: JSON.stringify({ query }),
+    },
+    'Could not reach local call search.'
+  );
+}
+
+export interface ProblemRecurrenceEntry {
+  call_id: string;
+  count: number;
+  related_call_ids: string[];
+  top_similarity: number;
+}
+
+export interface ProblemRecurrenceResponse {
+  ok: true;
+  model: string;
+  vector_count: number;
+  recurrence_by_call_id: Record<string, ProblemRecurrenceEntry>;
+}
+
+export async function fetchProblemRecurrence(): Promise<ProblemRecurrenceResponse> {
+  return apiRequestJson<ProblemRecurrenceResponse>(
+    '/api/calls/recurrence',
+    undefined,
+    'Could not load recurring problem counts.'
+  );
+}
+
 export async function fetchOpenHealthIssues(): Promise<HealthIssueRecord[]> {
   const data = await apiRequestJson<{ ok: true; issues: HealthIssueRecord[] }>('/api/health-issues');
   return (data.issues ?? []).filter((i) => i.status === 'open');

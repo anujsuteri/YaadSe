@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { Cancel01Icon, Download04Icon } from '@hugeicons/core-free-icons';
 import { usePWAInstall } from '@/hooks/usePWAInstall';
+import { haptic } from '@/lib/haptics';
 
 interface PWAInstallButtonProps {
   variant?: 'header' | 'sidebar' | 'menu';
@@ -18,8 +19,12 @@ export function PWAInstallButton({ variant = 'header' }: PWAInstallButtonProps) 
 
   const handleClick = () => {
     if (isInstallable) {
-      void install();
+      haptic.medium();
+      void install().then((accepted) => {
+        if (accepted) haptic.success();
+      });
     } else if (isIOS) {
+      haptic.light();
       setShowIOSGuide(true);
     }
   };

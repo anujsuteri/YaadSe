@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { VolumeHighIcon, StopIcon, Loading03Icon } from '@hugeicons/core-free-icons';
 import { requestTtsPreview } from '@/lib/sarvamExtras';
+import { haptic } from '@/lib/haptics';
 
 interface VoicePreviewButtonProps {
   text: string;
@@ -52,17 +53,20 @@ export function VoicePreviewButton({
   const handleClick = async () => {
     if (status === 'playing' || status === 'loading') {
       stopPlayback();
+      haptic.rigid();
       return;
     }
 
     const cleanText = text.trim();
     if (!cleanText) {
       setErrorMsg('Enter a medicine name first to preview.');
+      haptic.error();
       return;
     }
 
     setErrorMsg('');
     setStatus('loading');
+    haptic.soft();
     const controller = new AbortController();
     abortRef.current = controller;
 
@@ -79,6 +83,7 @@ export function VoicePreviewButton({
     if (!result.ok) {
       setStatus('idle');
       setErrorMsg(result.error);
+      haptic.error();
       return;
     }
 
@@ -96,14 +101,17 @@ export function VoicePreviewButton({
           audioRef.current = null;
           setStatus('idle');
           setErrorMsg('Could not play the generated audio.');
+          haptic.error();
         }
       };
       setStatus('playing');
       await audio.play();
+      haptic.success();
     } catch {
       audioRef.current = null;
       setStatus('idle');
       setErrorMsg('Tap again to allow audio playback in your browser.');
+      haptic.warning();
     }
   };
 
@@ -111,6 +119,7 @@ export function VoicePreviewButton({
     <div className="inline-flex flex-col items-start gap-1">
       <button
         type="button"
+        data-haptic="off"
         onClick={() => void handleClick()}
         aria-label={status === 'playing' ? 'Stop voice preview' : `${label} in ${language}`}
         className={`${

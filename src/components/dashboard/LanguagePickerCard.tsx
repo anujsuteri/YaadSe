@@ -9,6 +9,7 @@ import {
   type AgentVoiceInfo,
 } from '@/lib/sarvamExtras';
 import { VoicePreviewButton } from '@/components/dashboard/VoicePreviewButton';
+import { haptic } from '@/lib/haptics';
 
 interface LanguagePickerCardProps {
   selectedLanguage: string;
@@ -97,7 +98,10 @@ export function LanguagePickerCard({
           <select
             id="compact-language-select"
             value={activePreview.name}
-            onChange={(e) => setDraftLang(e.target.value)}
+            onChange={(e) => {
+              setDraftLang(e.target.value);
+              haptic.selection();
+            }}
             className="h-9 px-3 rounded-lg yaadse-well text-[13px] text-[#141413]"
           >
             {LANGUAGES.map((lang) => (
@@ -126,7 +130,11 @@ export function LanguagePickerCard({
             {activeAgentSpeaker && !isMatchingAgentVoice ? (
               <button
                 type="button"
-                onClick={() => onSpeakerChange(activeAgentSpeaker)}
+                data-haptic="off"
+                onClick={() => {
+                  onSpeakerChange(activeAgentSpeaker);
+                  haptic.rigid();
+                }}
                 className="text-[11px] font-medium text-[#141413] underline underline-offset-2 hover:opacity-75 cursor-pointer whitespace-nowrap"
               >
                 Match call voice
@@ -136,7 +144,10 @@ export function LanguagePickerCard({
           <select
             id="compact-voice-select"
             value={selectedSpeaker}
-            onChange={(e) => onSpeakerChange(e.target.value)}
+            onChange={(e) => {
+              onSpeakerChange(e.target.value);
+              haptic.selection();
+            }}
             className="h-9 px-3 rounded-lg yaadse-well text-[13px] text-[#141413]"
           >
             {voiceOptions.map((voice) => (
