@@ -35,7 +35,7 @@ export function YaadSeLogo({
   const rightFill = isMono || isInverted ? inkColor : `url(#${uid}-right)`;
 
   return (
-    <span className={`inline-flex items-center gap-2 select-none ${className}`}>
+    <span className={`yaadse-logo-group inline-flex items-center gap-2 select-none ${className}`}>
       <svg
         width={px}
         height={px}
@@ -43,7 +43,7 @@ export function YaadSeLogo({
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
         aria-hidden="true"
-        className="shrink-0"
+        className="shrink-0 overflow-visible"
       >
         {!isMono && !isInverted ? (
           <defs>
@@ -76,19 +76,21 @@ export function YaadSeLogo({
         <path
           d="M4.2 10.6C4.2 9.16 5.44 8.08 6.86 8.32C11.52 9.11 14.95 12.66 15.65 17.56C15.72 18.08 15.32 18.55 14.79 18.55C10.17 18.55 4.2 15.68 4.2 10.6Z"
           fill={leftFill}
+          className="yaadse-logo-left"
         />
 
         {/* Right sculpted voice-petal mirroring the Y */}
         <path
           d="M27.8 10.6C27.8 9.16 26.56 8.08 25.14 8.32C20.48 9.11 17.05 12.66 16.35 17.56C16.28 18.08 16.68 18.55 17.21 18.55C21.83 18.55 27.8 15.68 27.8 10.6Z"
           fill={rightFill}
+          className="yaadse-logo-right"
         />
 
         {/* Central grounding stem — steady daily habit */}
         <rect x="13.75" y="17.2" width="4.5" height="11.2" rx="2.25" fill={inkColor} />
 
         {/* Timely chime node — the gentle call pulse */}
-        <circle cx="16" cy="6.6" r="2.8" fill={inkColor} />
+        <circle cx="16" cy="6.6" r="2.8" fill={inkColor} className="yaadse-logo-dot" />
       </svg>
 
       {showWordmark ? (

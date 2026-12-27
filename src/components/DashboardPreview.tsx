@@ -14,7 +14,7 @@ import {
   type SampleDose,
 } from '../data/content';
 import { StatusBadge } from './StatusBadge';
-import { ScrollReveal, YAADSE_EASE } from './Reveal';
+import { ScrollReveal, SPRING_SNAPPY, YAADSE_EASE } from './Reveal';
 
 type FilterOption = 'all' | 'taken' | 'not_taken' | 'no_answer';
 
@@ -94,14 +94,14 @@ export function DashboardPreview() {
     <section
       id="dashboard"
       aria-labelledby="dashboard-heading"
-      className="py-14 sm:py-20 bg-[#F3F1EB]"
+      className="py-10 sm:py-20 bg-[#F3F1EB]"
     >
       <div className="max-w-5xl mx-auto px-4 sm:px-6">
-        <ScrollReveal className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 mb-7">
+        <ScrollReveal className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 mb-5 sm:mb-7">
           <div>
             <h2
               id="dashboard-heading"
-              className="text-[28px] sm:text-[36px] font-normal leading-[1.1] tracking-[-0.025em] text-[#141413]"
+              className="text-[24px] sm:text-[36px] font-normal leading-[1.1] tracking-[-0.025em] text-[#141413]"
             >
               Daily family summary
             </h2>
@@ -155,39 +155,49 @@ export function DashboardPreview() {
                 </div>
 
                 <ul className="flex flex-col gap-2">
-                  {filteredDoses.map((dose) => {
-                    const isSelected = dose.id === selectedDose.id;
-                    return (
-                      <li key={dose.id}>
-                        <motion.button
-                          type="button"
-                          whileTap={{ scale: 0.99 }}
-                          onClick={() => setSelectedDoseId(dose.id)}
-                          aria-current={isSelected ? 'true' : undefined}
-                          className={`w-full text-left rounded-xl px-3.5 py-2.5 border transition-all cursor-pointer flex items-center justify-between gap-3 ${
-                            isSelected
-                              ? 'bg-[#F8F6F1] border-[#141413]/35 shadow-[0_2px_6px_-2px_rgba(20,20,19,0.1)]'
-                              : 'bg-[#FFFFFF] border-[#141413]/8 hover:bg-[#F7F6F2]'
-                          }`}
+                  <AnimatePresence initial={false}>
+                    {filteredDoses.map((dose) => {
+                      const isSelected = dose.id === selectedDose.id;
+                      return (
+                        <motion.li
+                          key={dose.id}
+                          initial={{ opacity: 0, y: 6 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -4 }}
+                          transition={{ duration: 0.16, ease: YAADSE_EASE }}
                         >
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-x-2">
-                              <span className="text-[13.5px] font-medium text-[#141413]">
-                                {dose.medicine}
-                              </span>
-                              <span className="text-[12px] text-[#5E5B54] tabular-nums">
-                                {dose.time}
-                              </span>
+                          <motion.button
+                            type="button"
+                            whileHover={{ x: 2 }}
+                            whileTap={{ scale: 0.99 }}
+                            transition={{ duration: 0.14 }}
+                            onClick={() => setSelectedDoseId(dose.id)}
+                            aria-current={isSelected ? 'true' : undefined}
+                            className={`w-full text-left rounded-xl px-3.5 py-2.5 border transition-colors cursor-pointer flex items-center justify-between gap-3 ${
+                              isSelected
+                                ? 'bg-[#F8F6F1] border-[#141413]/35 shadow-[0_2px_6px_-2px_rgba(20,20,19,0.1)]'
+                                : 'bg-[#FFFFFF] border-[#141413]/8 hover:bg-[#F7F6F2]'
+                            }`}
+                          >
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-x-2">
+                                <span className="text-[13.5px] font-medium text-[#141413]">
+                                  {dose.medicine}
+                                </span>
+                                <span className="text-[12px] text-[#5E5B54] tabular-nums">
+                                  {dose.time}
+                                </span>
+                              </div>
+                              <p className="text-[12px] text-[#5E5B54] truncate">
+                                {dose.schedule}
+                              </p>
                             </div>
-                            <p className="text-[12px] text-[#5E5B54] truncate">
-                              {dose.schedule}
-                            </p>
-                          </div>
-                          <StatusBadge status={dose.status} />
-                        </motion.button>
-                      </li>
-                    );
-                  })}
+                            <StatusBadge status={dose.status} />
+                          </motion.button>
+                        </motion.li>
+                      );
+                    })}
+                  </AnimatePresence>
                 </ul>
               </div>
 
@@ -257,7 +267,7 @@ export function DashboardPreview() {
             </div>
 
             {/* Interactive EvilCharts weekly bar chart */}
-            <div className="px-4 py-5 sm:px-6 sm:py-6 border-t border-[#141413]/7 bg-[#FAF9F5]">
+            <div className="px-3 py-4 sm:px-6 sm:py-6 border-t border-[#141413]/7 bg-[#FAF9F5]">
               <div className="mb-4">
                 <p className="text-[14px] font-medium text-[#141413] leading-snug">
                   Weekly dose overview
@@ -279,34 +289,38 @@ export function DashboardPreview() {
                   const isDimmed = selectedSeries !== null && !isFocused;
 
                   return (
-                    <button
+                    <motion.button
                       key={series.key}
                       type="button"
+                      whileTap={{ scale: 0.975 }}
                       onClick={() => {
                         setSelectedSeries(isFocused ? null : series.key);
                         setChartResetKey((prev) => prev + 1);
                       }}
                       aria-pressed={isFocused}
-                      className={`text-left rounded-xl px-3 py-2.5 sm:px-4 sm:py-3 border transition-all duration-150 cursor-pointer ${
+                      className={`text-left rounded-xl px-2.5 py-2 sm:px-4 sm:py-3 border transition-[background-color,border-color,box-shadow,opacity] duration-150 cursor-pointer ${
                         isFocused
                           ? 'bg-[#FFFFFF] border-[#141413]/35 shadow-[0_4px_12px_-6px_rgba(20,20,19,0.16)]'
                           : 'bg-[#FFFFFF]/80 border-[#141413]/8 hover:bg-[#FFFFFF] hover:border-[#141413]/18'
                       } ${isDimmed ? 'opacity-50' : 'opacity-100'}`}
                     >
-                      <div className="flex items-center gap-1.5 text-[11.5px] font-medium text-[#5E5B54]">
+                      <div className="flex items-center gap-1.5 text-[11px] sm:text-[11.5px] font-medium text-[#5E5B54]">
                         <span
                           aria-hidden="true"
                           className={`w-2 h-2 rounded-full shrink-0 ${series.dot}`}
                         />
                         <span className="truncate">{series.label}</span>
                       </div>
-                      <p className="mt-1 text-[20px] sm:text-[24px] font-normal leading-none tracking-[-0.03em] text-[#141413] tabular-nums">
+                      <p
+                        key={`${series.key}-${value}`}
+                        className="soft-pop mt-1 text-[18px] sm:text-[24px] font-normal leading-none tracking-[-0.03em] text-[#141413] tabular-nums"
+                      >
                         {value}
                         <span className="text-[11px] font-normal text-[#5E5B54] ml-1.5 hidden sm:inline">
                           {inspectedDay ? 'today' : 'doses'}
                         </span>
                       </p>
-                    </button>
+                    </motion.button>
                   );
                 })}
               </div>
@@ -326,7 +340,7 @@ export function DashboardPreview() {
                   animationType={chartResetKey === 0 ? 'left-to-right' : 'none'}
                   defaultSelectedDataKey={selectedSeries}
                   onSelectionChange={setSelectedSeries}
-                  className="h-[210px] sm:h-[240px] aspect-auto"
+                  className="h-[188px] sm:h-[240px] aspect-auto"
                   chartProps={{
                     barSize: 32,
                     margin: { top: 8, right: 8, left: -24, bottom: 2 },
@@ -395,30 +409,39 @@ export function DashboardPreview() {
                   )}
                 </div>
 
-                <div
-                  role="group"
-                  aria-label="Inspect a day"
-                  className="flex items-center gap-1 flex-wrap"
-                >
-                  {SAMPLE_WEEKLY_CHART.map((day) => {
-                    const isActive = activeDay === day.day;
-                    return (
-                      <button
-                        key={day.day}
-                        type="button"
-                        onClick={() => setActiveDay(isActive ? null : day.day)}
-                        aria-pressed={isActive}
-                        className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors duration-150 cursor-pointer ${
-                          isActive
-                            ? 'bg-[#141413] text-[#F3F1EB]'
-                            : 'text-[#5E5B54] hover:bg-[#ECE9E1] hover:text-[#141413]'
-                        }`}
-                      >
-                        {day.day}
-                      </button>
-                    );
-                  })}
-                </div>
+                <LayoutGroup id="preview-day-inspector">
+                  <div
+                    role="group"
+                    aria-label="Inspect a day"
+                    className="flex items-center gap-1 flex-wrap"
+                  >
+                    {SAMPLE_WEEKLY_CHART.map((day) => {
+                      const isActive = activeDay === day.day;
+                      return (
+                        <button
+                          key={day.day}
+                          type="button"
+                          onClick={() => setActiveDay(isActive ? null : day.day)}
+                          aria-pressed={isActive}
+                          className={`relative px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors duration-150 cursor-pointer ${
+                            isActive
+                              ? 'text-[#F3F1EB]'
+                              : 'text-[#5E5B54] hover:bg-[#ECE9E1] hover:text-[#141413]'
+                          }`}
+                        >
+                          {isActive ? (
+                            <motion.span
+                              layoutId="preview-day-pill"
+                              transition={SPRING_SNAPPY}
+                              className="absolute inset-0 rounded-full bg-[#141413] pointer-events-none"
+                            />
+                          ) : null}
+                          <span className="relative z-10">{day.day}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </LayoutGroup>
               </div>
             </div>
           </div>

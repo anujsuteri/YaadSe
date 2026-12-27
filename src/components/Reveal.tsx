@@ -3,27 +3,52 @@ import { motion, useScroll, useTransform } from 'motion/react';
 
 export const YAADSE_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
+export const SPRING_SNAPPY = {
+  type: 'spring' as const,
+  stiffness: 460,
+  damping: 34,
+  mass: 0.7,
+};
+
+interface PageTransitionProps {
+  children: ReactNode;
+  className?: string;
+}
+
+export function PageTransition({ children, className = '' }: PageTransitionProps) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.26, ease: YAADSE_EASE }}
+      className={className}
+    >
+      {children}
+    </motion.div>
+  );
+}
+
 interface ScrollRevealProps {
   children: ReactNode;
   className?: string;
   delay?: number;
   y?: number;
-  amount?: number;
+  amount?: number | 'some' | 'all';
 }
 
 export function ScrollReveal({
   children,
   className = '',
   delay = 0,
-  y = 18,
-  amount = 0.08,
+  y = 14,
+  amount = 'some',
 }: ScrollRevealProps) {
   return (
     <motion.div
       initial={{ opacity: 0, y }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, amount }}
-      transition={{ duration: 0.52, delay, ease: YAADSE_EASE }}
+      transition={{ duration: 0.36, delay, ease: YAADSE_EASE }}
       className={className}
     >
       {children}
@@ -36,15 +61,15 @@ interface StaggerGroupProps {
   className?: string;
   delay?: number;
   stagger?: number;
-  amount?: number;
+  amount?: number | 'some' | 'all';
 }
 
 export function StaggerGroup({
   children,
   className = '',
-  delay = 0.04,
-  stagger = 0.065,
-  amount = 0.06,
+  delay = 0.03,
+  stagger = 0.05,
+  amount = 'some',
 }: StaggerGroupProps) {
   return (
     <motion.div
@@ -76,7 +101,7 @@ interface StaggerItemProps {
 export function StaggerItem({
   children,
   className = '',
-  y = 16,
+  y = 12,
 }: StaggerItemProps) {
   return (
     <motion.div
@@ -85,7 +110,7 @@ export function StaggerItem({
         visible: {
           opacity: 1,
           y: 0,
-          transition: { duration: 0.48, ease: YAADSE_EASE },
+          transition: { duration: 0.34, ease: YAADSE_EASE },
         },
       }}
       className={className}
@@ -117,7 +142,7 @@ export function ParallaxFloat({
   const rotate = useTransform(scrollYProgress, [0, 1], [-rotateOffset, rotateOffset]);
 
   return (
-    <div ref={ref} className={className}>
+    <div ref={ref} className={`relative ${className}`}>
       <motion.div style={rotateOffset ? { y, rotate } : { y }}>
         {children}
       </motion.div>

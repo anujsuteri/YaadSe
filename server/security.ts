@@ -2,7 +2,10 @@
 // Zero external dependencies; designed for safe, bounded memory usage at 1,000+ users.
 
 import type { NextFunction, Request, Response } from 'express';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
 import net from 'node:net';
+import path from 'node:path';
 
 // 65-byte uncompressed P-256 public key in unpadded base64url starts with 0x04 -> 'B'
 const VAPID_PUBLIC_KEY_PATTERN = /^B[A-Za-z0-9_-]{85,87}$/;
@@ -25,10 +28,78 @@ export interface ValidatedVapidKeys {
   privateKeyMalformed: boolean;
 }
 
+let cachedAutoVapid: { publicKey: string; privateKey: string } | null = null;
+
+function getAutoVapidFilePath(): string {
+  const configuredDb = process.env.DATA_FILE?.trim();
+  const dataDir = configuredDb
+    ? path.dirname(path.resolve(configuredDb))
+    : path.resolve(process.cwd(), 'server', 'data');
+  return path.join(dataDir, 'vapid-keys.json');
+}
+
+function getOrCreateAutoVapidKeys(): { publicKey: string; privateKey: string } | null {
+  if (cachedAutoVapid) return cachedAutoVapid;
+  const filePath = getAutoVapidFilePath();
+  try {
+    if (fs.existsSync(filePath)) {
+      const parsed = JSON.parse(fs.readFileSync(filePath, 'utf8')) as {
+        publicKey?: unknown;
+        privateKey?: unknown;
+      };
+      const pub = typeof parsed.publicKey === 'string' ? parsed.publicKey.trim() : '';
+      const priv = typeof parsed.privateKey === 'string' ? parsed.privateKey.trim() : '';
+      if (VAPID_PUBLIC_KEY_PATTERN.test(pub) && VAPID_PRIVATE_KEY_PATTERN.test(priv)) {
+        cachedAutoVapid = { publicKey: pub, privateKey: priv };
+        return cachedAutoVapid;
+      }
+    }
+  } catch {
+    // Regenerate below if corrupted/unreadable
+  }
+
+  try {
+    const ecdh = crypto.createECDH('prime256v1');
+    ecdh.generateKeys();
+    const publicKey = ecdh
+      .getPublicKey(undefined, 'uncompressed')
+      .toString('base64')
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=+$/g, '');
+    const privateKey = ecdh
+      .getPrivateKey()
+      .toString('base64')
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=+$/g, '');
+
+    if (!VAPID_PUBLIC_KEY_PATTERN.test(publicKey) || !VAPID_PRIVATE_KEY_PATTERN.test(privateKey)) {
+      return null;
+    }
+
+    fs.mkdirSync(path.dirname(filePath), { recursive: true });
+    const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
+    fs.writeFileSync(tmpPath, JSON.stringify({ publicKey, privateKey }, null, 2), {
+      encoding: 'utf8',
+      mode: 0o600,
+    });
+    fs.renameSync(tmpPath, filePath);
+    cachedAutoVapid = { publicKey, privateKey };
+    return cachedAutoVapid;
+  } catch {
+    return null;
+  }
+}
+
+let loggedVapidFallbackWarning = false;
+
 /**
  * Strictly validates VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY before exposing the
- * public key via /api/status or signing Web Push JWTs. Prevents accidentally
- * leaking a private key if both values were pasted into the same secret field.
+ * public key via /api/status or signing Web Push JWTs. When env vars are absent,
+ * partial, or contain invalid placeholder values, falls back cleanly to an
+ * auto-generated P-256 keypair stored in gitignored server/data/vapid-keys.json
+ * so browser push alerts work out of the box.
  */
 export function getValidatedVapidKeys(): ValidatedVapidKeys {
   const rawPub = cleanRawEnv('VAPID_PUBLIC_KEY');
@@ -37,10 +108,38 @@ export function getValidatedVapidKeys(): ValidatedVapidKeys {
   const publicValid = rawPub.length > 0 && VAPID_PUBLIC_KEY_PATTERN.test(rawPub);
   const privateValid = rawPriv.length > 0 && VAPID_PRIVATE_KEY_PATTERN.test(rawPriv);
 
+  if (publicValid && privateValid) {
+    return {
+      publicKey: rawPub,
+      privateKey: rawPriv,
+      configured: true,
+      publicKeyMalformed: false,
+      privateKeyMalformed: false,
+    };
+  }
+
+  const envHadInvalidValue = rawPub.length > 0 || rawPriv.length > 0;
+  const autoKeys = getOrCreateAutoVapidKeys();
+  if (autoKeys) {
+    if (envHadInvalidValue && !loggedVapidFallbackWarning) {
+      loggedVapidFallbackWarning = true;
+      console.warn(
+        '[YaadSe] Configured push alert keys were incomplete or invalid; using auto-generated local P-256 keys from server/data/vapid-keys.json.'
+      );
+    }
+    return {
+      publicKey: autoKeys.publicKey,
+      privateKey: autoKeys.privateKey,
+      configured: true,
+      publicKeyMalformed: false,
+      privateKeyMalformed: false,
+    };
+  }
+
   return {
-    publicKey: publicValid ? rawPub : null,
-    privateKey: privateValid ? rawPriv : null,
-    configured: publicValid && privateValid,
+    publicKey: null,
+    privateKey: null,
+    configured: false,
     publicKeyMalformed: rawPub.length > 0 && !publicValid,
     privateKeyMalformed: rawPriv.length > 0 && !privateValid,
   };

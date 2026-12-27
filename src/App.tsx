@@ -22,10 +22,12 @@ import { Footer } from './components/Footer';
 import { ReminderModal } from './components/ReminderModal';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { HapticsProvider } from './components/HapticsProvider';
-import { ParallaxFloat, ScrollReveal, YAADSE_EASE } from './components/Reveal';
+import { PageTransition, ParallaxFloat, ScrollReveal, YAADSE_EASE } from './components/Reveal';
+import { DashboardLayout } from './components/dashboard/DashboardNav';
 import { DashboardPage } from './pages/DashboardPage';
 import { SchedulePage } from './pages/SchedulePage';
 import { HistoryPage } from './pages/HistoryPage';
+import { NotificationsPage } from './pages/NotificationsPage';
 import { FamilyPage } from './pages/FamilyPage';
 import { FeaturesPage } from './pages/FeaturesPage';
 import { HowItWorksPage } from './pages/HowItWorksPage';
@@ -97,7 +99,7 @@ function HomePage() {
       <main id="main-content">
         <section
           aria-labelledby="hero-heading"
-          className="relative pt-8 pb-0 sm:pt-12 overflow-x-clip"
+          className="relative pt-6 pb-0 sm:pt-12 overflow-x-clip"
         >
           <div
             aria-hidden="true"
@@ -143,7 +145,7 @@ function HomePage() {
                 initial={{ opacity: 0, y: 14 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.56, ease: YAADSE_EASE }}
-                className="text-[32px] sm:text-[44px] lg:text-[52px] font-normal leading-[1.05] tracking-[-0.032em] text-[#141413]"
+                className="text-[28px] sm:text-[44px] lg:text-[52px] font-normal leading-[1.06] tracking-[-0.032em] text-[#141413]"
               >
                 Every dose remembered. Every call that matters.
               </motion.h1>
@@ -152,7 +154,7 @@ function HomePage() {
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.54, delay: 0.08, ease: YAADSE_EASE }}
-                className="mt-3 text-[13.5px] sm:text-[14.5px] text-[#5E5B54] max-w-md mx-auto leading-relaxed"
+                className="mt-2.5 sm:mt-3 text-[13px] sm:text-[14.5px] text-[#5E5B54] max-w-md mx-auto leading-relaxed"
               >
                 YaadSe tells you when your parents need to hear from you. It reminds them about medicines, checks how they feel, and lets you know when and why to call.
               </motion.p>
@@ -161,23 +163,29 @@ function HomePage() {
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.48, delay: 0.16, ease: YAADSE_EASE }}
-                className="mt-5 flex flex-wrap items-center justify-center gap-2.5"
+                className="mt-4 sm:mt-5 flex flex-wrap items-center justify-center gap-2 sm:gap-2.5"
               >
                 <motion.button
                   type="button"
                   whileHover={{ y: -1 }}
                   whileTap={{ scale: 0.97 }}
                   onClick={openReminder}
-                  className="min-h-[38px] px-5 rounded-full yaadse-btn-dark text-[12.5px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                  className="min-h-[36px] sm:min-h-[38px] px-4 sm:px-5 rounded-full yaadse-btn-dark text-[12px] sm:text-[12.5px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
                 >
                   <HugeiconsIcon icon={Call02Icon} size={13} strokeWidth={2} aria-hidden="true" />
                   <span>Set a reminder</span>
                 </motion.button>
                 <Link
                   to="/demo"
-                  className="min-h-[38px] px-4 rounded-full yaadse-btn-soft text-[12.5px] font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+                  className="group min-h-[36px] sm:min-h-[38px] px-3.5 sm:px-4 rounded-full yaadse-btn-soft text-[12px] sm:text-[12.5px] font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
                 >
-                  <HugeiconsIcon icon={PlayIcon} size={13} strokeWidth={2} aria-hidden="true" />
+                  <HugeiconsIcon
+                    icon={PlayIcon}
+                    size={13}
+                    strokeWidth={2}
+                    aria-hidden="true"
+                    className="transition-transform duration-180 group-hover:scale-110 group-hover:translate-x-0.5"
+                  />
                   <span>Watch demo</span>
                 </Link>
               </motion.div>
@@ -188,7 +196,7 @@ function HomePage() {
               initial={{ opacity: 0, y: 20, scale: 0.985 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               transition={{ duration: 0.65, delay: 0.2, ease: YAADSE_EASE }}
-              className="relative mt-8 sm:mt-10 scroll-mt-20 ref-hero-gradient rounded-2xl sm:rounded-[26px] px-3 py-6 sm:px-8 sm:py-10 lg:py-12 border border-[#141413]/10 overflow-hidden"
+              className="relative mt-6 sm:mt-10 scroll-mt-20 ref-hero-gradient rounded-2xl sm:rounded-[26px] px-2.5 py-4 sm:px-8 sm:py-10 lg:py-12 border border-[#141413]/10 overflow-hidden"
             >
               {/* Translucent fluted glass texture overlay */}
               <div
@@ -224,25 +232,34 @@ function HomePage() {
   );
 }
 
+function AnimatedRoutes() {
+  return (
+    <Routes>
+      <Route path="/" element={<HomePage />} />
+      <Route path="/features" element={<PageTransition key="/features"><FeaturesPage /></PageTransition>} />
+      <Route path="/how-it-works" element={<PageTransition key="/how-it-works"><HowItWorksPage /></PageTransition>} />
+      <Route path="/demo" element={<PageTransition key="/demo"><DemoPage /></PageTransition>} />
+      <Route path="/privacy" element={<PageTransition key="/privacy"><PrivacyPage /></PageTransition>} />
+      <Route path="/terms" element={<PageTransition key="/terms"><TermsPage /></PageTransition>} />
+      <Route path="/tos" element={<Navigate to="/terms" replace />} />
+      <Route element={<DashboardLayout />}>
+        <Route path="/dashboard" element={<DashboardPage />} />
+        <Route path="/dashboard/schedule" element={<SchedulePage />} />
+        <Route path="/dashboard/history" element={<HistoryPage />} />
+        <Route path="/dashboard/notifications" element={<NotificationsPage />} />
+        <Route path="/dashboard/family" element={<FamilyPage />} />
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}
+
 export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <BrowserRouter>
         <ScrollToTop />
-        <Routes>
-          <Route path="/" element={<HomePage />} />
-          <Route path="/features" element={<FeaturesPage />} />
-          <Route path="/how-it-works" element={<HowItWorksPage />} />
-          <Route path="/demo" element={<DemoPage />} />
-          <Route path="/privacy" element={<PrivacyPage />} />
-          <Route path="/terms" element={<TermsPage />} />
-          <Route path="/tos" element={<Navigate to="/terms" replace />} />
-          <Route path="/dashboard" element={<DashboardPage />} />
-          <Route path="/dashboard/schedule" element={<SchedulePage />} />
-          <Route path="/dashboard/history" element={<HistoryPage />} />
-          <Route path="/dashboard/family" element={<FamilyPage />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+        <AnimatedRoutes />
         <OfflineIndicator />
         <HapticsProvider />
       </BrowserRouter>

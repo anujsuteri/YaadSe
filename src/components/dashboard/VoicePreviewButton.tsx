@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { VolumeHighIcon, StopIcon, Loading03Icon } from '@hugeicons/core-free-icons';
 import { requestTtsPreview } from '@/lib/sarvamExtras';
+import { AnimatePresence, motion } from 'motion/react';
+import { YAADSE_EASE } from '@/components/Reveal';
 import { haptic } from '@/lib/haptics';
 
 interface VoicePreviewButtonProps {
@@ -117,8 +119,9 @@ export function VoicePreviewButton({
 
   return (
     <div className="inline-flex flex-col items-start gap-1">
-      <button
+      <motion.button
         type="button"
+        whileTap={{ scale: 0.95 }}
         data-haptic="off"
         onClick={() => void handleClick()}
         aria-label={status === 'playing' ? 'Stop voice preview' : `${label} in ${language}`}
@@ -126,28 +129,61 @@ export function VoicePreviewButton({
           compact ? 'h-8 px-3 text-[12px]' : 'h-9 px-3.5 text-[12px]'
         } rounded-full yaadse-btn-soft font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer`}
       >
-        {status === 'loading' ? (
-          <>
-            <HugeiconsIcon icon={Loading03Icon} size={13} strokeWidth={2} className="animate-spin" aria-hidden="true" />
-            <span>Loading voice…</span>
-          </>
-        ) : status === 'playing' ? (
-          <>
-            <HugeiconsIcon icon={StopIcon} size={12} strokeWidth={2.2} aria-hidden="true" />
-            <span>Stop preview</span>
-          </>
-        ) : (
-          <>
-            <HugeiconsIcon icon={VolumeHighIcon} size={13} strokeWidth={2} aria-hidden="true" />
-            <span>{label}</span>
-          </>
-        )}
-      </button>
-      {errorMsg ? (
-        <p role="alert" className="text-[11px] text-[#8F2D14] max-w-[260px] leading-snug">
-          {errorMsg}
-        </p>
-      ) : null}
+        <AnimatePresence mode="wait" initial={false}>
+          {status === 'loading' ? (
+            <motion.span
+              key="loading"
+              initial={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.9 }}
+              transition={{ duration: 0.14, ease: YAADSE_EASE }}
+              className="inline-flex items-center gap-1.5"
+            >
+              <HugeiconsIcon icon={Loading03Icon} size={13} strokeWidth={2} className="animate-spin" aria-hidden="true" />
+              <span>Loading voice…</span>
+            </motion.span>
+          ) : status === 'playing' ? (
+            <motion.span
+              key="playing"
+              initial={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.9 }}
+              transition={{ duration: 0.14, ease: YAADSE_EASE }}
+              className="inline-flex items-center gap-1.5"
+            >
+              <HugeiconsIcon icon={StopIcon} size={12} strokeWidth={2.2} aria-hidden="true" />
+              <span>Stop preview</span>
+            </motion.span>
+          ) : (
+            <motion.span
+              key="idle"
+              initial={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.9 }}
+              transition={{ duration: 0.14, ease: YAADSE_EASE }}
+              className="inline-flex items-center gap-1.5"
+            >
+              <HugeiconsIcon icon={VolumeHighIcon} size={13} strokeWidth={2} aria-hidden="true" />
+              <span>{label}</span>
+            </motion.span>
+          )}
+        </AnimatePresence>
+      </motion.button>
+      <AnimatePresence initial={false}>
+        {errorMsg ? (
+          <motion.p
+            key={errorMsg}
+            role="alert"
+            initial={{ opacity: 0, y: -3 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -3 }}
+            transition={{ duration: 0.15, ease: YAADSE_EASE }}
+            className="text-[11px] text-[#8F2D14] max-w-[260px] leading-snug"
+          >
+            {errorMsg}
+          </motion.p>
+        ) : null}
+      </AnimatePresence>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { HugeiconsIcon } from '@hugeicons/react';
-import { ArrowLeft01Icon, PlusSignIcon, Cancel01Icon } from '@hugeicons/core-free-icons';
+import { ArrowLeft01Icon, PlusSignIcon } from '@hugeicons/core-free-icons';
 import {
   RELATION_SUGGESTIONS,
   type DeviceNotificationState,
@@ -10,9 +10,10 @@ import {
   type MemberNotificationStatus,
 } from '@/data/family';
 import { validateIndiaPhone } from '@/data/schedule';
-import { DashboardNav } from '@/components/dashboard/DashboardNav';
 import { FilledIcon } from '@/components/dashboard/FilledIcon';
-import { ScrollReveal } from '@/components/Reveal';
+import { DashboardModal } from '@/components/dashboard/DashboardModal';
+import { AnimatePresence, motion } from 'motion/react';
+import { ScrollReveal, SPRING_SNAPPY, YAADSE_EASE } from '@/components/Reveal';
 import {
   deleteFamilyMember,
   fetchFamilyMembers,
@@ -101,19 +102,19 @@ function AlertToggle({
       aria-checked={checked}
       data-haptic="off"
       onClick={onChange}
-      className="h-9 w-full px-3 rounded-lg yaadse-well flex items-center justify-between gap-2.5 hover:bg-[#E8E4DA] cursor-pointer"
+      className="h-9 w-full px-3 rounded-lg yaadse-well flex items-center justify-between gap-2.5 hover:bg-[#E8E4DA] transition-colors duration-150 cursor-pointer"
     >
       <span className="text-[12.5px] text-[#141413] text-left">{label}</span>
       <span
         aria-hidden="true"
-        className={`relative w-8 h-[18px] rounded-full transition-colors shrink-0 ${
+        className={`relative w-8 h-[18px] rounded-full transition-colors duration-200 shrink-0 flex items-center px-[2px] ${
           checked ? 'bg-[#141413]' : 'bg-[#D0CAC0]'
         }`}
       >
-        <span
-          className={`absolute top-[2px] left-[2px] w-3.5 h-3.5 rounded-full bg-[#FAF6EE] transition-transform ${
-            checked ? 'translate-x-[14px]' : 'translate-x-0'
-          }`}
+        <motion.span
+          animate={{ x: checked ? 14 : 0 }}
+          transition={SPRING_SNAPPY}
+          className="w-3.5 h-3.5 rounded-full bg-[#FAF6EE]"
         />
       </span>
     </button>
@@ -202,11 +203,11 @@ export function FamilyPage() {
     setConfirmRemoveId(null);
   };
 
-  const closeForm = () => {
+  const closeForm = useCallback(() => {
     setFormOpen(false);
     setEditingId(null);
     setFormError('');
-  };
+  }, []);
 
   const handleSubmitMember = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -349,51 +350,49 @@ export function FamilyPage() {
   const vapidReady = Boolean(vapidPublicKey);
 
   return (
-    <div className="dashboard-theme min-h-screen flex flex-col lg:flex-row">
-      <DashboardNav activeSection="family" />
-
-      <div className="flex-1 min-w-0 flex flex-col relative overflow-x-clip">
+    <div className="flex-1 min-w-0 flex flex-col relative overflow-x-clip">
         <header className="sticky top-0 z-30 bg-[#F3F1EB]/88 backdrop-blur-md border-b border-[#141413]/7">
-          <div className="max-w-4xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-1.5 min-w-0">
+          <div className="max-w-4xl mx-auto px-3 sm:px-6 h-13 sm:h-14 flex items-center justify-between gap-2.5 sm:gap-3">
+            <div className="flex items-center gap-1 sm:gap-1.5 min-w-0">
               <Link
                 to="/dashboard"
                 aria-label="Back to Today dashboard"
-                className="lg:hidden w-9 h-9 -ml-2 rounded-full inline-flex items-center justify-center text-[#141413] hover:bg-[#E6E3DA] shrink-0"
+                className="lg:hidden w-8.5 h-8.5 -ml-1.5 rounded-full inline-flex items-center justify-center text-[#141413] hover:bg-[#E6E3DA] shrink-0"
               >
                 <HugeiconsIcon icon={ArrowLeft01Icon} size={17} strokeWidth={2} aria-hidden="true" />
               </Link>
               <div className="min-w-0">
-                <h1 className="text-[16px] sm:text-[17px] leading-tight text-[#141413] font-medium truncate">
+                <h1 className="text-[15.5px] sm:text-[17px] leading-tight text-[#141413] font-medium truncate">
                   Family
                 </h1>
-                <p className="text-[11.5px] text-[#5E5B54] leading-tight truncate">
-                  Alert contacts &amp; Web Push notifications
+                <p className="text-[11px] sm:text-[11.5px] text-[#5E5B54] leading-tight truncate">
+                  Alert contacts &amp; Web Push alerts
                 </p>
               </div>
             </div>
 
-            <button
+            <motion.button
               type="button"
+              whileTap={{ scale: 0.96 }}
               onClick={openAddForm}
-              className="h-9 px-3.5 rounded-full yaadse-btn-dark text-[12px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+              className="h-8.5 sm:h-9 px-3 sm:px-3.5 rounded-full yaadse-btn-dark text-[11.5px] sm:text-[12px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <HugeiconsIcon icon={PlusSignIcon} size={13} strokeWidth={2.2} aria-hidden="true" />
               <span>Add member</span>
-            </button>
+            </motion.button>
           </div>
         </header>
 
         <main
           id="family-main"
-          className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 pt-4 pb-24 lg:pt-5 lg:pb-10 flex flex-col gap-3.5"
+          className="flex-1 max-w-4xl w-full mx-auto px-3 sm:px-6 pt-3.5 pb-[calc(5.25rem+env(safe-area-inset-bottom))] lg:pt-5 lg:pb-10 flex flex-col gap-3 sm:gap-3.5"
         >
           {/* Real Web Push subscription card */}
           <ScrollReveal y={14}>
-            <section className="ref-frame-gradient rounded-2xl p-[5px]">
-              <div className="rounded-[12px] yaadse-card p-4 flex flex-col gap-3">
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
-                  <div className="flex items-start gap-2.5 min-w-0">
+            <section className="ref-frame-gradient rounded-xl p-[3px]">
+              <div className="rounded-[9px] yaadse-card px-3 py-2.5 sm:px-3.5 sm:py-2.5 flex flex-col gap-2">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                  <div className="flex items-start sm:items-center gap-2 min-w-0">
                     <FilledIcon
                       name={
                         deviceState === 'allowed'
@@ -404,8 +403,8 @@ export function FamilyPage() {
                               ? 'alert'
                               : 'bell'
                       }
-                      size={18}
-                      className={`mt-0.5 ${
+                      size={15}
+                      className={`mt-0.5 sm:mt-0 shrink-0 ${
                         deviceState === 'allowed'
                           ? 'text-[#1E5C99]'
                           : deviceState === 'blocked'
@@ -414,25 +413,25 @@ export function FamilyPage() {
                       }`}
                     />
                     <div className="min-w-0">
-                      <h2 className="text-[15px] font-medium text-[#141413]">
-                        Web Push alerts on this device
+                      <h2 className="text-[13px] font-medium leading-tight text-[#141413]">
+                        Push alerts on this device
                       </h2>
-                      <p className="text-[12px] text-[#5E5B54] mt-0.5 leading-relaxed">
-                        Receive real browser alerts for urgent phrases, reported problems, and unanswered calls.
-                        {!vapidReady ? ' Add VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY in server/.env to enable subscriptions.' : ''}
+                      <p className="text-[11px] text-[#5E5B54] leading-snug mt-0.5">
+                        Instant alerts for urgent phrases, issues &amp; missed calls.
+                        {!vapidReady ? ' Preparing service…' : ''}
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                     {deviceState !== 'unsupported' && deviceState !== 'blocked' ? (
                       <button
                         type="button"
                         disabled={pushBusy || !vapidReady}
                         onClick={() => void handleEnableDevice()}
-                        className="h-9 px-4 rounded-full yaadse-btn-dark text-[12px] font-medium whitespace-nowrap cursor-pointer disabled:opacity-55"
+                        className="h-7 px-3 rounded-full yaadse-btn-dark text-[11px] font-medium whitespace-nowrap cursor-pointer disabled:opacity-55"
                       >
-                        {deviceState === 'allowed' ? 'Sync subscription' : 'Enable on this device'}
+                        {deviceState === 'allowed' ? 'Sync' : 'Enable'}
                       </button>
                     ) : null}
 
@@ -442,15 +441,15 @@ export function FamilyPage() {
                           type="button"
                           disabled={pushBusy}
                           onClick={() => void handleSendTestPush()}
-                          className="h-9 px-3.5 rounded-full yaadse-btn-soft text-[12px] font-medium whitespace-nowrap cursor-pointer disabled:opacity-55"
+                          className="h-7 px-2.5 rounded-full yaadse-btn-soft text-[11px] font-medium whitespace-nowrap cursor-pointer disabled:opacity-55"
                         >
-                          Send test alert
+                          Test
                         </button>
                         <button
                           type="button"
                           disabled={pushBusy}
                           onClick={() => void handleDisableDevice()}
-                          className="h-9 px-3 rounded-full yaadse-btn-soft text-[12px] font-medium whitespace-nowrap cursor-pointer disabled:opacity-55"
+                          className="h-7 px-2.5 rounded-full yaadse-btn-soft text-[11px] font-medium whitespace-nowrap cursor-pointer disabled:opacity-55"
                         >
                           Turn off
                         </button>
@@ -459,152 +458,202 @@ export function FamilyPage() {
                   </div>
                 </div>
 
-                {pushMessage ? (
-                  <p
-                    role="status"
-                    className={`text-[12px] font-medium ${pushMessage.ok ? 'text-[#1E5C99]' : 'text-[#B93A18]'}`}
-                  >
-                    {pushMessage.text}
-                  </p>
-                ) : null}
+                <AnimatePresence mode="wait">
+                  {pushMessage ? (
+                    <motion.p
+                      key={pushMessage.text}
+                      role="status"
+                      initial={{ opacity: 0, y: -3 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -3 }}
+                      transition={{ duration: 0.16, ease: YAADSE_EASE }}
+                      className={`text-[11px] font-medium leading-snug ${pushMessage.ok ? 'text-[#1E5C99]' : 'text-[#B93A18]'}`}
+                    >
+                      {pushMessage.text}
+                    </motion.p>
+                  ) : null}
+                </AnimatePresence>
 
-                <div className="pt-3 border-t border-[#141413]/8 max-w-xs">
-                  <AlertToggle
+                <div className="pt-1.5 border-t border-[#141413]/7 flex items-center justify-between gap-2">
+                  <button
                     id="device-haptics-toggle"
-                    label="Touch haptics on this device"
-                    checked={hapticsOn}
-                    onChange={() => {
+                    type="button"
+                    role="switch"
+                    aria-checked={hapticsOn}
+                    data-haptic="off"
+                    onClick={() => {
                       const next = !hapticsOn;
                       setHapticsOn(next);
                       setHapticsEnabled(next);
                       if (next) haptic.toggle(true);
                     }}
-                  />
+                    className="inline-flex items-center gap-2 text-[11.5px] text-[#5E5B54] hover:text-[#141413] transition-colors cursor-pointer"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`relative w-7 h-4 rounded-full transition-colors duration-200 shrink-0 flex items-center px-[2px] ${
+                        hapticsOn ? 'bg-[#141413]' : 'bg-[#D0CAC0]'
+                      }`}
+                    >
+                      <motion.span
+                        animate={{ x: hapticsOn ? 12 : 0 }}
+                        transition={SPRING_SNAPPY}
+                        className="w-3 h-3 rounded-full bg-[#FAF6EE]"
+                      />
+                    </span>
+                    <span>Touch haptics</span>
+                  </button>
                 </div>
               </div>
             </section>
           </ScrollReveal>
 
-          {formOpen ? (
-            <section className="rounded-2xl yaadse-card-sand p-4 sm:p-5">
-              <div className="flex items-center justify-between gap-2 mb-3">
-                <h2 className="text-[15px] font-medium text-[#141413]">
-                  {editingId ? 'Edit family member' : 'Add family member'}
-                </h2>
-                <button
-                  type="button"
-                  onClick={closeForm}
-                  aria-label="Close member form"
-                  className="w-8 h-8 -mr-1 rounded-full inline-flex items-center justify-center hover:bg-[#FFFFFF]/70 cursor-pointer"
-                >
-                  <HugeiconsIcon icon={Cancel01Icon} size={15} strokeWidth={2} aria-hidden="true" />
-                </button>
+          <DashboardModal
+            open={formOpen}
+            title={editingId ? 'Edit family member' : 'Add family member'}
+            subtitle="Choose who should get alerted about problems or unanswered calls."
+            closeLabel="Close member popup"
+            onClose={closeForm}
+            maxWidthClass="sm:max-w-lg"
+          >
+            <form onSubmit={(e) => void handleSubmitMember(e)} noValidate className="flex flex-col gap-3">
+              <AnimatePresence initial={false}>
+                {formError ? (
+                  <motion.p
+                    key={formError}
+                    role="alert"
+                    initial={{ opacity: 0, y: -4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -4 }}
+                    transition={{ duration: 0.16, ease: YAADSE_EASE }}
+                    className="rounded-lg bg-[#FF7850]/20 border border-[#FF7850]/80 text-[#141413] px-3 py-2 text-[12.5px] font-medium"
+                  >
+                    {formError}
+                  </motion.p>
+                ) : null}
+              </AnimatePresence>
+
+              <div className="flex flex-col gap-1">
+                <label htmlFor="member-name" className="text-[12px] font-medium text-[#141413]">Name</label>
+                <input
+                  id="member-name"
+                  type="text"
+                  autoFocus
+                  value={memberForm.full_name}
+                  onChange={(e) => setMemberForm((p) => ({ ...p, full_name: e.target.value }))}
+                  placeholder="Meera Nair"
+                  className="yaadse-input h-9 px-3 rounded-lg bg-[#FFFFFF] border border-[#141413]/12 text-[13px] text-[#141413]"
+                />
               </div>
 
-              <form onSubmit={(e) => void handleSubmitMember(e)} noValidate className="flex flex-col gap-3">
-                {formError ? (
-                  <p role="alert" className="rounded-lg bg-[#FF7850]/20 border border-[#FF7850]/80 text-[#141413] px-3 py-2 text-[12.5px] font-medium">
-                    {formError}
-                  </p>
-                ) : null}
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div className="flex flex-col gap-1">
-                    <label htmlFor="member-name" className="text-[12px] font-medium text-[#141413]">Name</label>
-                    <input
-                      id="member-name"
-                      type="text"
-                      value={memberForm.full_name}
-                      onChange={(e) => setMemberForm((p) => ({ ...p, full_name: e.target.value }))}
-                      placeholder="Meera Nair"
-                      className="h-9 px-3 rounded-lg bg-[#FFFFFF] border border-[#141413]/12 text-[13px] text-[#141413]"
-                    />
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    <label htmlFor="member-relation" className="text-[12px] font-medium text-[#141413]">Relation</label>
-                    <input
-                      id="member-relation"
-                      list="relation-options"
-                      type="text"
-                      value={memberForm.relation}
-                      onChange={(e) => setMemberForm((p) => ({ ...p, relation: e.target.value }))}
-                      placeholder="Daughter"
-                      className="h-9 px-3 rounded-lg bg-[#FFFFFF] border border-[#141413]/12 text-[13px] text-[#141413]"
-                    />
-                    <datalist id="relation-options">
-                      {RELATION_SUGGESTIONS.map((rel) => (
-                        <option key={rel} value={rel} />
-                      ))}
-                    </datalist>
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    <label htmlFor="member-phone" className="text-[12px] font-medium text-[#141413]">Phone (+91)</label>
-                    <input
-                      id="member-phone"
-                      type="tel"
-                      value={memberForm.phone_raw}
-                      onChange={(e) => setMemberForm((p) => ({ ...p, phone_raw: e.target.value }))}
-                      placeholder="+91 98450 67123"
-                      className="h-9 px-3 rounded-lg bg-[#FFFFFF] border border-[#141413]/12 text-[13px] text-[#141413] tabular-nums"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <AlertToggle
-                    id="form-problem-alerts"
-                    label="Problem alerts"
-                    checked={memberForm.problem_alerts_enabled}
-                    onChange={() =>
-                      setMemberForm((p) => ({ ...p, problem_alerts_enabled: !p.problem_alerts_enabled }))
-                    }
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="flex flex-col gap-1">
+                  <label htmlFor="member-relation" className="text-[12px] font-medium text-[#141413]">Relation</label>
+                  <input
+                    id="member-relation"
+                    list="relation-options"
+                    type="text"
+                    value={memberForm.relation}
+                    onChange={(e) => setMemberForm((p) => ({ ...p, relation: e.target.value }))}
+                    placeholder="Daughter"
+                    className="yaadse-input h-9 px-3 rounded-lg bg-[#FFFFFF] border border-[#141413]/12 text-[13px] text-[#141413]"
                   />
-                  <AlertToggle
-                    id="form-no-answer-alerts"
-                    label="No-answer alerts"
-                    checked={memberForm.no_answer_alerts_enabled}
-                    onChange={() =>
-                      setMemberForm((p) => ({ ...p, no_answer_alerts_enabled: !p.no_answer_alerts_enabled }))
-                    }
+                  <datalist id="relation-options">
+                    {RELATION_SUGGESTIONS.map((rel) => (
+                      <option key={rel} value={rel} />
+                    ))}
+                  </datalist>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <label htmlFor="member-phone" className="text-[12px] font-medium text-[#141413]">Phone (+91)</label>
+                  <input
+                    id="member-phone"
+                    type="tel"
+                    value={memberForm.phone_raw}
+                    onChange={(e) => setMemberForm((p) => ({ ...p, phone_raw: e.target.value }))}
+                    placeholder="+91 98450 67123"
+                    className="yaadse-input h-9 px-3 rounded-lg bg-[#FFFFFF] border border-[#141413]/12 text-[13px] text-[#141413] tabular-nums"
                   />
                 </div>
+              </div>
 
-                <div className="flex flex-wrap items-center gap-2 pt-1">
-                  <button type="submit" className="h-9 px-4 rounded-full yaadse-btn-dark text-[12.5px] font-medium cursor-pointer">
-                    {editingId ? 'Save changes' : 'Add family member'}
-                  </button>
-                  <button type="button" onClick={closeForm} className="h-9 px-4 rounded-full yaadse-btn-soft text-[12.5px] font-medium cursor-pointer">
-                    Cancel
-                  </button>
-                </div>
-              </form>
-            </section>
-          ) : null}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-0.5">
+                <AlertToggle
+                  id="form-problem-alerts"
+                  label="Problem alerts"
+                  checked={memberForm.problem_alerts_enabled}
+                  onChange={() =>
+                    setMemberForm((p) => ({ ...p, problem_alerts_enabled: !p.problem_alerts_enabled }))
+                  }
+                />
+                <AlertToggle
+                  id="form-no-answer-alerts"
+                  label="No-answer alerts"
+                  checked={memberForm.no_answer_alerts_enabled}
+                  onChange={() =>
+                    setMemberForm((p) => ({ ...p, no_answer_alerts_enabled: !p.no_answer_alerts_enabled }))
+                  }
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#141413]/8">
+                <motion.button whileTap={{ scale: 0.96 }} type="submit" className="h-9 px-4 rounded-full yaadse-btn-dark text-[12.5px] font-medium cursor-pointer">
+                  {editingId ? 'Save changes' : 'Add family member'}
+                </motion.button>
+                <motion.button whileTap={{ scale: 0.96 }} type="button" onClick={closeForm} className="h-9 px-4 rounded-full yaadse-btn-soft text-[12.5px] font-medium cursor-pointer">
+                  Cancel
+                </motion.button>
+              </div>
+            </form>
+          </DashboardModal>
 
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div role="group" aria-label="Filter family members" className="flex flex-wrap items-center gap-1.5">
-              {FILTER_OPTIONS.map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setFilter(opt.id)}
-                  aria-pressed={filter === opt.id}
-                  className={`h-8 px-3 rounded-full text-[12px] font-medium cursor-pointer ${
-                    filter === opt.id ? 'yaadse-btn-dark' : 'yaadse-btn-soft'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
+              {FILTER_OPTIONS.map((opt) => {
+                const active = filter === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setFilter(opt.id)}
+                    aria-pressed={active}
+                    className={`relative h-8 px-3 rounded-full text-[12px] font-medium cursor-pointer transition-colors duration-150 ${
+                      active
+                        ? 'text-[#F3F1EB]'
+                        : 'text-[#141413] bg-[#FFFFFF]/80 border border-[#141413]/12 hover:bg-[#FFFFFF]'
+                    }`}
+                  >
+                    {active ? (
+                      <motion.span
+                        layoutId="family-filter-pill"
+                        transition={SPRING_SNAPPY}
+                        className="absolute inset-0 rounded-full bg-[#141413]"
+                        aria-hidden="true"
+                      />
+                    ) : null}
+                    <span className="relative z-10">{opt.label}</span>
+                  </button>
+                );
+              })}
             </div>
             <span className="text-[12px] text-[#5E5B54] tabular-nums">{filteredMembers.length} shown</span>
           </div>
 
-          {errorMsg ? (
-            <p role="alert" className="rounded-xl bg-[#FF7850]/18 border border-[#FF7850]/65 px-4 py-3 text-[12.5px] text-[#141413]">
-              {errorMsg}
-            </p>
-          ) : null}
+          <AnimatePresence initial={false}>
+            {errorMsg ? (
+              <motion.p
+                key={errorMsg}
+                role="alert"
+                initial={{ opacity: 0, y: -4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.18, ease: YAADSE_EASE }}
+                className="rounded-xl bg-[#FF7850]/18 border border-[#FF7850]/65 px-4 py-3 text-[12.5px] text-[#141413]"
+              >
+                {errorMsg}
+              </motion.p>
+            ) : null}
+          </AnimatePresence>
 
           {loading ? (
             <p className="text-[13px] text-[#5E5B54]">Loading family members…</p>
@@ -618,87 +667,107 @@ export function FamilyPage() {
             </section>
           ) : (
             <ul className="flex flex-col gap-3">
-              {filteredMembers.map((member) => {
-                const isConfirming = confirmRemoveId === member.id;
-                return (
-                  <li key={member.id}>
-                    <div className="rounded-2xl yaadse-card p-4 flex flex-col gap-3">
-                      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2.5">
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-x-2">
-                            <p className="text-[14px] font-medium text-[#141413]">{member.full_name}</p>
-                            <span className="text-[12px] text-[#5E5B54]">· {member.relation}</span>
+              <AnimatePresence initial={false}>
+                {filteredMembers.map((member) => {
+                  const isConfirming = confirmRemoveId === member.id;
+                  return (
+                    <motion.li
+                      key={member.id}
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, scale: 0.97, y: -4 }}
+                      transition={{ duration: 0.18, ease: YAADSE_EASE }}
+                    >
+                      <div className="rounded-2xl yaadse-card yaadse-card-hover p-3.5 sm:p-4 flex flex-col gap-3">
+                        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2.5">
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-x-2">
+                              <p className="text-[14px] font-medium text-[#141413]">{member.full_name}</p>
+                              <span className="text-[12px] text-[#5E5B54]">· {member.relation}</span>
+                            </div>
+                            <div className="mt-1 flex flex-wrap items-center gap-x-3 text-[12px] text-[#5E5B54] tabular-nums">
+                              <span>{member.phone_raw}</span>
+                              <NotificationStatusText status={member.notification_status} />
+                            </div>
                           </div>
-                          <div className="mt-1 flex flex-wrap items-center gap-x-3 text-[12px] text-[#5E5B54] tabular-nums">
-                            <span>{member.phone_raw}</span>
-                            <NotificationStatusText status={member.notification_status} />
-                          </div>
-                        </div>
 
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => openEditForm(member)}
-                            className="h-8 px-3 rounded-full yaadse-btn-soft text-[12px] font-medium cursor-pointer"
-                          >
-                            Edit
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setConfirmRemoveId(isConfirming ? null : member.id)}
-                            className="h-8 px-3 rounded-full yaadse-btn-soft hover:!bg-[#FF7850]/18 text-[12px] font-medium cursor-pointer"
-                          >
-                            Remove
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        <AlertToggle
-                          id={`problem-toggle-${member.id}`}
-                          label="Problem alerts"
-                          checked={member.problem_alerts_enabled}
-                          onChange={() => void toggleMemberAlert(member, 'problem_alerts_enabled')}
-                        />
-                        <AlertToggle
-                          id={`no-answer-toggle-${member.id}`}
-                          label="No-answer alerts"
-                          checked={member.no_answer_alerts_enabled}
-                          onChange={() => void toggleMemberAlert(member, 'no_answer_alerts_enabled')}
-                        />
-                      </div>
-
-                      {isConfirming ? (
-                        <div className="rounded-xl bg-[#FF7850]/16 border border-[#FF7850]/75 px-3 py-2.5 flex items-center justify-between gap-2">
-                          <p className="text-[12.5px] font-medium text-[#141413]">
-                            Remove {member.full_name} from alerts?
-                          </p>
-                          <div className="flex items-center gap-1.5">
-                            <button
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <motion.button
                               type="button"
-                              onClick={() => setConfirmRemoveId(null)}
+                              whileTap={{ scale: 0.96 }}
+                              onClick={() => openEditForm(member)}
                               className="h-8 px-3 rounded-full yaadse-btn-soft text-[12px] font-medium cursor-pointer"
                             >
-                              Keep
-                            </button>
-                            <button
+                              Edit
+                            </motion.button>
+                            <motion.button
                               type="button"
-                              onClick={() => void handleConfirmRemove(member.id)}
-                              className="h-8 px-3 rounded-full yaadse-btn-dark text-[12px] font-medium cursor-pointer"
+                              whileTap={{ scale: 0.96 }}
+                              onClick={() => setConfirmRemoveId(isConfirming ? null : member.id)}
+                              className="h-8 px-3 rounded-full yaadse-btn-soft hover:!bg-[#FF7850]/18 text-[12px] font-medium cursor-pointer"
                             >
                               Remove
-                            </button>
+                            </motion.button>
                           </div>
                         </div>
-                      ) : null}
-                    </div>
-                  </li>
-                );
-              })}
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          <AlertToggle
+                            id={`problem-toggle-${member.id}`}
+                            label="Problem alerts"
+                            checked={member.problem_alerts_enabled}
+                            onChange={() => void toggleMemberAlert(member, 'problem_alerts_enabled')}
+                          />
+                          <AlertToggle
+                            id={`no-answer-toggle-${member.id}`}
+                            label="No-answer alerts"
+                            checked={member.no_answer_alerts_enabled}
+                            onChange={() => void toggleMemberAlert(member, 'no_answer_alerts_enabled')}
+                          />
+                        </div>
+
+                        <AnimatePresence initial={false}>
+                          {isConfirming ? (
+                            <motion.div
+                              key="confirm-remove"
+                              initial={{ opacity: 0, y: -4, scale: 0.985 }}
+                              animate={{ opacity: 1, y: 0, scale: 1 }}
+                              exit={{ opacity: 0, y: -4, scale: 0.985 }}
+                              transition={{ duration: 0.16, ease: YAADSE_EASE }}
+                              className="rounded-xl bg-[#FF7850]/16 border border-[#FF7850]/75 px-3 py-2.5 flex items-center justify-between gap-2"
+                            >
+                              <p className="text-[12.5px] font-medium text-[#141413]">
+                                Remove {member.full_name} from alerts?
+                              </p>
+                              <div className="flex items-center gap-1.5">
+                                <motion.button
+                                  type="button"
+                                  whileTap={{ scale: 0.96 }}
+                                  onClick={() => setConfirmRemoveId(null)}
+                                  className="h-8 px-3 rounded-full yaadse-btn-soft text-[12px] font-medium cursor-pointer"
+                                >
+                                  Keep
+                                </motion.button>
+                                <motion.button
+                                  type="button"
+                                  whileTap={{ scale: 0.96 }}
+                                  onClick={() => void handleConfirmRemove(member.id)}
+                                  className="h-8 px-3 rounded-full yaadse-btn-dark text-[12px] font-medium cursor-pointer"
+                                >
+                                  Remove
+                                </motion.button>
+                              </div>
+                            </motion.div>
+                          ) : null}
+                        </AnimatePresence>
+                      </div>
+                    </motion.li>
+                  );
+                })}
+              </AnimatePresence>
             </ul>
           )}
-        </main>
-      </div>
+      </main>
     </div>
   );
 }

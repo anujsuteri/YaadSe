@@ -5,7 +5,6 @@ import {
   ArrowLeft01Icon,
   PlusSignIcon,
   TranslateIcon,
-  Cancel01Icon,
 } from '@hugeicons/core-free-icons';
 import { LANGUAGES } from '@/data/content';
 import {
@@ -14,8 +13,8 @@ import {
   validateIndiaPhone,
   type MedicineScheduleRow,
 } from '@/data/schedule';
-import { DashboardNav } from '@/components/dashboard/DashboardNav';
 import { FilledIcon } from '@/components/dashboard/FilledIcon';
+import { DashboardModal } from '@/components/dashboard/DashboardModal';
 import { MedicineScanBox } from '@/components/dashboard/MedicineScanBox';
 import { MedicineVoiceBox } from '@/components/dashboard/MedicineVoiceBox';
 import { VoicePreviewButton } from '@/components/dashboard/VoicePreviewButton';
@@ -29,7 +28,8 @@ import {
   type AgentVoiceInfo,
 } from '@/lib/sarvamExtras';
 import { haptic } from '@/lib/haptics';
-import { ScrollReveal } from '@/components/Reveal';
+import { AnimatePresence, motion } from 'motion/react';
+import { ScrollReveal, YAADSE_EASE } from '@/components/Reveal';
 import {
   clearSchedule,
   deleteMedicine,
@@ -188,12 +188,12 @@ export function SchedulePage() {
     setConfirmDeleteId(null);
   };
 
-  const closeMedForm = () => {
+  const closeMedForm = useCallback(() => {
     setFormOpen(false);
     setEditingId(null);
     setMedError('');
     setScanReview(null);
-  };
+  }, []);
 
   const updateTimeSlot = (index: number, value: string) => {
     setMedForm((prev) => ({
@@ -421,67 +421,64 @@ export function SchedulePage() {
   };
 
   return (
-    <div className="dashboard-theme min-h-screen flex flex-col lg:flex-row">
+    <div className="flex-1 min-w-0 flex flex-col relative overflow-x-clip">
       <a
         href="#schedule-main"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-3.5 focus:py-2 focus:rounded-full focus:bg-[#141413] focus:text-[#F3F1EB] focus:text-[12.5px]"
       >
         Skip to schedule content
       </a>
-
-      <DashboardNav activeSection="schedule" />
-
-      <div className="flex-1 min-w-0 flex flex-col relative overflow-x-clip">
         <div aria-hidden="true" className="hidden lg:block absolute top-16 right-0 w-40 h-20 ruled-lines-subtle pointer-events-none" />
 
         <header className="sticky top-0 z-30 bg-[#F3F1EB]/88 backdrop-blur-md border-b border-[#141413]/7">
-          <div className="max-w-4xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-1.5 min-w-0">
+          <div className="max-w-4xl mx-auto px-3 sm:px-6 h-13 sm:h-14 flex items-center justify-between gap-2.5 sm:gap-3">
+            <div className="flex items-center gap-1 sm:gap-1.5 min-w-0">
               <Link
                 to="/dashboard"
                 aria-label="Back to Today dashboard"
-                className="lg:hidden w-9 h-9 -ml-2 rounded-full inline-flex items-center justify-center text-[#141413] hover:bg-[#E6E3DA] transition-colors shrink-0"
+                className="lg:hidden w-8.5 h-8.5 -ml-1.5 rounded-full inline-flex items-center justify-center text-[#141413] hover:bg-[#E6E3DA] transition-colors shrink-0"
               >
                 <HugeiconsIcon icon={ArrowLeft01Icon} size={17} strokeWidth={2} aria-hidden="true" />
               </Link>
               <div className="min-w-0">
-                <h1 className="text-[16px] sm:text-[17px] leading-tight text-[#141413] font-medium truncate">
+                <h1 className="text-[15.5px] sm:text-[17px] leading-tight text-[#141413] font-medium truncate">
                   Schedule
                 </h1>
-                <p className="text-[11.5px] text-[#5E5B54] leading-tight truncate">
+                <p className="text-[11px] sm:text-[11.5px] text-[#5E5B54] leading-tight truncate">
                   Daily IST medicine calls &amp; consent
                 </p>
               </div>
             </div>
 
-            <button
+            <motion.button
               type="button"
+              whileTap={{ scale: 0.96 }}
               onClick={openAddForm}
-              className="h-9 px-3.5 rounded-full yaadse-btn-dark text-[12px] font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+              className="h-8.5 sm:h-9 px-3 sm:px-3.5 rounded-full yaadse-btn-dark text-[11.5px] sm:text-[12px] font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <HugeiconsIcon icon={PlusSignIcon} size={13} strokeWidth={2.2} aria-hidden="true" />
               <span>Add medicine</span>
-            </button>
+            </motion.button>
           </div>
         </header>
 
         <main
           id="schedule-main"
-          className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 pt-4 pb-24 lg:pt-5 lg:pb-10 flex flex-col gap-3.5"
+          className="flex-1 max-w-4xl w-full mx-auto px-3 sm:px-6 pt-3.5 pb-[calc(5.25rem+env(safe-area-inset-bottom))] lg:pt-5 lg:pb-10 flex flex-col gap-3 sm:gap-3.5"
         >
           {loading ? (
             <p className="text-[13px] text-[#5E5B54]">Loading schedule…</p>
           ) : (
             <>
               <ScrollReveal y={14}>
-                <section aria-live="polite" className="ref-frame-gradient rounded-2xl p-[5px]">
-                  <div className="rounded-[12px] yaadse-card px-4 py-3.5 sm:px-5 sm:py-4 flex items-center gap-2.5">
-                    <FilledIcon name="clock" size={18} className="text-[#917F08]" />
+                <section aria-live="polite" className="ref-frame-gradient rounded-2xl p-[4px] sm:p-[5px]">
+                  <div className="rounded-[12px] yaadse-card px-3.5 py-3 sm:px-5 sm:py-4 flex items-center gap-2.5">
+                    <FilledIcon name="clock" size={18} className="text-[#917F08] shrink-0" />
                     <div className="min-w-0">
-                      <p className="text-[17px] sm:text-[19px] font-normal text-[#141413] tabular-nums">
+                      <p key={totalCalls} className="soft-pop text-[15.5px] sm:text-[19px] font-normal text-[#141413] tabular-nums">
                         {summaryLabel}
                       </p>
-                      <p className="text-[12px] text-[#5E5B54] truncate">
+                      <p className="text-[11.5px] sm:text-[12px] text-[#5E5B54] truncate">
                         {elderName.trim() || 'Elder'} · {language} · IST · {medicines.length}{' '}
                         {medicines.length === 1 ? 'medicine' : 'medicines'}
                       </p>
@@ -492,7 +489,7 @@ export function SchedulePage() {
 
               {/* Elder Details + Consent */}
               <ScrollReveal y={14} delay={0.04}>
-                <section className="rounded-2xl yaadse-card p-4 sm:p-5 flex flex-col gap-3">
+                <section className="rounded-2xl yaadse-card p-3.5 sm:p-5 flex flex-col gap-3">
                   <h2 className="text-[15.5px] font-medium text-[#141413]">Elder details &amp; consent</h2>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -509,7 +506,7 @@ export function SchedulePage() {
                           if (elderErrors.name) setElderErrors((p) => ({ ...p, name: undefined }));
                         }}
                         placeholder="Kamala Devi (Amma)"
-                        className="h-9 px-3 rounded-lg yaadse-well text-[13px] text-[#141413]"
+                        className="yaadse-input h-9 px-3 rounded-lg yaadse-well text-[13px] text-[#141413]"
                       />
                       {elderErrors.name ? <p className="text-[11px] text-[#8F2D14]">{elderErrors.name}</p> : null}
                     </div>
@@ -524,7 +521,7 @@ export function SchedulePage() {
                         value={childName}
                         onChange={(e) => setChildName(e.target.value)}
                         placeholder="Rohan"
-                        className="h-9 px-3 rounded-lg yaadse-well text-[13px] text-[#141413]"
+                        className="yaadse-input h-9 px-3 rounded-lg yaadse-well text-[13px] text-[#141413]"
                       />
                     </div>
 
@@ -541,7 +538,7 @@ export function SchedulePage() {
                           if (elderErrors.phone) setElderErrors((p) => ({ ...p, phone: undefined }));
                         }}
                         placeholder="+91 98765 43210"
-                        className="h-9 px-3 rounded-lg yaadse-well text-[13px] text-[#141413] tabular-nums"
+                        className="yaadse-input h-9 px-3 rounded-lg yaadse-well text-[13px] text-[#141413] tabular-nums"
                       />
                       {elderErrors.phone ? <p className="text-[11px] text-[#8F2D14]">{elderErrors.phone}</p> : null}
                     </div>
@@ -555,7 +552,7 @@ export function SchedulePage() {
                         id="elder-language"
                         value={language}
                         onChange={(e) => setLanguage(e.target.value)}
-                        className="h-9 px-3 rounded-lg yaadse-well text-[13px] text-[#141413]"
+                        className="yaadse-input h-9 px-3 rounded-lg yaadse-well text-[13px] text-[#141413]"
                       >
                         {LANGUAGES.map((lang) => (
                           <option key={lang.id} value={lang.name}>
@@ -634,29 +631,31 @@ export function SchedulePage() {
                 />
               </ScrollReveal>
 
-              {/* Inline Add / Edit Medicine Form (keeps Sarvam Vision MedicineScanBox!) */}
-              {formOpen ? (
-                <section className="rounded-2xl yaadse-card-sand p-4 sm:p-5">
-                  <div className="flex items-center justify-between gap-2 mb-3">
-                    <h2 className="text-[15px] font-medium text-[#141413]">
-                      {editingId ? 'Edit medicine' : 'Add medicine'}
-                    </h2>
-                    <button
-                      type="button"
-                      onClick={closeMedForm}
-                      aria-label="Close medicine form"
-                      className="w-8 h-8 -mr-1 rounded-full inline-flex items-center justify-center text-[#141413] hover:bg-[#FFFFFF]/70 cursor-pointer"
-                    >
-                      <HugeiconsIcon icon={Cancel01Icon} size={15} strokeWidth={2} aria-hidden="true" />
-                    </button>
-                  </div>
-
-                  <form onSubmit={(e) => void handleSaveMedicine(e)} noValidate className="flex flex-col gap-3">
-                    {medError ? (
-                      <p role="alert" className="rounded-lg bg-[#FF7850]/20 border border-[#FF7850]/80 text-[#141413] px-3 py-2 text-[12.5px] font-medium">
-                        {medError}
-                      </p>
-                    ) : null}
+              {/* Add / Edit Medicine Popup (keeps Sarvam Vision MedicineScanBox & voice input!) */}
+              <DashboardModal
+                open={formOpen}
+                title={editingId ? 'Edit medicine' : 'Add medicine'}
+                subtitle="Scan a strip, speak the name, or enter details and IST call times."
+                closeLabel="Close medicine popup"
+                onClose={closeMedForm}
+                maxWidthClass="sm:max-w-xl"
+              >
+                <form onSubmit={(e) => void handleSaveMedicine(e)} noValidate className="flex flex-col gap-3">
+                      <AnimatePresence initial={false}>
+                        {medError ? (
+                          <motion.p
+                            key={medError}
+                            role="alert"
+                            initial={{ opacity: 0, y: -4 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -4 }}
+                            transition={{ duration: 0.16, ease: YAADSE_EASE }}
+                            className="rounded-lg bg-[#FF7850]/20 border border-[#FF7850]/80 text-[#141413] px-3 py-2 text-[12.5px] font-medium"
+                          >
+                            {medError}
+                          </motion.p>
+                        ) : null}
+                      </AnimatePresence>
 
                     <MedicineScanBox
                       key={scanBoxKey}
@@ -710,7 +709,7 @@ export function SchedulePage() {
                             if (medError) setMedError('');
                           }}
                           placeholder="For example, Vitamin D3 1000 IU"
-                          className="h-9 px-3 rounded-lg bg-[#FFFFFF] border border-[#141413]/12 text-[13px] text-[#141413]"
+                          className="yaadse-input h-9 px-3 rounded-lg bg-[#FFFFFF] border border-[#141413]/12 text-[13px] text-[#141413]"
                         />
                         {scanReview ? (
                           medForm.medicine_name.trim() !== scanReview.originalName.trim() ? (
@@ -750,7 +749,7 @@ export function SchedulePage() {
                           value={medForm.note}
                           onChange={(e) => setMedForm((prev) => ({ ...prev, note: e.target.value }))}
                           placeholder="After food"
-                          className="h-9 px-3 rounded-lg bg-[#FFFFFF] border border-[#141413]/12 text-[13px] text-[#141413]"
+                          className="yaadse-input h-9 px-3 rounded-lg bg-[#FFFFFF] border border-[#141413]/12 text-[13px] text-[#141413]"
                         />
                       </div>
                     </div>
@@ -759,43 +758,52 @@ export function SchedulePage() {
                       <span className="text-[12px] font-medium text-[#141413]">Call times (IST)</span>
                       <div className="flex flex-col gap-2">
                         {medForm.call_times.map((timeValue, index) => (
-                          <div key={index} className="flex items-center gap-2">
+                          <motion.div
+                            key={index}
+                            initial={{ opacity: 0, y: -4 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ duration: 0.16, ease: YAADSE_EASE }}
+                            className="flex items-center gap-2"
+                          >
                             <input
                               type="time"
                               value={timeValue}
                               onChange={(e) => updateTimeSlot(index, e.target.value)}
-                              className="w-36 h-9 px-3 rounded-lg bg-[#FFFFFF] border border-[#141413]/12 text-[13px] text-[#141413] tabular-nums"
+                              className="yaadse-input w-36 h-9 px-3 rounded-lg bg-[#FFFFFF] border border-[#141413]/12 text-[13px] text-[#141413] tabular-nums"
                             />
                             {medForm.call_times.length > 1 ? (
-                              <button
+                              <motion.button
                                 type="button"
+                                whileTap={{ scale: 0.96 }}
                                 onClick={() => removeTimeSlot(index)}
                                 className="h-9 px-3 rounded-lg yaadse-btn-soft text-[12px] font-medium cursor-pointer"
                               >
                                 Remove
-                              </button>
+                              </motion.button>
                             ) : null}
-                          </div>
+                          </motion.div>
                         ))}
                       </div>
-                      <button
+                      <motion.button
                         type="button"
+                        whileTap={{ scale: 0.96 }}
                         onClick={addTimeSlot}
                         className="self-start h-8 px-3 rounded-full yaadse-btn-soft text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
                       >
                         <HugeiconsIcon icon={PlusSignIcon} size={12} strokeWidth={2.2} aria-hidden="true" />
                         <span>Add another time</span>
-                      </button>
+                      </motion.button>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2 pt-1">
-                      <button
+                    <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#141413]/8">
+                      <motion.button
                         type="submit"
+                        whileTap={{ scale: 0.96 }}
                         disabled={medSaving}
                         className="h-9 px-4 rounded-full yaadse-btn-dark text-[12.5px] font-medium cursor-pointer disabled:opacity-65"
                       >
                         {medSaving ? 'Saving…' : editingId ? 'Update medicine' : 'Add to schedule'}
-                      </button>
+                      </motion.button>
                       <VoicePreviewButton
                         language={language}
                         speaker={speaker}
@@ -807,21 +815,21 @@ export function SchedulePage() {
                           language,
                         })}
                       />
-                      <button
+                      <motion.button
                         type="button"
+                        whileTap={{ scale: 0.96 }}
                         onClick={closeMedForm}
                         className="h-9 px-4 rounded-full yaadse-btn-soft text-[12.5px] font-medium cursor-pointer"
                       >
                         Cancel
-                      </button>
+                      </motion.button>
                     </div>
                   </form>
-                </section>
-              ) : null}
+              </DashboardModal>
 
               {/* Medicines List */}
               <ScrollReveal y={14} delay={0.06}>
-                <section className="rounded-2xl yaadse-card p-4 sm:p-5">
+                <section className="rounded-2xl yaadse-card p-3.5 sm:p-5">
                   <div className="flex items-center justify-between gap-2 mb-3">
                     <h2 className="text-[15.5px] font-medium text-[#141413]">Medicines</h2>
                     {medicines.length > 0 ? (
@@ -845,74 +853,96 @@ export function SchedulePage() {
                     </div>
                   ) : (
                     <ul className="divide-y divide-[#141413]/7">
-                      {medicines.map((med) => {
-                        const isConfirming = confirmDeleteId === med.id;
-                        return (
-                          <li key={med.id} className="py-3 first:pt-1 last:pb-1 flex flex-col gap-2.5">
-                            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
-                              <div className="min-w-0">
-                                <p className="text-[13.5px] font-medium text-[#141413]">{med.medicine_name}</p>
-                                <p className="mt-0.5 text-[12px] text-[#5E5B54] tabular-nums">
-                                  {med.call_times.map(formatTime12Hour).join(' · ')}
-                                  {med.note ? ` · ${med.note}` : ''}
-                                </p>
-                              </div>
-                              <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                                <VoicePreviewButton
-                                  compact
-                                  language={language}
-                                  speaker={speaker}
-                                  label="Preview"
-                                  text={buildReminderPreviewText({
-                                    elderName: elder?.display_name || elderName.trim() || 'Amma',
-                                    medicineName: med.medicine_name,
-                                    note: med.note,
-                                    language,
-                                  })}
-                                />
-                                <button
-                                  type="button"
-                                  onClick={() => openEditForm(med)}
-                                  className="h-8 px-3 rounded-full yaadse-btn-soft text-[12px] font-medium cursor-pointer"
-                                >
-                                  Edit
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => setConfirmDeleteId(isConfirming ? null : med.id)}
-                                  className="h-8 px-3 rounded-full yaadse-btn-soft hover:!bg-[#FF7850]/18 text-[12px] font-medium cursor-pointer"
-                                >
-                                  Delete
-                                </button>
-                              </div>
-                            </div>
-
-                            {isConfirming ? (
-                              <div className="rounded-xl bg-[#FF7850]/16 border border-[#FF7850]/75 px-3 py-2.5 flex items-center justify-between gap-2">
-                                <p className="text-[12.5px] font-medium text-[#141413]">
-                                  Remove {med.medicine_name}?
-                                </p>
-                                <div className="flex items-center gap-1.5">
-                                  <button
+                      <AnimatePresence initial={false}>
+                        {medicines.map((med) => {
+                          const isConfirming = confirmDeleteId === med.id;
+                          return (
+                            <motion.li
+                              key={med.id}
+                              initial={{ opacity: 0, y: 6 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              exit={{ opacity: 0, x: -10, scale: 0.98 }}
+                              transition={{ duration: 0.18, ease: YAADSE_EASE }}
+                              className="py-3 first:pt-1 last:pb-1 flex flex-col gap-2.5"
+                            >
+                              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+                                <div className="min-w-0">
+                                  <p className="text-[13.5px] font-medium text-[#141413]">{med.medicine_name}</p>
+                                  <p className="mt-0.5 text-[12px] text-[#5E5B54] tabular-nums">
+                                    {med.call_times.map(formatTime12Hour).join(' · ')}
+                                    {med.note ? ` · ${med.note}` : ''}
+                                  </p>
+                                </div>
+                                <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                                  <VoicePreviewButton
+                                    compact
+                                    language={language}
+                                    speaker={speaker}
+                                    label="Preview"
+                                    text={buildReminderPreviewText({
+                                      elderName: elder?.display_name || elderName.trim() || 'Amma',
+                                      medicineName: med.medicine_name,
+                                      note: med.note,
+                                      language,
+                                    })}
+                                  />
+                                  <motion.button
                                     type="button"
-                                    onClick={() => setConfirmDeleteId(null)}
+                                    whileTap={{ scale: 0.96 }}
+                                    onClick={() => openEditForm(med)}
                                     className="h-8 px-3 rounded-full yaadse-btn-soft text-[12px] font-medium cursor-pointer"
                                   >
-                                    Keep
-                                  </button>
-                                  <button
+                                    Edit
+                                  </motion.button>
+                                  <motion.button
                                     type="button"
-                                    onClick={() => void handleConfirmDelete(med.id)}
-                                    className="h-8 px-3 rounded-full yaadse-btn-dark text-[12px] font-medium cursor-pointer"
+                                    whileTap={{ scale: 0.96 }}
+                                    onClick={() => setConfirmDeleteId(isConfirming ? null : med.id)}
+                                    className="h-8 px-3 rounded-full yaadse-btn-soft hover:!bg-[#FF7850]/18 text-[12px] font-medium cursor-pointer"
                                   >
-                                    Remove
-                                  </button>
+                                    Delete
+                                  </motion.button>
                                 </div>
                               </div>
-                            ) : null}
-                          </li>
-                        );
-                      })}
+
+                              <AnimatePresence initial={false}>
+                                {isConfirming ? (
+                                  <motion.div
+                                    key="confirm-delete"
+                                    initial={{ opacity: 0, y: -4, scale: 0.985 }}
+                                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                                    exit={{ opacity: 0, y: -4, scale: 0.985 }}
+                                    transition={{ duration: 0.16, ease: YAADSE_EASE }}
+                                    className="rounded-xl bg-[#FF7850]/16 border border-[#FF7850]/75 px-3 py-2.5 flex items-center justify-between gap-2"
+                                  >
+                                    <p className="text-[12.5px] font-medium text-[#141413]">
+                                      Remove {med.medicine_name}?
+                                    </p>
+                                    <div className="flex items-center gap-1.5">
+                                      <motion.button
+                                        type="button"
+                                        whileTap={{ scale: 0.96 }}
+                                        onClick={() => setConfirmDeleteId(null)}
+                                        className="h-8 px-3 rounded-full yaadse-btn-soft text-[12px] font-medium cursor-pointer"
+                                      >
+                                        Keep
+                                      </motion.button>
+                                      <motion.button
+                                        type="button"
+                                        whileTap={{ scale: 0.96 }}
+                                        onClick={() => void handleConfirmDelete(med.id)}
+                                        className="h-8 px-3 rounded-full yaadse-btn-dark text-[12px] font-medium cursor-pointer"
+                                      >
+                                        Remove
+                                      </motion.button>
+                                    </div>
+                                  </motion.div>
+                                ) : null}
+                              </AnimatePresence>
+                            </motion.li>
+                          );
+                        })}
+                      </AnimatePresence>
                     </ul>
                   )}
                 </section>
@@ -920,77 +950,109 @@ export function SchedulePage() {
 
               {/* Save Elder & Schedule Bar */}
               <ScrollReveal y={14} delay={0.08}>
-                <section className="rounded-2xl yaadse-card p-4 flex flex-col gap-2.5">
-                  {saveStatus === 'success' && saveMessage ? (
-                    <p role="status" className="rounded-lg bg-[#CFBD3D]/26 border border-[#CFBD3D] px-3 py-2 text-[12.5px] font-medium text-[#141413]">
-                      {saveMessage}
-                    </p>
-                  ) : null}
-                  {saveStatus === 'error' && saveMessage ? (
-                    <p role="alert" className="rounded-lg bg-[#FF7850]/20 border border-[#FF7850]/80 px-3 py-2 text-[12.5px] font-medium text-[#141413]">
-                      {saveMessage}
-                    </p>
-                  ) : null}
+                <section className="rounded-2xl yaadse-card p-3.5 sm:p-4 flex flex-col gap-2.5">
+                  <AnimatePresence mode="wait">
+                    {saveStatus === 'success' && saveMessage ? (
+                      <motion.p
+                        key={`ok-${saveMessage}`}
+                        role="status"
+                        initial={{ opacity: 0, y: -4 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -4 }}
+                        transition={{ duration: 0.18, ease: YAADSE_EASE }}
+                        className="rounded-lg bg-[#CFBD3D]/26 border border-[#CFBD3D] px-3 py-2 text-[12.5px] font-medium text-[#141413]"
+                      >
+                        {saveMessage}
+                      </motion.p>
+                    ) : null}
+                    {saveStatus === 'error' && saveMessage ? (
+                      <motion.p
+                        key={`err-${saveMessage}`}
+                        role="alert"
+                        initial={{ opacity: 0, y: -4 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -4 }}
+                        transition={{ duration: 0.18, ease: YAADSE_EASE }}
+                        className="rounded-lg bg-[#FF7850]/20 border border-[#FF7850]/80 px-3 py-2 text-[12.5px] font-medium text-[#141413]"
+                      >
+                        {saveMessage}
+                      </motion.p>
+                    ) : null}
+                  </AnimatePresence>
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
                     <p className="text-[13px] font-medium text-[#141413] tabular-nums">
                       {summaryLabel} · Saved locally on this server
                     </p>
                     <div className="flex flex-wrap items-center gap-2">
                       {elder || medicines.length > 0 ? (
-                        <button
+                        <motion.button
                           type="button"
+                          whileTap={{ scale: 0.96 }}
                           onClick={() => setConfirmClearSchedule((v) => !v)}
                           disabled={clearingSchedule}
                           className="h-9 px-3.5 rounded-full yaadse-btn-soft hover:!bg-[#FF7850]/18 text-[12.5px] font-medium cursor-pointer disabled:opacity-65"
                         >
                           Delete schedule
-                        </button>
+                        </motion.button>
                       ) : null}
-                      <button
+                      <motion.button
                         type="button"
+                        whileTap={{ scale: 0.96 }}
                         onClick={() => void handleSaveElder()}
                         disabled={saveStatus === 'saving'}
                         className="h-9 px-4 rounded-full yaadse-btn-dark text-[12.5px] font-medium cursor-pointer disabled:opacity-65"
                       >
                         {saveStatus === 'saving' ? 'Saving…' : 'Save elder & consent'}
-                      </button>
+                      </motion.button>
                     </div>
                   </div>
-                  {confirmClearSchedule ? (
-                    <div className="rounded-xl bg-[#FF7850]/16 border border-[#FF7850]/75 px-3.5 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
-                      <p className="text-[12.5px] font-medium text-[#141413]">
-                        Delete all scheduled medicine calls? You can keep the elder profile or reset everything.
-                      </p>
-                      <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                        <button
-                          type="button"
-                          disabled={clearingSchedule}
-                          onClick={() => setConfirmClearSchedule(false)}
-                          className="h-8 px-3 rounded-full yaadse-btn-soft text-[12px] font-medium cursor-pointer"
-                        >
-                          Keep
-                        </button>
-                        {medicines.length > 0 ? (
-                          <button
+                  <AnimatePresence initial={false}>
+                    {confirmClearSchedule ? (
+                      <motion.div
+                        key="confirm-clear"
+                        initial={{ opacity: 0, y: -4, scale: 0.985 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={{ opacity: 0, y: -4, scale: 0.985 }}
+                        transition={{ duration: 0.16, ease: YAADSE_EASE }}
+                        className="rounded-xl bg-[#FF7850]/16 border border-[#FF7850]/75 px-3.5 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5"
+                      >
+                        <p className="text-[12.5px] font-medium text-[#141413]">
+                          Delete all scheduled medicine calls? You can keep the elder profile or reset everything.
+                        </p>
+                        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                          <motion.button
                             type="button"
+                            whileTap={{ scale: 0.96 }}
                             disabled={clearingSchedule}
-                            onClick={() => void handleClearSchedule(false)}
+                            onClick={() => setConfirmClearSchedule(false)}
                             className="h-8 px-3 rounded-full yaadse-btn-soft text-[12px] font-medium cursor-pointer"
                           >
-                            Clear medicines only
-                          </button>
-                        ) : null}
-                        <button
-                          type="button"
-                          disabled={clearingSchedule}
-                          onClick={() => void handleClearSchedule(true)}
-                          className="h-8 px-3 rounded-full yaadse-btn-dark text-[12px] font-medium cursor-pointer disabled:opacity-65"
-                        >
-                          {clearingSchedule ? 'Deleting…' : 'Delete all & reset'}
-                        </button>
-                      </div>
-                    </div>
-                  ) : null}
+                            Keep
+                          </motion.button>
+                          {medicines.length > 0 ? (
+                            <motion.button
+                              type="button"
+                              whileTap={{ scale: 0.96 }}
+                              disabled={clearingSchedule}
+                              onClick={() => void handleClearSchedule(false)}
+                              className="h-8 px-3 rounded-full yaadse-btn-soft text-[12px] font-medium cursor-pointer"
+                            >
+                              Clear medicines only
+                            </motion.button>
+                          ) : null}
+                          <motion.button
+                            type="button"
+                            whileTap={{ scale: 0.96 }}
+                            disabled={clearingSchedule}
+                            onClick={() => void handleClearSchedule(true)}
+                            className="h-8 px-3 rounded-full yaadse-btn-dark text-[12px] font-medium cursor-pointer disabled:opacity-65"
+                          >
+                            {clearingSchedule ? 'Deleting…' : 'Delete all & reset'}
+                          </motion.button>
+                        </div>
+                      </motion.div>
+                    ) : null}
+                  </AnimatePresence>
                 </section>
               </ScrollReveal>
 
@@ -1000,8 +1062,7 @@ export function SchedulePage() {
               </ScrollReveal>
             </>
           )}
-        </main>
-      </div>
+      </main>
     </div>
   );
 }

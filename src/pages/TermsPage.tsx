@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { motion } from 'motion/react';
 import { Navbar } from '../components/Navbar';
 import { Footer } from '../components/Footer';
 import { ReminderModal } from '../components/ReminderModal';
-import { ScrollReveal } from '../components/Reveal';
+import { ScrollReveal, SPRING_SNAPPY } from '../components/Reveal';
 import { DISCLAIMER_TEXT } from '../data/content';
 
 const SECTIONS = [
@@ -23,6 +24,26 @@ const SECTIONS = [
 
 export function TermsPage() {
   const [reminderOpen, setReminderOpen] = useState(false);
+  const [activeId, setActiveId] = useState(SECTIONS[0].id);
+
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (visible[0]?.target.id) {
+          setActiveId(visible[0].target.id);
+        }
+      },
+      { rootMargin: '-18% 0px -65% 0px', threshold: 0 }
+    );
+    SECTIONS.forEach(({ id }) => {
+      const el = document.getElementById(id);
+      if (el) observer.observe(el);
+    });
+    return () => observer.disconnect();
+  }, []);
 
   return (
     <div className="min-h-screen bg-[#F3F1EB] text-[#141413]">
@@ -70,15 +91,30 @@ export function TermsPage() {
                   On this page
                 </p>
                 <nav aria-label="Terms of service sections" className="flex flex-col gap-1">
-                  {SECTIONS.map((section) => (
-                    <a
-                      key={section.id}
-                      href={`#${section.id}`}
-                      className="text-[12px] text-[#5E5B54] hover:text-[#141413] hover:underline underline-offset-4 py-0.5 transition-colors"
-                    >
-                      {section.label}
-                    </a>
-                  ))}
+                  {SECTIONS.map((section) => {
+                    const isActive = activeId === section.id;
+                    return (
+                      <a
+                        key={section.id}
+                        href={`#${section.id}`}
+                        onClick={() => setActiveId(section.id)}
+                        className={`relative pl-3 text-[12px] py-0.5 transition-[color,transform] duration-150 hover:translate-x-0.5 ${
+                          isActive
+                            ? 'text-[#141413] font-medium'
+                            : 'text-[#5E5B54] hover:text-[#141413]'
+                        }`}
+                      >
+                        {isActive ? (
+                          <motion.span
+                            layoutId="terms-toc-dot"
+                            transition={SPRING_SNAPPY}
+                            className="absolute left-0 top-1/2 -mt-[3px] w-1.5 h-1.5 rounded-full bg-[#FF7850]"
+                          />
+                        ) : null}
+                        {section.label}
+                      </a>
+                    );
+                  })}
                 </nav>
               </div>
             </aside>
@@ -248,10 +284,10 @@ export function TermsPage() {
 
               <ScrollReveal y={10}>
                 <div className="pt-2 flex flex-wrap items-center justify-between gap-3 text-[12.5px] text-[#5E5B54]">
-                  <Link to="/privacy" className="text-[#141413] hover:underline underline-offset-4">
+                  <Link to="/privacy" className="yaadse-underline text-[#141413] transition-colors">
                     Privacy Policy
                   </Link>
-                  <Link to="/how-it-works" className="text-[#141413] hover:underline underline-offset-4">
+                  <Link to="/how-it-works" className="yaadse-underline text-[#141413] transition-colors">
                     How YaadSe works
                   </Link>
                 </div>

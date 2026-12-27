@@ -16,17 +16,17 @@ export function FaqAccordion() {
     <section
       id="faq"
       aria-labelledby="faq-heading"
-      className="py-14 sm:py-20 bg-[#F3F1EB]"
+      className="py-10 sm:py-20 bg-[#F3F1EB]"
     >
       <div className="max-w-2xl mx-auto px-4 sm:px-6">
-        <ScrollReveal className="text-center mb-8 sm:mb-10">
+        <ScrollReveal className="text-center mb-6 sm:mb-10">
           <h2
             id="faq-heading"
-            className="text-[28px] sm:text-[36px] font-normal leading-[1.1] tracking-[-0.025em] text-[#141413]"
+            className="text-[24px] sm:text-[36px] font-normal leading-[1.1] tracking-[-0.025em] text-[#141413]"
           >
             Common questions
           </h2>
-          <p className="mt-2 text-[14px] text-[#5E5B54]">
+          <p className="mt-1.5 sm:mt-2 text-[13px] sm:text-[14px] text-[#5E5B54]">
             Quick answers before you schedule a call.
           </p>
         </ScrollReveal>
@@ -47,15 +47,15 @@ export function FaqAccordion() {
                       aria-expanded={isOpen}
                       aria-controls={panelId}
                       onClick={() => toggleItem(item.id)}
-                      className="w-full min-h-[52px] py-3.5 text-left flex items-center justify-between gap-4 hover:text-[#35332E] transition-colors cursor-pointer"
+                      className="group w-full min-h-[48px] sm:min-h-[52px] py-3 sm:py-3.5 px-1.5 -mx-1.5 rounded-lg text-left flex items-center justify-between gap-3 sm:gap-4 hover:bg-[#EAE7DF]/55 transition-colors cursor-pointer"
                     >
-                      <span className="text-[15px] font-medium text-[#141413] leading-snug">
+                      <span className="text-[14px] sm:text-[15px] font-medium text-[#141413] leading-snug transition-transform duration-180 group-hover:translate-x-0.5">
                         {item.question}
                       </span>
                       <motion.span
                         animate={{ rotate: isOpen ? 45 : 0 }}
                         transition={{ duration: 0.2, ease: YAADSE_EASE }}
-                        className="w-7 h-7 rounded-full inline-flex items-center justify-center text-[#141413] shrink-0"
+                        className="w-7 h-7 rounded-full inline-flex items-center justify-center text-[#141413] group-hover:bg-[#141413]/7 transition-colors shrink-0"
                         aria-hidden="true"
                       >
                         <HugeiconsIcon
@@ -79,7 +79,7 @@ export function FaqAccordion() {
                         transition={{ duration: 0.24, ease: YAADSE_EASE }}
                         className="overflow-hidden"
                       >
-                        <p className="pb-4 pr-8 text-[14px] text-[#5E5B54] leading-relaxed">
+                        <p className="pb-3.5 sm:pb-4 pr-6 sm:pr-8 text-[13px] sm:text-[14px] text-[#5E5B54] leading-relaxed">
                           {item.answer}
                         </p>
                       </motion.div>

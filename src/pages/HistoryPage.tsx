@@ -15,12 +15,12 @@ import {
   type HistoryFilter,
 } from '@/data/history';
 import { StatusBadge } from '@/components/StatusBadge';
-import { DashboardNav } from '@/components/dashboard/DashboardNav';
 import { FilledIcon } from '@/components/dashboard/FilledIcon';
 import { TriageBadge } from '@/components/dashboard/TriageBadge';
 import { SummaryTranslateBar } from '@/components/dashboard/SummaryTranslateBar';
 import { resolveCallTriageLevel } from '@/lib/sarvamExtras';
-import { ScrollReveal } from '@/components/Reveal';
+import { AnimatePresence, motion } from 'motion/react';
+import { ScrollReveal, SPRING_SNAPPY, YAADSE_EASE } from '@/components/Reveal';
 import { mapCallRecordToHistoryRow } from '@/lib/callsApi';
 import { haptic } from '@/lib/haptics';
 import {
@@ -387,16 +387,19 @@ export function HistoryPage() {
     const similarity = matchSimilarityById.get(call.id);
 
     return (
-      <button
+      <motion.button
         key={call.id}
         type="button"
+        whileHover={{ x: 2 }}
+        whileTap={{ scale: 0.992 }}
+        transition={{ duration: 0.14, ease: YAADSE_EASE }}
         onClick={(e) => {
           haptic.selection();
           lastTriggerRef.current = e.currentTarget;
           setSelectedCallId(call.id);
         }}
         aria-expanded={isSelected}
-        className={`w-full px-4 py-3 text-left flex flex-col gap-1 cursor-pointer ${
+        className={`w-full px-3 py-2.5 sm:px-4 sm:py-3 text-left flex flex-col gap-1 transition-colors duration-150 cursor-pointer ${
           isSelected ? 'bg-[#ECE9E1]/85' : 'bg-[#FFFFFF] hover:bg-[#F7F5EF]'
         }`}
       >
@@ -449,57 +452,56 @@ export function HistoryPage() {
             ) : null}
           </div>
         </div>
-      </button>
+      </motion.button>
     );
   };
 
   return (
-    <div className="dashboard-theme min-h-screen flex flex-col lg:flex-row">
-      <DashboardNav activeSection="history" />
-
-      <div className="flex-1 min-w-0 flex flex-col relative overflow-x-clip">
+    <div className="flex-1 min-w-0 flex flex-col relative overflow-x-clip">
         <header className="sticky top-0 z-30 bg-[#F3F1EB]/88 backdrop-blur-md border-b border-[#141413]/7">
-          <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-1.5 min-w-0">
+          <div className="max-w-5xl mx-auto px-3 sm:px-6 h-13 sm:h-14 flex items-center justify-between gap-2.5 sm:gap-3">
+            <div className="flex items-center gap-1 sm:gap-1.5 min-w-0">
               <Link
                 to="/dashboard"
                 aria-label="Back to Today dashboard"
-                className="lg:hidden w-9 h-9 -ml-2 rounded-full inline-flex items-center justify-center text-[#141413] hover:bg-[#E6E3DA] shrink-0"
+                className="lg:hidden w-8.5 h-8.5 -ml-1.5 rounded-full inline-flex items-center justify-center text-[#141413] hover:bg-[#E6E3DA] shrink-0"
               >
                 <HugeiconsIcon icon={ArrowLeft01Icon} size={17} strokeWidth={2} aria-hidden="true" />
               </Link>
               <div className="min-w-0">
-                <h1 className="text-[16px] sm:text-[17px] leading-tight text-[#141413] font-medium truncate">
+                <h1 className="text-[15.5px] sm:text-[17px] leading-tight text-[#141413] font-medium truncate">
                   History
                 </h1>
-                <p className="text-[11.5px] text-[#5E5B54] leading-tight truncate">
+                <p className="text-[11px] sm:text-[11.5px] text-[#5E5B54] leading-tight truncate">
                   Past calls &amp; transcripts (IST)
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
-              <span className="text-[11.5px] text-[#5E5B54] tabular-nums">
+            <div className="flex items-center gap-1.5 sm:gap-2">
+              <span className="text-[11px] sm:text-[11.5px] text-[#5E5B54] tabular-nums">
                 {filteredRows.length} {filteredRows.length === 1 ? 'call' : 'calls'}
               </span>
-              <button
+              <motion.button
                 type="button"
+                whileTap={{ rotate: -120, scale: 0.92 }}
+                transition={{ duration: 0.25, ease: YAADSE_EASE }}
                 onClick={() => {
                   haptic.light();
                   void loadHistory();
                 }}
                 aria-label="Refresh history"
-                className="w-8 h-8 rounded-full inline-flex items-center justify-center hover:bg-[#E6E3DA] cursor-pointer"
+                className="w-8 h-8 rounded-full inline-flex items-center justify-center hover:bg-[#E6E3DA] transition-colors cursor-pointer"
               >
                 <HugeiconsIcon icon={RefreshIcon} size={15} strokeWidth={2} aria-hidden="true" />
-              </button>
+              </motion.button>
             </div>
           </div>
         </header>
 
         <main
           id="history-main"
-          className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 pt-4 pb-24 lg:pt-5 lg:pb-10 flex flex-col gap-3.5"
+          className="flex-1 max-w-5xl w-full mx-auto px-3 sm:px-6 pt-3.5 pb-[calc(5.25rem+env(safe-area-inset-bottom))] lg:pt-5 lg:pb-10 flex flex-col gap-3 sm:gap-3.5"
         >
           {calls.length > 0 ? (
             <form onSubmit={handleSearchSubmit} className="flex flex-col sm:flex-row gap-2">
@@ -520,7 +522,7 @@ export function HistoryPage() {
                   }}
                   aria-label="Search past calls in Hindi or English"
                   placeholder="Search calls in Hindi or English (e.g. knee pain, चक्कर आना, missed tablet)…"
-                  className="w-full h-10 pl-9 pr-9 rounded-full bg-[#FFFFFF] border border-[#141413]/12 text-[13px] text-[#141413] placeholder:text-[#5E5B54]/80 focus:outline-none focus:border-[#141413]/45"
+                  className="yaadse-input w-full h-10 pl-9 pr-9 rounded-full bg-[#FFFFFF] border border-[#141413]/12 text-[13px] text-[#141413] placeholder:text-[#5E5B54]/80 focus:outline-none focus:border-[#141413]/45"
                 />
                 {searchInput ? (
                   <button
@@ -534,8 +536,9 @@ export function HistoryPage() {
                   </button>
                 ) : null}
               </div>
-              <button
+              <motion.button
                 type="submit"
+                whileTap={{ scale: 0.96 }}
                 data-haptic="off"
                 disabled={searching || searchInput.trim().length < 2}
                 className="h-10 px-5 rounded-full yaadse-btn-dark text-[12.5px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0"
@@ -554,26 +557,33 @@ export function HistoryPage() {
                 ) : (
                   <span>Search</span>
                 )}
-              </button>
+              </motion.button>
             </form>
           ) : null}
 
-          {searchError ? (
-            <div
-              role="alert"
-              className="rounded-xl bg-[#FFFFFF] border border-[#FF7850]/80 px-3.5 py-2.5 text-[12.5px] text-[#141413] flex items-center justify-between gap-2"
-            >
-              <span>{searchError}</span>
-              <button
-                type="button"
-                data-haptic="off"
-                onClick={handleClearSearch}
-                className="text-[12px] font-medium underline cursor-pointer shrink-0"
+          <AnimatePresence initial={false}>
+            {searchError ? (
+              <motion.div
+                key={searchError}
+                role="alert"
+                initial={{ opacity: 0, y: -4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.18, ease: YAADSE_EASE }}
+                className="rounded-xl bg-[#FFFFFF] border border-[#FF7850]/80 px-3.5 py-2.5 text-[12.5px] text-[#141413] flex items-center justify-between gap-2"
               >
-                Dismiss
-              </button>
-            </div>
-          ) : null}
+                <span>{searchError}</span>
+                <button
+                  type="button"
+                  data-haptic="off"
+                  onClick={handleClearSearch}
+                  className="text-[12px] font-medium underline cursor-pointer shrink-0"
+                >
+                  Dismiss
+                </button>
+              </motion.div>
+            ) : null}
+          </AnimatePresence>
 
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div role="group" aria-label="Filter call history" className="flex flex-wrap items-center gap-1.5">
@@ -589,11 +599,21 @@ export function HistoryPage() {
                       setVisibleCount(INITIAL_PAGE_SIZE);
                     }}
                     aria-pressed={active}
-                    className={`h-8 px-3 rounded-full text-[12px] font-medium cursor-pointer ${
-                      active ? 'yaadse-btn-dark' : 'yaadse-btn-soft'
+                    className={`relative h-8 px-3 rounded-full text-[12px] font-medium cursor-pointer transition-colors duration-150 ${
+                      active
+                        ? 'text-[#F3F1EB]'
+                        : 'text-[#141413] bg-[#FFFFFF]/80 border border-[#141413]/12 hover:bg-[#FFFFFF]'
                     }`}
                   >
-                    {opt.label}
+                    {active ? (
+                      <motion.span
+                        layoutId="history-filter-pill"
+                        transition={SPRING_SNAPPY}
+                        className="absolute inset-0 rounded-full bg-[#141413]"
+                        aria-hidden="true"
+                      />
+                    ) : null}
+                    <span className="relative z-10">{opt.label}</span>
                   </button>
                 );
               })}
@@ -698,8 +718,9 @@ export function HistoryPage() {
 
                 {hasMore ? (
                   <div className="flex justify-center pt-1">
-                    <button
+                    <motion.button
                       type="button"
+                      whileTap={{ scale: 0.96 }}
                       onClick={() => {
                         haptic.light();
                         setVisibleCount((prev) => prev + PAGE_STEP);
@@ -708,51 +729,73 @@ export function HistoryPage() {
                     >
                       <HugeiconsIcon icon={ArrowDown01Icon} size={14} strokeWidth={2} aria-hidden="true" />
                       <span>Load more ({remainingCount} remaining)</span>
-                    </button>
+                    </motion.button>
                   </div>
                 ) : null}
               </div>
 
-              {selectedCall ? (
-                <aside className="hidden lg:block lg:col-span-5 lg:sticky lg:top-[72px] rounded-2xl yaadse-card-elevated p-4">
-                  <CallDetailContent
-                    call={selectedCall}
-                    recurrence={selectedRecurrence}
-                    relatedCalls={selectedRelatedCalls}
-                    matchSimilarity={matchSimilarityById.get(selectedCall.id)}
-                    onSelectCall={(id) => setSelectedCallId(id)}
-                    onClose={handleCloseDetail}
-                  />
-                </aside>
-              ) : null}
+              <AnimatePresence mode="wait">
+                {selectedCall ? (
+                  <motion.aside
+                    key={selectedCall.id}
+                    initial={{ opacity: 0, y: 10, scale: 0.99 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 6, scale: 0.99 }}
+                    transition={{ duration: 0.2, ease: YAADSE_EASE }}
+                    className="hidden lg:block lg:col-span-5 lg:sticky lg:top-[72px] rounded-2xl yaadse-card-elevated p-4"
+                  >
+                    <CallDetailContent
+                      call={selectedCall}
+                      recurrence={selectedRecurrence}
+                      relatedCalls={selectedRelatedCalls}
+                      matchSimilarity={matchSimilarityById.get(selectedCall.id)}
+                      onSelectCall={(id) => setSelectedCallId(id)}
+                      onClose={handleCloseDetail}
+                    />
+                  </motion.aside>
+                ) : null}
+              </AnimatePresence>
             </div>
           )}
         </main>
-      </div>
 
-      {selectedCall ? (
-        <div
-          className="lg:hidden fixed inset-0 z-50 flex items-end justify-center bg-[#141413]/45 backdrop-blur-xs"
-          role="dialog"
-          aria-modal="true"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) handleCloseDetail();
-          }}
-        >
-          <div className="w-full max-h-[84vh] overflow-y-auto rounded-t-3xl yaadse-card-elevated px-4 pt-2.5 pb-6">
-            <div aria-hidden="true" className="w-9 h-1 rounded-full bg-[#141413]/20 mx-auto mb-3" />
-            <CallDetailContent
-              call={selectedCall}
-              recurrence={selectedRecurrence}
-              relatedCalls={selectedRelatedCalls}
-              matchSimilarity={matchSimilarityById.get(selectedCall.id)}
-              onSelectCall={(id) => setSelectedCallId(id)}
-              onClose={handleCloseDetail}
-              closeButtonRef={mobileCloseRef}
-            />
-          </div>
-        </div>
-      ) : null}
+      <AnimatePresence>
+        {selectedCall ? (
+          <motion.div
+            key="mobile-call-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2, ease: YAADSE_EASE }}
+            className="lg:hidden fixed inset-0 z-50 flex items-end justify-center bg-[#141413]/45 backdrop-blur-xs"
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) handleCloseDetail();
+            }}
+          >
+            <motion.div
+              key={`mobile-call-sheet-${selectedCall.id}`}
+              initial={{ y: '100%' }}
+              animate={{ y: 0 }}
+              exit={{ y: '100%' }}
+              transition={{ duration: 0.28, ease: YAADSE_EASE }}
+              className="w-full max-h-[84vh] overflow-y-auto rounded-t-3xl yaadse-card-elevated px-4 pt-2.5 pb-6"
+            >
+              <div aria-hidden="true" className="w-9 h-1 rounded-full bg-[#141413]/20 mx-auto mb-3" />
+              <CallDetailContent
+                call={selectedCall}
+                recurrence={selectedRecurrence}
+                relatedCalls={selectedRelatedCalls}
+                matchSimilarity={matchSimilarityById.get(selectedCall.id)}
+                onSelectCall={(id) => setSelectedCallId(id)}
+                onClose={handleCloseDetail}
+                closeButtonRef={mobileCloseRef}
+              />
+            </motion.div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
     </div>
   );
 }

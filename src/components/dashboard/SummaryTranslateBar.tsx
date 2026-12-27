@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { TranslateIcon, Loading03Icon } from '@hugeicons/core-free-icons';
+import { AnimatePresence, motion } from 'motion/react';
+import { YAADSE_EASE } from '@/components/Reveal';
 import {
   SUPPORTED_LANGUAGE_NAMES,
   getSavedSummaryLanguage,
@@ -119,8 +121,9 @@ export function SummaryTranslateBar({
           </select>
         </div>
 
-        <button
+        <motion.button
           type="button"
+          whileTap={{ scale: 0.95 }}
           disabled={loading}
           onClick={() => {
             if (showTranslated) {
@@ -141,23 +144,42 @@ export function SummaryTranslateBar({
           ) : (
             <span>Translate</span>
           )}
-        </button>
+        </motion.button>
       </div>
 
-      {showTranslated && translatedText ? (
-        <p className="rounded-xl bg-[#F4F8FD] border border-[#83BEF8]/55 px-3 py-2 text-[12.5px] text-[#141413] leading-relaxed">
-          <span className="block text-[10.5px] font-medium text-[#1E5C99] mb-0.5">
-            Translated to {targetLang}
-          </span>
-          {translatedText}
-        </p>
-      ) : null}
+      <AnimatePresence initial={false}>
+        {showTranslated && translatedText ? (
+          <motion.p
+            key={`${cacheKey}-${targetLang}`}
+            initial={{ opacity: 0, y: -4, scale: 0.99 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -4, scale: 0.99 }}
+            transition={{ duration: 0.18, ease: YAADSE_EASE }}
+            className="rounded-xl bg-[#F4F8FD] border border-[#83BEF8]/55 px-3 py-2 text-[12.5px] text-[#141413] leading-relaxed"
+          >
+            <span className="block text-[10.5px] font-medium text-[#1E5C99] mb-0.5">
+              Translated to {targetLang}
+            </span>
+            {translatedText}
+          </motion.p>
+        ) : null}
+      </AnimatePresence>
 
-      {errorMsg ? (
-        <p role="alert" className="text-[11px] text-[#8F2D14] leading-snug">
-          {errorMsg}
-        </p>
-      ) : null}
+      <AnimatePresence initial={false}>
+        {errorMsg ? (
+          <motion.p
+            key={errorMsg}
+            role="alert"
+            initial={{ opacity: 0, y: -3 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -3 }}
+            transition={{ duration: 0.15, ease: YAADSE_EASE }}
+            className="text-[11px] text-[#8F2D14] leading-snug"
+          >
+            {errorMsg}
+          </motion.p>
+        ) : null}
+      </AnimatePresence>
     </div>
   );
 }

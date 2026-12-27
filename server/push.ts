@@ -131,8 +131,8 @@ export async function dispatchLocalPushAlerts(params: {
   if (!vapid.configured || !vapid.publicKey || !vapid.privateKey) {
     const reason =
       vapid.publicKeyMalformed || vapid.privateKeyMalformed
-        ? 'VAPID keys are misconfigured. Store VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY as separate valid base64url secrets and rotate the pair.'
-        : 'Add VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY in Secrets or server/.env to enable Web Push.';
+        ? 'Push alert keys look invalid. Check your server push settings and try again.'
+        : 'Browser push alerts are temporarily unavailable on this server.';
     return {
       sent: 0,
       failed: 0,

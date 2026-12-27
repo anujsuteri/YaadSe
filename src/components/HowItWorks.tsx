@@ -11,7 +11,7 @@ export function HowItWorks() {
     <section
       id="how-it-works"
       aria-labelledby="how-it-works-heading"
-      className="py-14 sm:py-20 bg-[#EAE7DF] relative overflow-x-clip"
+      className="py-10 sm:py-20 bg-[#EAE7DF] relative overflow-x-clip"
     >
       {/* Subtle geometric accents */}
       <div
@@ -36,14 +36,14 @@ export function HowItWorks() {
       />
 
       <div className="max-w-5xl mx-auto px-4 sm:px-6">
-        <ScrollReveal className="max-w-md mx-auto text-center mb-8 sm:mb-10">
+        <ScrollReveal className="max-w-md mx-auto text-center mb-6 sm:mb-10">
           <h2
             id="how-it-works-heading"
-            className="text-[28px] sm:text-[36px] font-normal leading-[1.1] tracking-[-0.025em] text-[#141413]"
+            className="text-[24px] sm:text-[36px] font-normal leading-[1.1] tracking-[-0.025em] text-[#141413]"
           >
             Three simple steps
           </h2>
-          <p className="mt-2.5 text-[14px] text-[#5E5B54] leading-relaxed">
+          <p className="mt-2 sm:mt-2.5 text-[13px] sm:text-[14px] text-[#5E5B54] leading-relaxed">
             Set the time once, let YaadSe place the call, and read a clear family summary afterward.
           </p>
         </ScrollReveal>
@@ -57,9 +57,9 @@ export function HowItWorks() {
                   <motion.div
                     whileHover={{ y: -2 }}
                     transition={{ duration: 0.22, ease: YAADSE_EASE }}
-                    className="h-full rounded-2xl yaadse-card px-5 py-6 sm:px-6 sm:py-7 text-center flex flex-col items-center justify-between gap-2"
+                    className="group h-full rounded-2xl yaadse-card px-4 py-5 sm:px-6 sm:py-7 text-center flex flex-col items-center justify-between gap-2"
                   >
-                    <span className="text-[#141413] mb-1.5 inline-flex items-center justify-center">
+                    <span className="yaadse-icon-pop text-[#141413] mb-1.5 inline-flex items-center justify-center">
                       <FilledIcon
                         name={
                           step.id === 'set'
@@ -90,10 +90,16 @@ export function HowItWorks() {
         <ScrollReveal delay={0.08} className="mt-6 text-center">
           <Link
             to="/how-it-works"
-            className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-[#141413] hover:underline underline-offset-4 transition-colors"
+            className="yaadse-arrow-link yaadse-underline inline-flex items-center gap-1.5 text-[12.5px] font-medium text-[#141413] transition-colors"
           >
             <span>See how every call works</span>
-            <HugeiconsIcon icon={ArrowRight01Icon} size={13} strokeWidth={2} aria-hidden="true" />
+            <HugeiconsIcon
+              icon={ArrowRight01Icon}
+              size={13}
+              strokeWidth={2}
+              aria-hidden="true"
+              className="yaadse-arrow"
+            />
           </Link>
         </ScrollReveal>
       </div>

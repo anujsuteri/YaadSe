@@ -10,18 +10,20 @@ import {
 import type { DoseLogRow, TodayDoseStatus, WeeklyAdherenceRow } from '@/data/dashboard';
 import { formatTime12Hour } from '@/data/schedule';
 import { StatusBadge } from '@/components/StatusBadge';
-import {
-  DashboardNav,
-  type DashboardSectionId,
-} from '@/components/dashboard/DashboardNav';
 import { DashboardWeeklyChart } from '@/components/dashboard/DashboardWeeklyChart';
 import { DashboardSkeleton } from '@/components/dashboard/DashboardSkeleton';
 import { FilledIcon } from '@/components/dashboard/FilledIcon';
 import { TriageBadge } from '@/components/dashboard/TriageBadge';
 import { SummaryTranslateBar } from '@/components/dashboard/SummaryTranslateBar';
 import { resolveCallTriageLevel } from '@/lib/sarvamExtras';
+import {
+  buildNotificationItems,
+  countUnreadNotifications,
+  getReadNotificationIds,
+} from '@/lib/notifications';
 import { haptic } from '@/lib/haptics';
-import { ScrollReveal } from '@/components/Reveal';
+import { AnimatePresence, motion } from 'motion/react';
+import { ScrollReveal, SPRING_SNAPPY, YAADSE_EASE } from '@/components/Reveal';
 import { mapCallRecordToLatestSummary } from '@/lib/callsApi';
 import {
   fetchCalls,
@@ -73,7 +75,6 @@ function buildWeeklyAdherence(calls: CallDbRecord[]): WeeklyAdherenceRow[] {
 }
 
 export function DashboardPage() {
-  const [activeSection, setActiveSection] = useState<DashboardSectionId>('today');
   const [notifOpen, setNotifOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
@@ -193,30 +194,16 @@ export function DashboardPage() {
 
   const latestCall = calls[0] ? mapCallRecordToLatestSummary(calls[0]) : null;
   const weeklyData = useMemo(() => buildWeeklyAdherence(calls), [calls]);
-  const notifications = useMemo(
-    () =>
-      calls.slice(0, 5).map((c) => {
-        const isAlert = c.urgent || Boolean(c.problem) || c.call_status === 'no_answer';
-        return {
-          id: c.id,
-          title: c.urgent
-            ? `Urgent: ${c.problem ?? c.medicine_name ?? 'Call check-in'}`
-            : c.problem
-              ? c.problem
-              : c.call_status === 'no_answer'
-                ? `No answer for ${c.medicine_name ?? 'call'}`
-                : `${c.medicine_name ?? 'Check-in'} — ${c.medicine_taken}`,
-          time_label: new Date(c.called_at).toLocaleTimeString('en-IN', {
-            timeZone: 'Asia/Kolkata',
-            hour: 'numeric',
-            minute: '2-digit',
-            hour12: true,
-          }),
-          kind: (isAlert ? 'alert' : 'update') as 'alert' | 'update',
-        };
-      }),
-    [calls]
+  const notifItems = useMemo(
+    () => buildNotificationItems({ elder, openIssues, calls }),
+    [elder, openIssues, calls]
   );
+  const unreadNotifCount = useMemo(
+    () => countUnreadNotifications(notifItems),
+    [notifItems]
+  );
+  const readNotifIds = useMemo(() => getReadNotificationIds(), [notifItems]);
+  const popoverNotifications = useMemo(() => notifItems.slice(0, 5), [notifItems]);
 
   const takenCount = doses.filter((d) => d.status === 'taken').length;
   const dueCount = doses.filter((d) => d.status !== 'upcoming').length;
@@ -302,34 +289,30 @@ export function DashboardPage() {
   const displayName = elder?.display_name || elder?.full_name || 'Your elder';
 
   return (
-    <div className="dashboard-theme min-h-screen flex flex-col lg:flex-row">
+    <div className="flex-1 min-w-0 flex flex-col relative overflow-x-clip">
       <a
         href="#dashboard-main"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-3.5 focus:py-2 focus:rounded-full focus:bg-[#141413] focus:text-[#F3F1EB] focus:text-[12.5px]"
       >
         Skip to main content
       </a>
-
-      <DashboardNav activeSection={activeSection} onSelectSection={setActiveSection} />
-
-      <div className="flex-1 min-w-0 flex flex-col relative overflow-x-clip">
         <div
           aria-hidden="true"
           className="hidden lg:block absolute top-16 right-0 w-40 h-20 ruled-lines-subtle pointer-events-none"
         />
 
         <header className="sticky top-0 z-30 bg-[#F3F1EB]/88 backdrop-blur-md border-b border-[#141413]/7">
-          <div className="max-w-4xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-1.5 min-w-0">
+          <div className="max-w-4xl mx-auto px-3 sm:px-6 h-13 sm:h-14 flex items-center justify-between gap-2.5 sm:gap-3">
+            <div className="flex items-center gap-1 sm:gap-1.5 min-w-0">
               <Link
                 to="/"
                 aria-label="Back to YaadSe home"
-                className="lg:hidden w-9 h-9 -ml-2 rounded-full inline-flex items-center justify-center text-[#141413] hover:bg-[#E6E3DA] transition-colors shrink-0"
+                className="lg:hidden w-8.5 h-8.5 -ml-1.5 rounded-full inline-flex items-center justify-center text-[#141413] hover:bg-[#E6E3DA] transition-colors shrink-0"
               >
                 <HugeiconsIcon icon={ArrowLeft01Icon} size={17} strokeWidth={2} aria-hidden="true" />
               </Link>
               <div className="min-w-0">
-                <h1 className="text-[16px] sm:text-[17px] leading-tight text-[#141413] font-medium truncate">
+                <h1 className="text-[15.5px] sm:text-[17px] leading-tight text-[#141413] font-medium truncate">
                   {displayName}
                   {elder && elder.full_name !== elder.display_name ? (
                     <span className="text-[#5E5B54] font-normal hidden sm:inline">
@@ -337,89 +320,166 @@ export function DashboardPage() {
                     </span>
                   ) : null}
                 </h1>
-                <p className="text-[11.5px] text-[#5E5B54] leading-tight truncate">
+                <p className="text-[11px] sm:text-[11.5px] text-[#5E5B54] leading-tight truncate">
                   {istToday.dateLabel} · IST
                 </p>
               </div>
             </div>
 
-            <div className="relative shrink-0 flex items-center gap-1.5">
-              <button
+            <div className="relative shrink-0 flex items-center gap-1 sm:gap-1.5">
+              <motion.button
                 type="button"
+                whileTap={{ rotate: -120, scale: 0.94 }}
+                transition={{ duration: 0.25, ease: YAADSE_EASE }}
                 onClick={() => void loadData()}
                 aria-label="Refresh dashboard"
-                className="w-9 h-9 rounded-full text-[#141413] inline-flex items-center justify-center hover:bg-[#E6E3DA]/70 transition-colors cursor-pointer"
+                className="w-8.5 h-8.5 sm:w-9 sm:h-9 rounded-full text-[#141413] inline-flex items-center justify-center hover:bg-[#E6E3DA]/70 transition-colors cursor-pointer"
               >
                 <HugeiconsIcon icon={RefreshIcon} size={16} strokeWidth={2} aria-hidden="true" />
-              </button>
+              </motion.button>
 
-              <button
-                ref={bellRef}
-                type="button"
-                onClick={() => setNotifOpen((prev) => !prev)}
-                aria-expanded={notifOpen}
-                aria-controls="notifications-panel"
-                aria-label={alertCount > 0 ? `Notifications, ${alertCount} open issues` : 'Notifications'}
-                className="relative w-9 h-9 rounded-full text-[#141413] inline-flex items-center justify-center hover:bg-[#E6E3DA]/70 transition-colors cursor-pointer"
+              {/* Mobile: Android-style dedicated notifications inbox route */}
+              <Link
+                to="/dashboard/notifications"
+                onClick={() => haptic.selection()}
+                aria-label={
+                  unreadNotifCount > 0
+                    ? `Notifications, ${unreadNotifCount} unread`
+                    : 'Notifications'
+                }
+                className="lg:hidden relative w-8.5 h-8.5 rounded-full text-[#141413] inline-flex items-center justify-center hover:bg-[#E6E3DA]/70 transition-colors"
               >
                 <FilledIcon name="bell" size={18} className="text-[#141413]" />
-                {alertCount > 0 ? (
+                {unreadNotifCount > 0 ? (
                   <span
                     aria-hidden="true"
                     className="absolute top-0.5 right-0.5 min-w-[15px] h-[15px] px-1 rounded-full bg-[#FF7850] text-[#141413] border border-[#F3F1EB] text-[10px] font-medium inline-flex items-center justify-center tabular-nums leading-none"
                   >
-                    {alertCount}
+                    {unreadNotifCount > 9 ? '9+' : unreadNotifCount}
                   </span>
                 ) : null}
-              </button>
+              </Link>
 
-              {notifOpen ? (
-                <div
-                  ref={popoverRef}
-                  id="notifications-panel"
-                  role="region"
-                  aria-label="Recent updates"
-                  className="absolute right-0 top-11 w-[280px] sm:w-[300px] max-w-[calc(100vw-2rem)] rounded-2xl yaadse-card-elevated overflow-hidden z-50"
-                >
-                  <div className="px-3.5 py-2.5 border-b border-[#141413]/8 flex items-center justify-between gap-2">
-                    <p className="text-[13px] font-medium text-[#141413]">Updates</p>
-                    <button
-                      type="button"
-                      onClick={() => setNotifOpen(false)}
-                      aria-label="Close notifications"
-                      className="w-7 h-7 rounded-full inline-flex items-center justify-center text-[#141413] hover:bg-[#E8E5DC] transition-colors cursor-pointer"
+              {/* Desktop: Quick preview popover with link to full inbox */}
+              <motion.button
+                ref={bellRef}
+                type="button"
+                whileTap={{ scale: 0.94 }}
+                onClick={() => setNotifOpen((prev) => !prev)}
+                aria-expanded={notifOpen}
+                aria-controls="notifications-panel"
+                aria-label={
+                  unreadNotifCount > 0
+                    ? `Notifications, ${unreadNotifCount} unread`
+                    : 'Notifications'
+                }
+                className="hidden lg:inline-flex bell-hover relative w-9 h-9 rounded-full text-[#141413] items-center justify-center hover:bg-[#E6E3DA]/70 transition-colors cursor-pointer"
+              >
+                <span className="bell-icon inline-flex">
+                  <FilledIcon name="bell" size={18} className="text-[#141413]" />
+                </span>
+                <AnimatePresence mode="wait">
+                  {unreadNotifCount > 0 ? (
+                    <motion.span
+                      key={unreadNotifCount}
+                      initial={{ scale: 0.5, opacity: 0 }}
+                      animate={{ scale: 1, opacity: 1 }}
+                      exit={{ scale: 0.5, opacity: 0 }}
+                      transition={SPRING_SNAPPY}
+                      aria-hidden="true"
+                      className="absolute top-0.5 right-0.5 min-w-[15px] h-[15px] px-1 rounded-full bg-[#FF7850] text-[#141413] border border-[#F3F1EB] text-[10px] font-medium inline-flex items-center justify-center tabular-nums leading-none"
                     >
-                      <HugeiconsIcon icon={Cancel01Icon} size={14} strokeWidth={2} aria-hidden="true" />
-                    </button>
-                  </div>
-                  {notifications.length === 0 ? (
-                    <p className="p-3.5 text-[12.5px] text-[#5E5B54]">No calls yet.</p>
-                  ) : (
-                    <ul className="divide-y divide-[#141413]/7">
-                      {notifications.map((item) => (
-                        <li key={item.id} className="px-3.5 py-2.5 flex items-start gap-2.5">
-                          <FilledIcon
-                            name={item.kind === 'alert' ? 'alert' : 'checkCircle'}
-                            size={14}
-                            className={`mt-0.5 ${item.kind === 'alert' ? 'text-[#C93B17]' : 'text-[#1E5C99]'}`}
-                          />
-                          <div className="min-w-0">
-                            <p className="text-[12.5px] text-[#141413] leading-snug">{item.title}</p>
-                            <p className="text-[11px] text-[#5E5B54] tabular-nums mt-0.5">{item.time_label}</p>
-                          </div>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              ) : null}
+                      {unreadNotifCount > 9 ? '9+' : unreadNotifCount}
+                    </motion.span>
+                  ) : null}
+                </AnimatePresence>
+              </motion.button>
+
+              <AnimatePresence>
+                {notifOpen ? (
+                  <motion.div
+                    ref={popoverRef}
+                    id="notifications-panel"
+                    role="region"
+                    aria-label="Recent updates"
+                    initial={{ opacity: 0, y: -6, scale: 0.96 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -6, scale: 0.96 }}
+                    transition={{ duration: 0.18, ease: YAADSE_EASE }}
+                    className="hidden lg:block absolute right-0 top-11 w-[310px] max-w-[calc(100vw-2rem)] rounded-2xl yaadse-card-elevated overflow-hidden z-50 origin-top-right"
+                  >
+                    <div className="px-3.5 py-2.5 border-b border-[#141413]/8 flex items-center justify-between gap-2">
+                      <p className="text-[13px] font-medium text-[#141413]">
+                        Notifications{unreadNotifCount > 0 ? ` (${unreadNotifCount})` : ''}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setNotifOpen(false)}
+                        aria-label="Close notifications"
+                        className="w-7 h-7 rounded-full inline-flex items-center justify-center text-[#141413] hover:bg-[#E8E5DC] transition-colors cursor-pointer"
+                      >
+                        <HugeiconsIcon icon={Cancel01Icon} size={14} strokeWidth={2} aria-hidden="true" />
+                      </button>
+                    </div>
+                    {popoverNotifications.length === 0 ? (
+                      <p className="p-3.5 text-[12.5px] text-[#5E5B54]">No notifications yet.</p>
+                    ) : (
+                      <ul className="divide-y divide-[#141413]/7">
+                        {popoverNotifications.map((item) => {
+                          const isUnread = !readNotifIds.has(item.id);
+                          return (
+                            <li
+                              key={item.id}
+                              className={`px-3.5 py-2.5 flex items-start gap-2.5 transition-colors duration-150 hover:bg-[#F7F5EF] ${
+                                isUnread ? 'bg-[#FFFDF8]' : ''
+                              }`}
+                            >
+                              <FilledIcon
+                                name={item.isAlert ? 'alert' : 'checkCircle'}
+                                size={14}
+                                className={`mt-0.5 shrink-0 ${item.isAlert ? 'text-[#C93B17]' : 'text-[#1E5C99]'}`}
+                              />
+                              <div className="min-w-0 flex-1">
+                                <p className={`text-[12.5px] text-[#141413] leading-snug line-clamp-2 ${isUnread ? 'font-medium' : ''}`}>
+                                  {item.title}
+                                </p>
+                                <p className="text-[11px] text-[#5E5B54] tabular-nums mt-0.5">
+                                  {item.timeLabel}
+                                </p>
+                              </div>
+                              {isUnread ? (
+                                <span aria-hidden="true" className="w-2 h-2 rounded-full bg-[#FF7850] mt-1.5 shrink-0" />
+                              ) : null}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                    <div className="px-3.5 py-2.5 border-t border-[#141413]/8 bg-[#FAF9F5]">
+                      <Link
+                        to="/dashboard/notifications"
+                        onClick={() => {
+                          haptic.selection();
+                          setNotifOpen(false);
+                        }}
+                        className="text-[12px] font-medium text-[#141413] hover:underline inline-flex items-center justify-between w-full"
+                      >
+                        <span>View all notifications</span>
+                        <span className="text-[#5E5B54] tabular-nums">
+                          {notifItems.length} total
+                        </span>
+                      </Link>
+                    </div>
+                  </motion.div>
+                ) : null}
+              </AnimatePresence>
             </div>
           </div>
         </header>
 
         <main
           id="dashboard-main"
-          className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 pt-4 pb-24 lg:pt-5 lg:pb-10 flex flex-col gap-3.5"
+          className="flex-1 max-w-4xl w-full mx-auto px-3 sm:px-6 pt-3.5 pb-[calc(5.25rem+env(safe-area-inset-bottom))] lg:pt-5 lg:pb-10 flex flex-col gap-3 sm:gap-3.5"
         >
           {loading ? <DashboardSkeleton /> : null}
 
@@ -459,42 +519,61 @@ export function DashboardPage() {
           {!loading && !errorMsg && elder ? (
             <>
               {/* Paused / stop_requested banner */}
-              {elder.calls_paused ? (
-                <section className="rounded-2xl bg-[#FF7850]/16 border border-[#FF7850]/70 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                  <div className="flex items-start gap-2.5">
-                    <FilledIcon name="alert" size={18} className="text-[#B93A18] mt-0.5 shrink-0" />
-                    <div>
-                      <p className="text-[13.5px] font-medium text-[#141413]">Calls are paused</p>
-                      <p className="text-[12px] text-[#35332E]">
-                        {elder.paused_reason ?? 'Future reminder calls are paused.'}
-                      </p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={resuming}
-                    onClick={() => void handleResumeCalls()}
-                    className="h-9 px-4 rounded-full yaadse-btn-dark text-[12px] font-medium whitespace-nowrap cursor-pointer disabled:opacity-60"
+              <AnimatePresence initial={false}>
+                {elder.calls_paused ? (
+                  <motion.section
+                    key="paused-banner"
+                    initial={{ opacity: 0, y: -8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -8 }}
+                    transition={{ duration: 0.2, ease: YAADSE_EASE }}
+                    className="rounded-2xl bg-[#FF7850]/16 border border-[#FF7850]/70 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
                   >
-                    {resuming ? 'Resuming…' : 'Resume calls'}
-                  </button>
-                </section>
-              ) : null}
+                    <div className="flex items-start gap-2.5">
+                      <FilledIcon name="alert" size={18} className="text-[#B93A18] mt-0.5 shrink-0" />
+                      <div>
+                        <p className="text-[13.5px] font-medium text-[#141413]">Calls are paused</p>
+                        <p className="text-[12px] text-[#35332E]">
+                          {elder.paused_reason ?? 'Future reminder calls are paused.'}
+                        </p>
+                      </div>
+                    </div>
+                    <motion.button
+                      type="button"
+                      whileTap={{ scale: 0.96 }}
+                      disabled={resuming}
+                      onClick={() => void handleResumeCalls()}
+                      className="h-9 px-4 rounded-full yaadse-btn-dark text-[12px] font-medium whitespace-nowrap cursor-pointer disabled:opacity-60"
+                    >
+                      {resuming ? 'Resuming…' : 'Resume calls'}
+                    </motion.button>
+                  </motion.section>
+                ) : null}
+              </AnimatePresence>
 
               {/* Consent warning banner */}
-              {!elder.consent_given || !elder.consent_recorded_at ? (
-                <section className="rounded-2xl bg-[#CFBD3D]/22 border border-[#CFBD3D] p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                  <p className="text-[12.5px] text-[#141413]">
-                    Outbound calls are blocked until consent is recorded for {elder.display_name}.
-                  </p>
-                  <Link
-                    to="/dashboard/schedule"
-                    className="h-8 px-3.5 rounded-full yaadse-btn-dark text-[12px] font-medium inline-flex items-center justify-center whitespace-nowrap"
+              <AnimatePresence initial={false}>
+                {!elder.consent_given || !elder.consent_recorded_at ? (
+                  <motion.section
+                    key="consent-banner"
+                    initial={{ opacity: 0, y: -8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -8 }}
+                    transition={{ duration: 0.2, ease: YAADSE_EASE }}
+                    className="rounded-2xl bg-[#CFBD3D]/22 border border-[#CFBD3D] p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
                   >
-                    Record consent
-                  </Link>
-                </section>
-              ) : null}
+                    <p className="text-[12.5px] text-[#141413]">
+                      Outbound calls are blocked until consent is recorded for {elder.display_name}.
+                    </p>
+                    <Link
+                      to="/dashboard/schedule"
+                      className="h-8 px-3.5 rounded-full yaadse-btn-dark text-[12px] font-medium inline-flex items-center justify-center whitespace-nowrap"
+                    >
+                      Record consent
+                    </Link>
+                  </motion.section>
+                ) : null}
+              </AnimatePresence>
 
               {/* Top Status Card */}
               <ScrollReveal y={14}>
@@ -504,7 +583,7 @@ export function DashboardPage() {
                   className="relative scroll-mt-20 dashboard-status-gradient rounded-2xl p-2 sm:p-2.5 border border-[#141413]/10 overflow-hidden"
                 >
                   <div aria-hidden="true" className="absolute inset-0 glass-ribs opacity-35 pointer-events-none" />
-                  <div className="relative z-10 rounded-xl yaadse-card-elevated px-4 py-4 sm:px-5 sm:py-5">
+                  <div className="relative z-10 rounded-xl yaadse-card-elevated px-3.5 py-3.5 sm:px-5 sm:py-5">
                     <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
                       <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[#141413]">
                         <FilledIcon
@@ -521,19 +600,22 @@ export function DashboardPage() {
 
                     <h2
                       id="status-card-heading"
-                      className="text-[24px] sm:text-[28px] leading-[1.08] tracking-[-0.03em] text-[#141413] tabular-nums"
+                      className="text-[21px] sm:text-[28px] leading-[1.08] tracking-[-0.03em] text-[#141413] tabular-nums"
                     >
                       {dueCount > 0 ? `${takenCount} of ${dueCount} doses taken` : 'No completed doses yet today'}
                     </h2>
-                    <p className="mt-1 text-[13px] text-[#5E5B54] max-w-xl leading-relaxed">
+                    <p className="mt-1 text-[12.5px] sm:text-[13px] text-[#5E5B54] max-w-xl leading-relaxed">
                       {elder.display_name} · {formatPhoneDisplay(elder.phone_e164)} · {elder.preferred_language}
                     </p>
 
                     <div className="mt-3.5">
                       <div className="h-1.5 w-full rounded-full bg-[#ECE9E1] overflow-hidden">
-                        <div
-                          className="h-full rounded-full bg-[#141413] transition-[width] duration-300"
-                          style={{ width: `${progressPct}%` }}
+                        <motion.div
+                          initial={{ scaleX: 0 }}
+                          animate={{ scaleX: Math.max(0, Math.min(1, progressPct / 100)) }}
+                          transition={{ duration: 0.45, ease: YAADSE_EASE }}
+                          style={{ transformOrigin: 'left center' }}
+                          className="h-full w-full rounded-full bg-[#141413]"
                         />
                       </div>
                     </div>
@@ -543,25 +625,33 @@ export function DashboardPage() {
                       <p className="text-[11.5px] text-[#5E5B54]">
                         Uses your published Samvaad agent “YaadSe”. Guarded to your test number until approved.
                       </p>
-                      <button
+                      <motion.button
                         type="button"
+                        whileTap={{ scale: 0.96 }}
                         disabled={testCallBusy || !elder.consent_given || elder.calls_paused}
                         onClick={() => void handleStartTestCall()}
                         className="h-8 px-3.5 rounded-full yaadse-btn-soft text-[12px] font-medium whitespace-nowrap cursor-pointer disabled:opacity-50"
                       >
                         {testCallBusy ? 'Calling…' : 'Place test call'}
-                      </button>
+                      </motion.button>
                     </div>
-                    {testCallMessage ? (
-                      <p
-                        role="status"
-                        className={`mt-2 text-[12px] font-medium ${
-                          testCallMessage.ok ? 'text-[#1E5C99]' : 'text-[#B93A18]'
-                        }`}
-                      >
-                        {testCallMessage.text}
-                      </p>
-                    ) : null}
+                    <AnimatePresence mode="wait">
+                      {testCallMessage ? (
+                        <motion.p
+                          key={testCallMessage.text}
+                          role="status"
+                          initial={{ opacity: 0, y: -4 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -4 }}
+                          transition={{ duration: 0.18, ease: YAADSE_EASE }}
+                          className={`mt-2 text-[12px] font-medium ${
+                            testCallMessage.ok ? 'text-[#1E5C99]' : 'text-[#B93A18]'
+                          }`}
+                        >
+                          {testCallMessage.text}
+                        </motion.p>
+                      ) : null}
+                    </AnimatePresence>
                   </div>
                 </section>
               </ScrollReveal>
@@ -570,7 +660,7 @@ export function DashboardPage() {
               <ScrollReveal y={14} delay={0.03}>
                 <section
                   aria-labelledby="call-elder-heading"
-                  className={`rounded-2xl p-4 sm:p-5 border flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3.5 ${
+                  className={`rounded-2xl p-3.5 sm:p-5 border flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-3.5 ${
                     callNeedsAttention
                       ? 'bg-[#FFF5F0] border-[#FF7850]/55'
                       : 'bg-[#F4F8FD] border-[#83BEF8]/60'
@@ -622,19 +712,20 @@ export function DashboardPage() {
                       </p>
                     </div>
                   </div>
-                  <a
+                  <motion.a
+                    whileTap={{ scale: 0.96 }}
                     href={`tel:${elder.phone_e164}`}
-                    className="h-9 px-4 rounded-full yaadse-btn-dark text-[12px] font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 self-start sm:self-center"
+                    className="group h-9 px-4 rounded-full yaadse-btn-dark text-[12px] font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 self-start sm:self-center"
                   >
-                    <FilledIcon name="call" size={12} className="text-[#F3F1EB]" />
+                    <FilledIcon name="call" size={12} className="yaadse-icon-pop text-[#F3F1EB]" />
                     <span>Call {elder.display_name}</span>
-                  </a>
+                  </motion.a>
                 </section>
               </ScrollReveal>
 
               {/* Open Health Issues (follow-up memory) */}
               <ScrollReveal y={14} delay={0.05}>
-                <section aria-labelledby="alerts-heading" className="rounded-2xl yaadse-card p-4 sm:p-5">
+                <section aria-labelledby="alerts-heading" className="rounded-2xl yaadse-card p-3.5 sm:p-5">
                   <div className="flex items-center justify-between gap-2 mb-2.5">
                     <div>
                       <h2 id="alerts-heading" className="text-[15.5px] font-medium text-[#141413]">
@@ -649,37 +740,44 @@ export function DashboardPage() {
                     <p className="text-[12.5px] text-[#5E5B54]">No open health issues right now.</p>
                   ) : (
                     <ul className="flex flex-col gap-2">
-                      {openIssues.map((issue) => (
-                        <li
-                          key={issue.id}
-                          className={`rounded-xl px-3.5 py-2.5 border flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 ${
-                            issue.severity === 'urgent'
-                              ? 'bg-[#FF7850]/18 border-[#FF7850]/65'
-                              : 'bg-[#FFF5F0] border-[#FF7850]/40'
-                          }`}
-                        >
-                          <div className="min-w-0">
-                            <p className="text-[13px] font-medium text-[#141413]">{issue.summary}</p>
-                            <p className="text-[11.5px] text-[#5E5B54] tabular-nums">
-                              {new Date(issue.reported_at).toLocaleString('en-IN', {
-                                timeZone: 'Asia/Kolkata',
-                                month: 'short',
-                                day: 'numeric',
-                                hour: 'numeric',
-                                minute: '2-digit',
-                              })}
-                            </p>
-                          </div>
-                          <button
-                            type="button"
-                            disabled={resolvingId === issue.id}
-                            onClick={() => void handleResolveIssue(issue.id)}
-                            className="h-8 px-3 rounded-full yaadse-btn-soft text-[11.5px] font-medium whitespace-nowrap cursor-pointer disabled:opacity-60"
+                      <AnimatePresence initial={false}>
+                        {openIssues.map((issue) => (
+                          <motion.li
+                            key={issue.id}
+                            initial={{ opacity: 0, y: 6 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, x: 12, scale: 0.97 }}
+                            transition={{ duration: 0.18, ease: YAADSE_EASE }}
+                            className={`rounded-xl px-3.5 py-2.5 border flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 transition-colors duration-150 ${
+                              issue.severity === 'urgent'
+                                ? 'bg-[#FF7850]/18 border-[#FF7850]/65'
+                                : 'bg-[#FFF5F0] border-[#FF7850]/40'
+                            }`}
                           >
-                            {resolvingId === issue.id ? 'Closing…' : 'Mark resolved'}
-                          </button>
-                        </li>
-                      ))}
+                            <div className="min-w-0">
+                              <p className="text-[13px] font-medium text-[#141413]">{issue.summary}</p>
+                              <p className="text-[11.5px] text-[#5E5B54] tabular-nums">
+                                {new Date(issue.reported_at).toLocaleString('en-IN', {
+                                  timeZone: 'Asia/Kolkata',
+                                  month: 'short',
+                                  day: 'numeric',
+                                  hour: 'numeric',
+                                  minute: '2-digit',
+                                })}
+                              </p>
+                            </div>
+                            <motion.button
+                              type="button"
+                              whileTap={{ scale: 0.96 }}
+                              disabled={resolvingId === issue.id}
+                              onClick={() => void handleResolveIssue(issue.id)}
+                              className="h-8 px-3 rounded-full yaadse-btn-soft text-[11.5px] font-medium whitespace-nowrap cursor-pointer disabled:opacity-60"
+                            >
+                              {resolvingId === issue.id ? 'Closing…' : 'Mark resolved'}
+                            </motion.button>
+                          </motion.li>
+                        ))}
+                      </AnimatePresence>
                     </ul>
                   )}
                 </section>
@@ -687,13 +785,13 @@ export function DashboardPage() {
 
               {/* Today's Doses + Latest Call Summary */}
               <ScrollReveal y={14} delay={0.06}>
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
-                  <section className="lg:col-span-7 rounded-2xl yaadse-card p-4 sm:p-5">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-3.5 items-start">
+                  <section className="lg:col-span-7 rounded-2xl yaadse-card p-3.5 sm:p-5">
                     <div className="flex items-center justify-between gap-2 mb-2.5">
                       <h2 className="text-[15.5px] font-medium text-[#141413]">Today&apos;s doses</h2>
                       <Link
                         to="/dashboard/schedule"
-                        className="text-[12px] font-medium text-[#5E5B54] hover:text-[#141413] hover:underline underline-offset-4"
+                        className="yaadse-underline text-[12px] font-medium text-[#5E5B54] hover:text-[#141413] transition-colors"
                       >
                         Edit schedule
                       </Link>
@@ -705,8 +803,10 @@ export function DashboardPage() {
                     ) : (
                       <ul className="divide-y divide-[#141413]/7">
                         {doses.map((dose) => (
-                          <li
+                          <motion.li
                             key={dose.id}
+                            whileHover={{ x: 2 }}
+                            transition={{ duration: 0.16, ease: YAADSE_EASE }}
                             className="py-2.5 first:pt-1 last:pb-1 flex flex-wrap items-center justify-between gap-2.5"
                           >
                             <div className="min-w-0">
@@ -718,13 +818,13 @@ export function DashboardPage() {
                               </p>
                             </div>
                             <StatusBadge status={dose.status} />
-                          </li>
+                          </motion.li>
                         ))}
                       </ul>
                     )}
                   </section>
 
-                  <section className="lg:col-span-5 rounded-2xl yaadse-card-sand p-4 sm:p-5">
+                  <section className="lg:col-span-5 rounded-2xl yaadse-card-sand p-3.5 sm:p-5">
                     <div className="mb-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <h2 className="text-[15.5px] font-medium text-[#141413]">Latest call summary</h2>
@@ -810,8 +910,7 @@ export function DashboardPage() {
               </ScrollReveal>
             </>
           ) : null}
-        </main>
-      </div>
+      </main>
     </div>
   );
 }

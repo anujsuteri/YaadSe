@@ -12,7 +12,7 @@ export function CtaSection({ onOpenReminder }: CtaSectionProps) {
   return (
     <section
       aria-labelledby="cta-heading"
-      className="pt-12 pb-10 sm:pt-16 sm:pb-14 ref-cta-gradient px-4 sm:px-6 overflow-x-clip"
+      className="pt-8 pb-8 sm:pt-16 sm:pb-14 ref-cta-gradient px-3.5 sm:px-6 overflow-x-clip"
     >
       <div className="max-w-4xl mx-auto relative">
         {/* Floating tilted brand sticker peeking top-left */}
@@ -29,7 +29,7 @@ export function CtaSection({ onOpenReminder }: CtaSectionProps) {
         </div>
 
         <ScrollReveal>
-          <div className="relative yaadse-card-elevated rounded-[26px] px-6 py-10 sm:px-12 sm:py-14 text-center overflow-hidden">
+          <div className="relative yaadse-card-elevated rounded-[22px] sm:rounded-[26px] px-5 py-8 sm:px-12 sm:py-14 text-center overflow-hidden">
             <div
               aria-hidden="true"
               className="hidden sm:block absolute bottom-4 left-0 w-36 h-16 ruled-lines-subtle pointer-events-none"
@@ -44,7 +44,7 @@ export function CtaSection({ onOpenReminder }: CtaSectionProps) {
             </p>
             <h2
               id="cta-heading"
-              className="text-[28px] sm:text-[40px] lg:text-[44px] font-normal leading-[1.08] tracking-[-0.03em] text-[#141413] max-w-lg mx-auto"
+              className="text-[24px] sm:text-[40px] lg:text-[44px] font-normal leading-[1.08] tracking-[-0.03em] text-[#141413] max-w-lg mx-auto"
             >
               Know when your parents need to hear from you.
             </h2>
@@ -58,9 +58,15 @@ export function CtaSection({ onOpenReminder }: CtaSectionProps) {
                 whileHover={{ y: -1 }}
                 whileTap={{ scale: 0.97 }}
                 onClick={onOpenReminder}
-                className="min-h-[38px] px-5 rounded-full yaadse-btn-dark text-[12.5px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                className="group min-h-[38px] px-5 rounded-full yaadse-btn-dark text-[12.5px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
-                <HugeiconsIcon icon={Call02Icon} size={13} strokeWidth={2} aria-hidden="true" />
+                <HugeiconsIcon
+                  icon={Call02Icon}
+                  size={13}
+                  strokeWidth={2}
+                  aria-hidden="true"
+                  className="transition-transform duration-180 group-hover:-rotate-12 group-hover:scale-110"
+                />
                 <span>Set a reminder</span>
               </motion.button>
             </div>

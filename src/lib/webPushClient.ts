@@ -55,7 +55,7 @@ export async function subscribeDeviceForPush(params: {
     return {
       ok: false,
       state,
-      error: 'Add VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY to server/.env to enable Web Push.',
+      error: 'Push alerts are not available on this server right now. Please try again in a moment.',
     };
   }
 

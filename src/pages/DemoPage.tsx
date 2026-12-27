@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import {
   ArrowRight01Icon,
@@ -11,7 +12,7 @@ import { Navbar } from '../components/Navbar';
 import { Footer } from '../components/Footer';
 import { ReminderModal } from '../components/ReminderModal';
 import { FilledIcon, type FilledIconName } from '../components/dashboard/FilledIcon';
-import { ScrollReveal, StaggerGroup, StaggerItem } from '../components/Reveal';
+import { ScrollReveal, SPRING_SNAPPY, StaggerGroup, StaggerItem, YAADSE_EASE } from '../components/Reveal';
 import { haptic } from '../lib/haptics';
 
 const DEMO_VIDEO_SRC = '/assets/yaadse-demo.mp4';
@@ -145,7 +146,7 @@ export function DemoPage() {
 
       <main id="main-content">
         {/* Hero & Video Theater */}
-        <section className="relative pt-8 pb-10 sm:pt-12 sm:pb-14 overflow-x-clip">
+        <section className="relative pt-6 pb-8 sm:pt-12 sm:pb-14 overflow-x-clip">
           <div
             aria-hidden="true"
             className="hidden lg:block absolute top-10 left-0 w-40 h-24 ruled-lines-subtle pointer-events-none"
@@ -155,41 +156,56 @@ export function DemoPage() {
             className="hidden lg:block absolute top-12 right-0 w-40 h-24 ruled-lines-subtle pointer-events-none"
           />
 
-          <div className="max-w-5xl mx-auto px-4 sm:px-6">
+          <div className="max-w-5xl mx-auto px-3.5 sm:px-6">
             <ScrollReveal className="text-center max-w-2xl mx-auto">
-              <p className="text-[12px] font-medium text-[#5E5B54] mb-2">
+              <p className="text-[11.5px] sm:text-[12px] font-medium text-[#5E5B54] mb-1.5 sm:mb-2">
                 Product demo · 0:59
               </p>
-              <h1 className="text-[32px] sm:text-[42px] lg:text-[48px] font-normal leading-[1.06] tracking-[-0.03em] text-[#141413]">
+              <h1 className="text-[26px] sm:text-[42px] lg:text-[48px] font-normal leading-[1.06] tracking-[-0.03em] text-[#141413]">
                 See how YaadSe works in under a minute.
               </h1>
-              <p className="mt-3 text-[14px] sm:text-[15px] text-[#5E5B54] max-w-xl mx-auto leading-relaxed">
+              <p className="mt-2.5 sm:mt-3 text-[13px] sm:text-[15px] text-[#5E5B54] max-w-xl mx-auto leading-relaxed">
                 Three simple steps: set the time in under a minute, let YaadSe place a calm voice check-in, and see clearly when to call Amma yourself.
               </p>
 
               <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
-                <button
+                <motion.button
                   type="button"
                   data-haptic="off"
+                  whileHover={{ y: -1 }}
+                  whileTap={{ scale: 0.97 }}
                   onClick={handleTogglePlay}
                   className="min-h-[38px] px-5 rounded-full yaadse-btn-dark text-[12.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                 >
-                  <HugeiconsIcon
-                    icon={isPlaying ? PauseIcon : PlayIcon}
-                    size={13}
-                    strokeWidth={2}
-                    aria-hidden="true"
-                  />
+                  <AnimatePresence mode="wait" initial={false}>
+                    <motion.span
+                      key={isPlaying ? 'pause' : 'play'}
+                      initial={{ opacity: 0, scale: 0.7 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={{ opacity: 0, scale: 0.7 }}
+                      transition={{ duration: 0.14, ease: YAADSE_EASE }}
+                      className="inline-flex"
+                    >
+                      <HugeiconsIcon
+                        icon={isPlaying ? PauseIcon : PlayIcon}
+                        size={13}
+                        strokeWidth={2}
+                        aria-hidden="true"
+                      />
+                    </motion.span>
+                  </AnimatePresence>
                   <span>{isPlaying ? 'Pause video' : 'Play demo video'}</span>
-                </button>
-                <button
+                </motion.button>
+                <motion.button
                   type="button"
+                  whileHover={{ y: -1 }}
+                  whileTap={{ scale: 0.97 }}
                   onClick={() => setReminderOpen(true)}
                   className="min-h-[38px] px-5 rounded-full yaadse-btn-soft text-[12.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                 >
                   <HugeiconsIcon icon={Call02Icon} size={13} strokeWidth={2} aria-hidden="true" />
                   <span>Set a reminder</span>
-                </button>
+                </motion.button>
               </div>
             </ScrollReveal>
 
@@ -238,46 +254,60 @@ export function DemoPage() {
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-                {VIDEO_CHAPTERS.map((chapter) => {
-                  const active = chapter.id === activeChapterId;
-                  return (
-                    <button
-                      key={chapter.id}
-                      type="button"
-                      data-haptic="off"
-                      onClick={() => handleSeekChapter(chapter)}
-                      aria-current={active ? 'time' : undefined}
-                      className={`text-left rounded-2xl p-3.5 transition-all cursor-pointer border ${
-                        active
-                          ? 'bg-[#FFFFFF] border-[#141413]/35 shadow-[0_10px_24px_-16px_rgba(20,20,19,0.28)]'
-                          : 'bg-[#FFFFFF]/75 border-[#141413]/8 hover:bg-[#FFFFFF]'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2 mb-1.5">
-                        <span className="inline-flex items-center gap-1.5">
-                          <FilledIcon name={chapter.icon} size={14} className={chapter.iconColor} />
-                          <span className="text-[12.5px] font-medium text-[#141413]">
-                            {chapter.title}
+              <LayoutGroup id="demo-chapters">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                  {VIDEO_CHAPTERS.map((chapter) => {
+                    const active = chapter.id === activeChapterId;
+                    return (
+                      <motion.button
+                        key={chapter.id}
+                        type="button"
+                        data-haptic="off"
+                        whileHover={{ y: -2 }}
+                        whileTap={{ scale: 0.98 }}
+                        transition={{ duration: 0.16, ease: YAADSE_EASE }}
+                        onClick={() => handleSeekChapter(chapter)}
+                        aria-current={active ? 'time' : undefined}
+                        className={`group text-left rounded-2xl p-3 sm:p-3.5 transition-colors cursor-pointer border ${
+                          active
+                            ? 'bg-[#FFFFFF] border-[#141413]/35 shadow-[0_10px_24px_-16px_rgba(20,20,19,0.28)]'
+                            : 'bg-[#FFFFFF]/75 border-[#141413]/8 hover:bg-[#FFFFFF]'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2 mb-1.5">
+                          <span className="inline-flex items-center gap-1.5">
+                            <span className="yaadse-icon-pop inline-flex">
+                              <FilledIcon name={chapter.icon} size={14} className={chapter.iconColor} />
+                            </span>
+                            <span className="text-[12.5px] font-medium text-[#141413]">
+                              {chapter.title}
+                            </span>
                           </span>
-                        </span>
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[10.5px] font-medium tabular-nums ${
-                            active
-                              ? 'bg-[#141413] text-[#F3F1EB]'
-                              : 'bg-[#ECE9E1] text-[#5E5B54]'
-                          }`}
-                        >
-                          {chapter.timeLabel}
-                        </span>
-                      </div>
-                      <p className="text-[12px] text-[#5E5B54] leading-snug">
-                        {chapter.caption}
-                      </p>
-                    </button>
-                  );
-                })}
-              </div>
+                          <span
+                            className={`relative px-2 py-0.5 rounded-full text-[10.5px] font-medium tabular-nums ${
+                              active
+                                ? 'text-[#F3F1EB]'
+                                : 'bg-[#ECE9E1] text-[#5E5B54]'
+                            }`}
+                          >
+                            {active ? (
+                              <motion.span
+                                layoutId="demo-chapter-active"
+                                transition={SPRING_SNAPPY}
+                                className="absolute inset-0 rounded-full bg-[#141413] pointer-events-none"
+                              />
+                            ) : null}
+                            <span className="relative z-10">{chapter.timeLabel}</span>
+                          </span>
+                        </div>
+                        <p className="text-[12px] text-[#5E5B54] leading-snug">
+                          {chapter.caption}
+                        </p>
+                      </motion.button>
+                    );
+                  })}
+                </div>
+              </LayoutGroup>
             </div>
           </div>
         </section>
@@ -296,10 +326,16 @@ export function DemoPage() {
               </div>
               <Link
                 to="/how-it-works"
-                className="text-[12.5px] font-medium text-[#141413] inline-flex items-center gap-1 hover:underline underline-offset-4 w-fit"
+                className="yaadse-arrow-link yaadse-underline text-[12.5px] font-medium text-[#141413] inline-flex items-center gap-1 w-fit"
               >
                 <span>Read full walkthrough</span>
-                <HugeiconsIcon icon={ArrowRight01Icon} size={13} strokeWidth={2} aria-hidden="true" />
+                <HugeiconsIcon
+                  icon={ArrowRight01Icon}
+                  size={13}
+                  strokeWidth={2}
+                  aria-hidden="true"
+                  className="yaadse-arrow"
+                />
               </Link>
             </ScrollReveal>
 
@@ -309,10 +345,12 @@ export function DemoPage() {
                   <Link
                     to={item.to}
                     onClick={() => haptic.light()}
-                    className="h-full rounded-2xl yaadse-card p-5 flex flex-col justify-between gap-3 hover:-translate-y-0.5 transition-transform"
+                    className="group yaadse-arrow-link yaadse-card-hover h-full rounded-2xl yaadse-card p-5 flex flex-col justify-between gap-3"
                   >
                     <div>
-                      <FilledIcon name={item.icon} size={18} className="text-[#141413]" />
+                      <span className="yaadse-icon-pop inline-flex">
+                        <FilledIcon name={item.icon} size={18} className="text-[#141413]" />
+                      </span>
                       <h3 className="mt-2.5 text-[15px] font-medium text-[#141413]">
                         {item.title}
                       </h3>
@@ -322,7 +360,13 @@ export function DemoPage() {
                     </div>
                     <span className="inline-flex items-center gap-1 text-[12.5px] font-medium text-[#141413]">
                       <span>{item.cta}</span>
-                      <HugeiconsIcon icon={ArrowRight01Icon} size={12} strokeWidth={2} aria-hidden="true" />
+                      <HugeiconsIcon
+                        icon={ArrowRight01Icon}
+                        size={12}
+                        strokeWidth={2}
+                        aria-hidden="true"
+                        className="yaadse-arrow"
+                      />
                     </span>
                   </Link>
                 </StaggerItem>

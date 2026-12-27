@@ -12,7 +12,7 @@ export function FeaturesSection() {
     <section
       id="features"
       aria-labelledby="features-heading"
-      className="py-14 sm:py-20 bg-[#F3F1EB] relative overflow-x-clip"
+      className="py-10 sm:py-20 bg-[#F3F1EB] relative overflow-x-clip"
     >
       <div
         aria-hidden="true"
@@ -20,14 +20,14 @@ export function FeaturesSection() {
       />
 
       <div className="max-w-5xl mx-auto px-4 sm:px-6">
-        <ScrollReveal className="max-w-md mx-auto text-center mb-10 sm:mb-12">
+        <ScrollReveal className="max-w-md mx-auto text-center mb-7 sm:mb-12">
           <h2
             id="features-heading"
-            className="text-[28px] sm:text-[36px] font-normal leading-[1.1] tracking-[-0.025em] text-[#141413]"
+            className="text-[24px] sm:text-[36px] font-normal leading-[1.1] tracking-[-0.025em] text-[#141413]"
           >
             Built around real family routines
           </h2>
-          <p className="mt-2.5 text-[13.5px] text-[#5E5B54] leading-relaxed">
+          <p className="mt-2 sm:mt-2.5 text-[13px] sm:text-[13.5px] text-[#5E5B54] leading-relaxed">
             Calm, specific calls that tell you what was taken and how they feel.
           </p>
         </ScrollReveal>
@@ -43,10 +43,10 @@ export function FeaturesSection() {
                 <motion.article
                   whileHover={{ y: -2 }}
                   transition={{ duration: 0.22, ease: YAADSE_EASE }}
-                  className="h-full rounded-2xl yaadse-card-sand p-5 sm:p-6 flex flex-col justify-between gap-6 group"
+                  className="h-full rounded-2xl yaadse-card-sand p-4 sm:p-6 flex flex-col justify-between gap-4 sm:gap-6 group"
                 >
                   {/* Compact floating visual vignette inside tile */}
-                  <div className="min-h-[144px] flex items-center justify-center">
+                  <div className="min-h-[126px] sm:min-h-[144px] flex items-center justify-center">
                     {feature.id === 'medicine' ? (
                       <div className="w-full max-w-[330px] rounded-xl yaadse-card p-3.5 -rotate-1 group-hover:rotate-0 transition-transform duration-300 flex flex-col gap-2.5">
                         <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#141413]/7">
@@ -137,19 +137,21 @@ export function FeaturesSection() {
                   {/* Bottom left compact title & copy */}
                   <div>
                     <div className="flex items-center gap-2 mb-1">
-                      <FilledIcon
-                        name={
-                          feature.id === 'medicine'
-                            ? 'medicine'
-                            : feature.id === 'wellness'
-                              ? 'heart'
-                              : feature.id === 'problem'
-                                ? 'alert'
-                                : 'callMissed'
-                        }
-                        size={15}
-                        className="text-[#141413]"
-                      />
+                      <span className="yaadse-icon-pop inline-flex">
+                        <FilledIcon
+                          name={
+                            feature.id === 'medicine'
+                              ? 'medicine'
+                              : feature.id === 'wellness'
+                                ? 'heart'
+                                : feature.id === 'problem'
+                                  ? 'alert'
+                                  : 'callMissed'
+                          }
+                          size={15}
+                          className="text-[#141413]"
+                        />
+                      </span>
                       <h3 className="text-[15.5px] font-medium text-[#141413] leading-snug">
                         {feature.title}
                       </h3>
@@ -167,10 +169,16 @@ export function FeaturesSection() {
         <ScrollReveal delay={0.08} className="mt-7 text-center">
           <Link
             to="/features"
-            className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-[#141413] hover:underline underline-offset-4 transition-colors"
+            className="yaadse-arrow-link yaadse-underline inline-flex items-center gap-1.5 text-[12.5px] font-medium text-[#141413] transition-colors"
           >
             <span>Explore all features</span>
-            <HugeiconsIcon icon={ArrowRight01Icon} size={13} strokeWidth={2} aria-hidden="true" />
+            <HugeiconsIcon
+              icon={ArrowRight01Icon}
+              size={13}
+              strokeWidth={2}
+              aria-hidden="true"
+              className="yaadse-arrow"
+            />
           </Link>
         </ScrollReveal>
       </div>

@@ -14,7 +14,7 @@
 </p>
 
 <p>
-  <img src="https://img.shields.io/badge/Sarvam_AI-8_APIs-FF7850?style=flat-square&labelColor=141413" alt="Sarvam AI 8 APIs" />
+  <img src="https://img.shields.io/badge/Sarvam_AI-10_Products-FF7850?style=flat-square&labelColor=141413" alt="Sarvam AI 10 Products" />
   <img src="https://img.shields.io/badge/Languages-12_Indian_%2B_EN-83BEF8?style=flat-square&labelColor=141413" alt="12 Languages" />
   <img src="https://img.shields.io/badge/React_19_%2B_Express-TypeScript-F3F1EB?style=flat-square&labelColor=141413" alt="React 19 and Express TypeScript" />
   <img src="https://img.shields.io/badge/PWA-Offline_%2B_Web_Push-CFBD3D?style=flat-square&labelColor=141413" alt="Installable PWA + Web Push" />
@@ -104,8 +104,8 @@ All Sarvam credentials stay strictly on the server (`/server/sarvam/`). Zero key
 | **Saaras STT** | Spoken medicine name transcription with confirm/edit gate | `POST /speech-to-text` (`saaras:v4`) | [`stt.ts`](server/sarvam/stt.ts) |
 | **Sarvam Vision** | Medicine label photo extraction via async job polling | `POST /doc-ai/v1/job/extract` | [`vision.ts`](server/sarvam/vision.ts) |
 | **Sarvam Translate** | On-demand translation of English call summaries for family | `POST /translate` (`sarvam-translate:v1`) | [`translate.ts`](server/sarvam/translate.ts) |
-
-> **Demo Production:** **Sarvam Cowork** and **Sarvam Content Studio** were also used in creating the YaadSe product demo video ([`public/assets/yaadse-demo.mp4`](./public/assets/yaadse-demo.mp4)).
+| **Sarvam Cowork** | Collaborative scripting, workflow drafting &amp; demo production | Workspace app | [`public/assets/yaadse-demo.mp4`](public/assets/yaadse-demo.mp4) |
+| **Sarvam Content Studio** | Narration, voiceover &amp; visual production for the demo video | Studio app | [`public/assets/yaadse-demo.mp4`](public/assets/yaadse-demo.mp4) |
 
 ---
 

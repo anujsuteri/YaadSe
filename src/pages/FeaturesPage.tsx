@@ -212,10 +212,16 @@ export function FeaturesPage() {
                 </motion.button>
                 <Link
                   to="/dashboard"
-                  className="h-9 px-4 rounded-full yaadse-btn-soft text-[12.5px] font-medium inline-flex items-center gap-1.5"
+                  className="yaadse-arrow-link h-9 px-4 rounded-full yaadse-btn-soft text-[12.5px] font-medium inline-flex items-center gap-1.5"
                 >
                   <span>Open dashboard</span>
-                  <HugeiconsIcon icon={ArrowRight01Icon} size={13} strokeWidth={2} aria-hidden="true" />
+                  <HugeiconsIcon
+                    icon={ArrowRight01Icon}
+                    size={13}
+                    strokeWidth={2}
+                    aria-hidden="true"
+                    className="yaadse-arrow"
+                  />
                 </Link>
               </div>
             </ScrollReveal>
@@ -268,11 +274,13 @@ export function FeaturesPage() {
                   <motion.article
                     whileHover={{ y: -2 }}
                     transition={{ duration: 0.2, ease: YAADSE_EASE }}
-                    className="h-full rounded-2xl yaadse-card p-5 flex flex-col justify-between gap-4"
+                    className="group h-full rounded-2xl yaadse-card p-5 flex flex-col justify-between gap-4 hover:border-[#141413]/15 transition-colors"
                   >
                     <div>
                       <div className="flex items-center justify-between gap-2 mb-2.5">
-                        <FilledIcon name={item.icon} size={17} className={item.iconColor} />
+                        <span className="yaadse-icon-pop inline-flex">
+                          <FilledIcon name={item.icon} size={17} className={item.iconColor} />
+                        </span>
                         <span className="text-[11px] font-medium text-[#5E5B54]">
                           {item.availability}
                         </span>
@@ -300,10 +308,16 @@ export function FeaturesPage() {
                 </div>
                 <Link
                   to="/#languages"
-                  className="text-[12px] font-medium text-[#141413] hover:underline underline-offset-4 whitespace-nowrap shrink-0 inline-flex items-center gap-1"
+                  className="yaadse-arrow-link yaadse-underline text-[12px] font-medium text-[#141413] whitespace-nowrap shrink-0 inline-flex items-center gap-1"
                 >
                   <span>Try greetings</span>
-                  <HugeiconsIcon icon={ArrowRight01Icon} size={12} strokeWidth={2} aria-hidden="true" />
+                  <HugeiconsIcon
+                    icon={ArrowRight01Icon}
+                    size={12}
+                    strokeWidth={2}
+                    aria-hidden="true"
+                    className="yaadse-arrow"
+                  />
                 </Link>
               </div>
             </ScrollReveal>
@@ -331,10 +345,12 @@ export function FeaturesPage() {
                   <motion.article
                     whileHover={{ y: -2 }}
                     transition={{ duration: 0.2, ease: YAADSE_EASE }}
-                    className="h-full rounded-2xl yaadse-card-sand p-5 flex flex-col gap-2"
+                    className="group h-full rounded-2xl yaadse-card-sand p-5 flex flex-col gap-2 hover:border-[#141413]/15 transition-colors"
                   >
                     <div className="flex items-center justify-between gap-2 mb-0.5">
-                      <FilledIcon name={item.icon} size={17} className={item.iconColor} />
+                      <span className="yaadse-icon-pop inline-flex">
+                        <FilledIcon name={item.icon} size={17} className={item.iconColor} />
+                      </span>
                       <span className="text-[11px] font-medium text-[#5E5B54]">
                         {item.availability}
                       </span>
@@ -378,11 +394,13 @@ export function FeaturesPage() {
                 <StaggerItem key={screen.to}>
                   <Link
                     to={screen.to}
-                    className="group h-full rounded-2xl yaadse-card p-5 flex flex-col justify-between gap-4 hover:-translate-y-0.5 transition-transform"
+                    className="group yaadse-arrow-link yaadse-card-hover h-full rounded-2xl yaadse-card p-5 flex flex-col justify-between gap-4"
                   >
                     <div>
                       <div className="flex items-center justify-between gap-2 mb-2.5">
-                        <FilledIcon name={screen.icon} size={17} className={screen.iconColor} />
+                        <span className="yaadse-icon-pop inline-flex">
+                          <FilledIcon name={screen.icon} size={17} className={screen.iconColor} />
+                        </span>
                         <span className="text-[11px] font-medium text-[#5E5B54] tabular-nums">
                           {screen.routeLabel}
                         </span>
@@ -394,9 +412,15 @@ export function FeaturesPage() {
                         {screen.description}
                       </p>
                     </div>
-                    <span className="inline-flex items-center gap-1 text-[12px] font-medium text-[#141413] group-hover:underline underline-offset-4">
+                    <span className="inline-flex items-center gap-1 text-[12px] font-medium text-[#141413]">
                       <span>Open screen</span>
-                      <HugeiconsIcon icon={ArrowRight01Icon} size={12} strokeWidth={2} aria-hidden="true" />
+                      <HugeiconsIcon
+                        icon={ArrowRight01Icon}
+                        size={12}
+                        strokeWidth={2}
+                        aria-hidden="true"
+                        className="yaadse-arrow"
+                      />
                     </span>
                   </Link>
                 </StaggerItem>
@@ -426,9 +450,11 @@ export function FeaturesPage() {
             <StaggerGroup className="rounded-2xl yaadse-card divide-y divide-[#141413]/7 overflow-hidden">
               {ROADMAP_ITEMS.map((item) => (
                 <StaggerItem key={item.title} y={10}>
-                  <div className="px-5 py-4 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2.5">
+                  <div className="group px-5 py-4 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2.5 hover:bg-[#FAF9F5] transition-colors">
                     <div className="flex items-start gap-3 min-w-0">
-                      <FilledIcon name={item.icon} size={16} className="text-[#5E5B54] mt-0.5" />
+                      <span className="yaadse-icon-pop inline-flex mt-0.5">
+                        <FilledIcon name={item.icon} size={16} className="text-[#5E5B54]" />
+                      </span>
                       <div className="min-w-0">
                         <h3 className="text-[14.5px] font-medium text-[#141413] leading-snug">
                           {item.title}
@@ -469,20 +495,26 @@ export function FeaturesPage() {
                     </motion.button>
                     <Link
                       to="/dashboard"
-                      className="h-9 px-4 rounded-full yaadse-btn-soft text-[12.5px] font-medium inline-flex items-center gap-1.5"
+                      className="yaadse-arrow-link h-9 px-4 rounded-full yaadse-btn-soft text-[12.5px] font-medium inline-flex items-center gap-1.5"
                     >
                       <span>Open dashboard</span>
-                      <HugeiconsIcon icon={ArrowRight01Icon} size={13} strokeWidth={2} aria-hidden="true" />
+                      <HugeiconsIcon
+                        icon={ArrowRight01Icon}
+                        size={13}
+                        strokeWidth={2}
+                        aria-hidden="true"
+                        className="yaadse-arrow"
+                      />
                     </Link>
                   </div>
                   <div className="mt-5 flex flex-wrap items-center justify-center gap-4 text-[12px] text-[#5E5B54]">
-                    <Link to="/how-it-works" className="hover:text-[#141413] hover:underline underline-offset-4">
+                    <Link to="/how-it-works" className="yaadse-underline hover:text-[#141413] transition-colors">
                       How it works
                     </Link>
-                    <Link to="/privacy" className="hover:text-[#141413] hover:underline underline-offset-4">
+                    <Link to="/privacy" className="yaadse-underline hover:text-[#141413] transition-colors">
                       Privacy Policy
                     </Link>
-                    <Link to="/terms" className="hover:text-[#141413] hover:underline underline-offset-4">
+                    <Link to="/terms" className="yaadse-underline hover:text-[#141413] transition-colors">
                       Terms of Service
                     </Link>
                   </div>

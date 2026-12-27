@@ -1,12 +1,11 @@
-import { Link } from 'react-router-dom';
-import { motion } from 'motion/react';
+import { Link, Outlet, useLocation } from 'react-router-dom';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { ArrowLeft01Icon } from '@hugeicons/core-free-icons';
 import { FilledIcon, type FilledIconName } from './FilledIcon';
 import { YaadSeLogo } from '../YaadSeLogo';
 import { PWAInstallButton } from '../PWAInstallButton';
 
-export type DashboardSectionId = 'today' | 'schedule' | 'history' | 'family';
+export type DashboardSectionId = 'today' | 'schedule' | 'history' | 'notifications' | 'family';
 
 interface DashboardNavProps {
   activeSection: DashboardSectionId;
@@ -16,19 +15,37 @@ interface DashboardNavProps {
 const NAV_ENTRIES: {
   id: DashboardSectionId;
   label: string;
+  mobileLabel: string;
   to: string;
   icon: FilledIconName;
 }[] = [
-  { id: 'today', label: 'Today', to: '/dashboard', icon: 'home' },
-  { id: 'schedule', label: 'Schedule', to: '/dashboard/schedule', icon: 'calendar' },
-  { id: 'history', label: 'History', to: '/dashboard/history', icon: 'history' },
-  { id: 'family', label: 'Family', to: '/dashboard/family', icon: 'family' },
+  { id: 'today', label: 'Today', mobileLabel: 'Today', to: '/dashboard', icon: 'home' },
+  { id: 'schedule', label: 'Schedule', mobileLabel: 'Schedule', to: '/dashboard/schedule', icon: 'calendar' },
+  { id: 'history', label: 'History', mobileLabel: 'History', to: '/dashboard/history', icon: 'history' },
+  { id: 'notifications', label: 'Notifications', mobileLabel: 'Alerts', to: '/dashboard/notifications', icon: 'bell' },
+  { id: 'family', label: 'Family', mobileLabel: 'Family', to: '/dashboard/family', icon: 'family' },
 ];
 
+// Each sidebar row is 38px tall with a 4px vertical gap = 42px pitch.
+const SIDEBAR_ROW_PITCH_PX = 42;
+
+function getSectionFromPath(pathname: string): DashboardSectionId {
+  if (pathname.startsWith('/dashboard/schedule')) return 'schedule';
+  if (pathname.startsWith('/dashboard/history')) return 'history';
+  if (pathname.startsWith('/dashboard/notifications')) return 'notifications';
+  if (pathname.startsWith('/dashboard/family')) return 'family';
+  return 'today';
+}
+
 export function DashboardNav({ activeSection, onSelectSection }: DashboardNavProps) {
+  const activeIndex = Math.max(
+    0,
+    NAV_ENTRIES.findIndex((entry) => entry.id === activeSection)
+  );
+
   return (
     <>
-      {/* Compact Desktop Sidebar — cream rail with premium dark active button */}
+      {/* Persistent Desktop Sidebar — pure GPU transform indicator, zero layout thrash */}
       <aside
         aria-label="Dashboard navigation"
         className="hidden lg:flex lg:flex-col lg:justify-between lg:w-48 lg:shrink-0 lg:sticky lg:top-0 lg:h-screen bg-[#ECE9E1]/80 border-r border-[#141413]/9 px-3 py-4 shadow-[inset_-1px_0_0_rgba(255,255,255,0.45)]"
@@ -36,12 +53,17 @@ export function DashboardNav({ activeSection, onSelectSection }: DashboardNavPro
         <div>
           <Link
             to="/"
-            className="inline-flex items-center px-2 py-1.5 text-[#141413] rounded-lg hover:bg-[#E2DED4] transition-colors"
+            className="group inline-flex items-center px-2 py-1.5 text-[#141413] rounded-lg hover:bg-[#E2DED4] transition-colors"
           >
             <YaadSeLogo size="sm" />
           </Link>
 
-          <nav aria-label="Primary dashboard sections" className="mt-5 flex flex-col gap-1">
+          <nav aria-label="Primary dashboard sections" className="relative mt-5 flex flex-col gap-1">
+            <span
+              aria-hidden="true"
+              style={{ transform: `translate3d(0, ${activeIndex * SIDEBAR_ROW_PITCH_PX}px, 0)` }}
+              className="absolute inset-x-0 top-0 h-[38px] rounded-xl bg-gradient-to-b from-[#242321] to-[#141413] border border-[#141413]/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_4px_12px_-4px_rgba(20,20,19,0.36)] pointer-events-none transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform"
+            />
             {NAV_ENTRIES.map((entry) => {
               const isActive = activeSection === entry.id;
               return (
@@ -50,10 +72,10 @@ export function DashboardNav({ activeSection, onSelectSection }: DashboardNavPro
                   to={entry.to}
                   onClick={() => onSelectSection?.(entry.id)}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`h-9.5 px-3 rounded-xl flex items-center gap-2.5 text-[12.5px] whitespace-nowrap ${
+                  className={`relative z-10 h-[38px] px-3 rounded-xl flex items-center gap-2.5 text-[12.5px] whitespace-nowrap transition-colors duration-150 ${
                     isActive
-                      ? 'yaadse-btn-dark font-medium'
-                      : 'text-[#6A665E] hover:text-[#141413] hover:bg-[#E2DED4]/60 font-normal transition-colors'
+                      ? 'text-[#F3F1EB] font-medium'
+                      : 'text-[#6A665E] hover:text-[#141413] hover:bg-[#E2DED4]/50 font-normal'
                   }`}
                 >
                   <FilledIcon
@@ -72,20 +94,26 @@ export function DashboardNav({ activeSection, onSelectSection }: DashboardNavPro
           <PWAInstallButton variant="sidebar" />
           <Link
             to="/"
-            className="h-9 px-2.5 rounded-lg inline-flex items-center gap-1.5 text-[12px] font-medium text-[#5E5B54] hover:text-[#141413] hover:bg-[#E2DED4]/75 transition-colors w-full whitespace-nowrap"
+            className="yaadse-arrow-back h-9 px-2.5 rounded-lg inline-flex items-center gap-1.5 text-[12px] font-medium text-[#5E5B54] hover:text-[#141413] hover:bg-[#E2DED4]/75 transition-colors w-full whitespace-nowrap"
           >
-            <HugeiconsIcon icon={ArrowLeft01Icon} size={13} strokeWidth={2} aria-hidden="true" />
+            <HugeiconsIcon
+              icon={ArrowLeft01Icon}
+              size={13}
+              strokeWidth={2}
+              aria-hidden="true"
+              className="yaadse-arrow-back-icon"
+            />
             <span>Back to home</span>
           </Link>
         </div>
       </aside>
 
-      {/* Glassmorphic Pill-Shaped Mobile Bottom Navigation Bar */}
+      {/* Floating Glassmorphic Pill Mobile Bottom Navigation — dark ink when active/tapped, no inner tab bg */}
       <nav
         aria-label="Mobile dashboard navigation"
-        className="lg:hidden fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 pointer-events-none flex justify-center"
+        className="lg:hidden fixed inset-x-2.5 bottom-[calc(0.6rem+env(safe-area-inset-bottom))] z-40 pointer-events-none flex justify-center"
       >
-        <div className="pointer-events-auto w-full max-w-[336px] rounded-full bg-[#F3F1EB]/58 backdrop-blur-2xl backdrop-saturate-150 border border-white/65 ring-1 ring-[#141413]/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.92),inset_0_-1px_1px_rgba(20,20,19,0.05),0_14px_34px_-10px_rgba(20,20,19,0.28)] px-2 py-1 grid grid-cols-4 gap-1">
+        <div className="pointer-events-auto w-full max-w-[392px] rounded-full bg-[#F3F1EB]/75 backdrop-blur-xl backdrop-saturate-150 border border-white/65 ring-1 ring-[#141413]/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.9),0_10px_28px_-10px_rgba(20,20,19,0.24)] px-1.5 py-1 grid grid-cols-5 gap-0.5">
           {NAV_ENTRIES.map((entry) => {
             const isActive = activeSection === entry.id;
             return (
@@ -94,31 +122,42 @@ export function DashboardNav({ activeSection, onSelectSection }: DashboardNavPro
                 to={entry.to}
                 onClick={() => onSelectSection?.(entry.id)}
                 aria-current={isActive ? 'page' : undefined}
-                className={`min-h-[48px] flex flex-col items-center justify-center gap-1 px-1 transition-colors duration-150 ${
+                aria-label={entry.label}
+                className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 px-0.5 rounded-full transition-[color,transform] duration-150 active:scale-[0.94] active:text-[#141413] ${
                   isActive
                     ? 'text-[#141413] font-medium'
-                    : 'text-[#5A564F]/85 hover:text-[#141413] font-normal'
+                    : 'text-[#6A665E]/75 hover:text-[#141413] font-normal'
                 }`}
               >
-                <motion.span
-                  whileTap={{ scale: 0.9 }}
-                  transition={{ duration: 0.12 }}
-                  className="inline-flex flex-col items-center justify-center gap-1"
-                >
-                  <FilledIcon
-                    name={entry.icon}
-                    size={18}
-                    className={isActive ? 'text-[#141413]' : 'text-[#5A564F]/80'}
-                  />
-                  <span className="text-[10.5px] leading-none whitespace-nowrap">
-                    {entry.label}
-                  </span>
-                </motion.span>
+                <FilledIcon
+                  name={entry.icon}
+                  size={16.5}
+                  className={isActive ? 'text-[#141413]' : 'text-[#6A665E]/75'}
+                />
+                <span className="text-[10px] leading-none whitespace-nowrap">
+                  {entry.mobileLabel}
+                </span>
               </Link>
             );
           })}
         </div>
       </nav>
     </>
+  );
+}
+
+/**
+ * Persistent dashboard shell so the desktop sidebar and mobile bottom bar never
+ * unmount or re-measure layout when switching between dashboard routes.
+ */
+export function DashboardLayout() {
+  const { pathname } = useLocation();
+  const activeSection = getSectionFromPath(pathname);
+
+  return (
+    <div className="dashboard-theme min-h-screen flex flex-col lg:flex-row">
+      <DashboardNav activeSection={activeSection} />
+      <Outlet />
+    </div>
   );
 }

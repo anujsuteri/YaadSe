@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { motion } from 'motion/react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import {
   ArrowRight01Icon,
@@ -11,7 +12,7 @@ import { Navbar } from '../components/Navbar';
 import { Footer } from '../components/Footer';
 import { ReminderModal } from '../components/ReminderModal';
 import { FilledIcon, type FilledIconName } from '../components/dashboard/FilledIcon';
-import { ScrollReveal, StaggerGroup, StaggerItem } from '../components/Reveal';
+import { ScrollReveal, StaggerGroup, StaggerItem, YAADSE_EASE } from '../components/Reveal';
 import { StatusBadge } from '../components/StatusBadge';
 import { DISCLAIMER_TEXT } from '../data/content';
 
@@ -159,20 +160,28 @@ export function HowItWorksPage() {
               </p>
 
               <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
-                <button
+                <motion.button
                   type="button"
+                  whileHover={{ y: -1 }}
+                  whileTap={{ scale: 0.97 }}
                   onClick={() => setReminderOpen(true)}
                   className="min-h-[38px] px-5 rounded-full yaadse-btn-dark text-[12.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                 >
                   <HugeiconsIcon icon={Call02Icon} size={13} strokeWidth={2} aria-hidden="true" />
                   <span>Set a reminder</span>
-                </button>
+                </motion.button>
                 <Link
                   to="/dashboard"
-                  className="min-h-[38px] px-5 rounded-full yaadse-btn-soft text-[12.5px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap"
+                  className="yaadse-arrow-link min-h-[38px] px-5 rounded-full yaadse-btn-soft text-[12.5px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap"
                 >
                   <span>Preview dashboard</span>
-                  <HugeiconsIcon icon={ArrowRight01Icon} size={13} strokeWidth={2} aria-hidden="true" />
+                  <HugeiconsIcon
+                    icon={ArrowRight01Icon}
+                    size={13}
+                    strokeWidth={2}
+                    aria-hidden="true"
+                    className="yaadse-arrow"
+                  />
                 </Link>
               </div>
             </ScrollReveal>
@@ -194,10 +203,16 @@ export function HowItWorksPage() {
             <StaggerGroup className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {WORKFLOW_STEPS.map((step) => (
                 <StaggerItem key={step.number}>
-                  <article className="h-full rounded-2xl yaadse-card p-5 sm:p-6 flex flex-col gap-3">
+                  <motion.article
+                    whileHover={{ y: -2 }}
+                    transition={{ duration: 0.2, ease: YAADSE_EASE }}
+                    className="group h-full rounded-2xl yaadse-card p-5 sm:p-6 flex flex-col gap-3 hover:border-[#141413]/15 transition-colors"
+                  >
                     <div className="flex items-center justify-between">
                       <span className="inline-flex items-center gap-2">
-                        <FilledIcon name={step.icon} size={18} className={step.iconColor} />
+                        <span className="yaadse-icon-pop inline-flex">
+                          <FilledIcon name={step.icon} size={18} className={step.iconColor} />
+                        </span>
                         <span className="text-[11.5px] font-medium text-[#5E5B54] tabular-nums">
                           Step {step.number}
                         </span>
@@ -222,7 +237,7 @@ export function HowItWorksPage() {
                         </li>
                       ))}
                     </ul>
-                  </article>
+                  </motion.article>
                 </StaggerItem>
               ))}
             </StaggerGroup>
@@ -243,36 +258,52 @@ export function HowItWorksPage() {
 
                 <StaggerGroup className="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3" stagger={0.055}>
                   <StaggerItem y={12}>
-                    <div className="h-full rounded-xl bg-[#F8F6F1] border border-[#141413]/8 p-3.5 flex flex-col gap-2">
+                    <motion.div
+                      whileHover={{ y: -2 }}
+                      transition={{ duration: 0.18, ease: YAADSE_EASE }}
+                      className="h-full rounded-xl bg-[#F8F6F1] border border-[#141413]/8 p-3.5 flex flex-col gap-2 hover:border-[#141413]/16 transition-colors"
+                    >
                       <StatusBadge status="taken" />
                       <p className="text-[12px] text-[#5E5B54] leading-snug">
                         They answered and confirmed taking the scheduled dose.
                       </p>
-                    </div>
+                    </motion.div>
                   </StaggerItem>
                   <StaggerItem y={12}>
-                    <div className="h-full rounded-xl bg-[#F8F6F1] border border-[#141413]/8 p-3.5 flex flex-col gap-2">
+                    <motion.div
+                      whileHover={{ y: -2 }}
+                      transition={{ duration: 0.18, ease: YAADSE_EASE }}
+                      className="h-full rounded-xl bg-[#F8F6F1] border border-[#141413]/8 p-3.5 flex flex-col gap-2 hover:border-[#141413]/16 transition-colors"
+                    >
                       <StatusBadge status="not_taken" />
                       <p className="text-[12px] text-[#5E5B54] leading-snug">
                         They answered but skipped, delayed, or reported discomfort.
                       </p>
-                    </div>
+                    </motion.div>
                   </StaggerItem>
                   <StaggerItem y={12}>
-                    <div className="h-full rounded-xl bg-[#F8F6F1] border border-[#141413]/8 p-3.5 flex flex-col gap-2">
+                    <motion.div
+                      whileHover={{ y: -2 }}
+                      transition={{ duration: 0.18, ease: YAADSE_EASE }}
+                      className="h-full rounded-xl bg-[#F8F6F1] border border-[#141413]/8 p-3.5 flex flex-col gap-2 hover:border-[#141413]/16 transition-colors"
+                    >
                       <StatusBadge status="no_answer" />
                       <p className="text-[12px] text-[#5E5B54] leading-snug">
                         No answer after the initial call and retry window.
                       </p>
-                    </div>
+                    </motion.div>
                   </StaggerItem>
                   <StaggerItem y={12}>
-                    <div className="h-full rounded-xl bg-[#F8F6F1] border border-[#141413]/8 p-3.5 flex flex-col gap-2">
+                    <motion.div
+                      whileHover={{ y: -2 }}
+                      transition={{ duration: 0.18, ease: YAADSE_EASE }}
+                      className="h-full rounded-xl bg-[#F8F6F1] border border-[#141413]/8 p-3.5 flex flex-col gap-2 hover:border-[#141413]/16 transition-colors"
+                    >
                       <StatusBadge status="scheduled" />
                       <p className="text-[12px] text-[#5E5B54] leading-snug">
                         Queued for a later call time today.
                       </p>
-                    </div>
+                    </motion.div>
                   </StaggerItem>
                 </StaggerGroup>
               </div>
@@ -297,10 +328,12 @@ export function HowItWorksPage() {
                 <StaggerItem key={page.to}>
                   <Link
                     to={page.to}
-                    className="h-full rounded-2xl yaadse-card p-4 flex flex-col justify-between gap-3 hover:-translate-y-0.5 transition-transform"
+                    className="group yaadse-arrow-link yaadse-card-hover h-full rounded-2xl yaadse-card p-4 flex flex-col justify-between gap-3"
                   >
                     <div>
-                      <FilledIcon name={page.icon} size={18} className="text-[#141413]" />
+                      <span className="yaadse-icon-pop inline-flex">
+                        <FilledIcon name={page.icon} size={18} className="text-[#141413]" />
+                      </span>
                       <h3 className="mt-2.5 text-[14.5px] font-medium text-[#141413]">
                         {page.title}
                       </h3>
@@ -310,7 +343,13 @@ export function HowItWorksPage() {
                     </div>
                     <span className="inline-flex items-center gap-1 text-[12px] font-medium text-[#141413]">
                       <span>Open</span>
-                      <HugeiconsIcon icon={ArrowRight01Icon} size={12} strokeWidth={2} aria-hidden="true" />
+                      <HugeiconsIcon
+                        icon={ArrowRight01Icon}
+                        size={12}
+                        strokeWidth={2}
+                        aria-hidden="true"
+                        className="yaadse-arrow"
+                      />
                     </span>
                   </Link>
                 </StaggerItem>
@@ -385,10 +424,10 @@ export function HowItWorksPage() {
             <ScrollReveal className="mt-8 flex flex-wrap items-center justify-between gap-3 pt-6 border-t border-[#141413]/10 text-[12.5px] text-[#5E5B54]">
               <span>Questions about how call data is handled?</span>
               <div className="flex items-center gap-4">
-                <Link to="/privacy" className="text-[#141413] hover:underline underline-offset-4">
+                <Link to="/privacy" className="yaadse-underline text-[#141413] transition-colors">
                   Privacy Policy
                 </Link>
-                <Link to="/terms" className="text-[#141413] hover:underline underline-offset-4">
+                <Link to="/terms" className="yaadse-underline text-[#141413] transition-colors">
                   Terms of Service
                 </Link>
               </div>
