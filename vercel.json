@@ -98,6 +98,13 @@
       ]
     },
     {
+      "source": "/googlebea2b49596996e93.html",
+      "headers": [
+        { "key": "Content-Type", "value": "text/html; charset=utf-8" },
+        { "key": "Cache-Control", "value": "no-cache" }
+      ]
+    },
+    {
       "source": "/sw.js",
       "headers": [
         { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" },
@@ -123,6 +130,6 @@
     { "source": "/dashboard/history", "destination": "/dashboard/history/index.html" },
     { "source": "/dashboard/notifications", "destination": "/dashboard/notifications/index.html" },
     { "source": "/dashboard/family", "destination": "/dashboard/family/index.html" },
-    { "source": "/((?!api/|assets/|\\.well-known/).*)", "destination": "/index.html" }
+    { "source": "/((?!api/|assets/|\\.well-known/|google[a-z0-9]+\\.html$).*)", "destination": "/index.html" }
   ]
 }

@@ -44,6 +44,7 @@ if (hasIndexHtml) {
         /^\/humans\.txt$/,
         /^\/browserconfig\.xml$/,
         /^\/og-image\.jpg$/,
+        /^\/google[a-z0-9]+\.html$/,
       ],
     })
   );

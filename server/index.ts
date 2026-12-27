@@ -160,6 +160,15 @@ export function createHotContext() {
 `);
       });
     }
+    app.get(/^\/google[a-z0-9]+\.html$/, (req, res, next) => {
+      const candidate = path.join(process.cwd(), 'public', path.basename(req.path));
+      if (fs.existsSync(candidate)) {
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-cache');
+        return res.sendFile(candidate);
+      }
+      return next();
+    });
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(process.cwd(), 'dist');
