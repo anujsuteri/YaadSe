@@ -173,13 +173,18 @@ export function createHotContext() {
           } else if (filePath.endsWith('.webmanifest')) {
             res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
             res.setHeader('Cache-Control', 'no-cache');
-          } else if (filePath.endsWith('sitemap.xml')) {
+          } else if (filePath.endsWith('sitemap.xml') || filePath.endsWith('browserconfig.xml')) {
             res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+            res.setHeader('Cache-Control', 'public, max-age=3600');
+          } else if (filePath.endsWith('site-index.json')) {
+            res.setHeader('Content-Type', 'application/json; charset=utf-8');
             res.setHeader('Cache-Control', 'public, max-age=3600');
           } else if (
             filePath.endsWith('robots.txt') ||
             filePath.endsWith('llms.txt') ||
-            filePath.endsWith('llms-full.txt')
+            filePath.endsWith('llms-full.txt') ||
+            filePath.endsWith('humans.txt') ||
+            filePath.endsWith('security.txt')
           ) {
             res.setHeader('Content-Type', 'text/plain; charset=utf-8');
             res.setHeader('Cache-Control', 'public, max-age=3600');
@@ -187,12 +192,37 @@ export function createHotContext() {
         },
       })
     );
-    app.get('*', (_req, res) => {
-      if (fs.existsSync(indexHtml)) {
-        res.sendFile(indexHtml);
-      } else {
-        res.status(503).send('Build not found. Run npm run build first.');
+    app.get('/tos', (_req, res) => {
+      res.redirect(301, '/terms');
+    });
+    const KNOWN_PRERENDERED_ROUTES = new Set([
+      '/features',
+      '/how-it-works',
+      '/demo',
+      '/privacy',
+      '/terms',
+      '/dashboard',
+      '/dashboard/schedule',
+      '/dashboard/history',
+      '/dashboard/notifications',
+      '/dashboard/family',
+    ]);
+    app.get('*', (req, res) => {
+      const normalized = req.path.length > 1 ? req.path.replace(/\/+$/, '') : '/';
+      if (normalized === '/') {
+        if (fs.existsSync(indexHtml)) return res.sendFile(indexHtml);
+        return res.status(503).send('Build not found. Run npm run build first.');
       }
+      if (KNOWN_PRERENDERED_ROUTES.has(normalized)) {
+        const routeHtml = path.join(distDir, normalized.replace(/^\/+/, ''), 'index.html');
+        if (fs.existsSync(routeHtml)) return res.sendFile(routeHtml);
+        if (fs.existsSync(indexHtml)) return res.sendFile(indexHtml);
+      }
+      if (fs.existsSync(indexHtml)) {
+        res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+        return res.status(404).sendFile(indexHtml);
+      }
+      return res.status(503).send('Build not found. Run npm run build first.');
     });
   }
 

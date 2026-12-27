@@ -4,6 +4,8 @@
 
 Official URL: https://yaadse.vercel.app
 Full reference: https://yaadse.vercel.app/llms-full.txt
+Structured JSON catalog: https://yaadse.vercel.app/site-index.json
+Sitemap: https://yaadse.vercel.app/sitemap.xml
 Creator: Anuj Suteri (@anujsuteri) — https://github.com/anujsuteri | https://x.com/anujsuteri
 Region focus: India (+91 mobile and landline phone calls, IST scheduling)
 

@@ -1,131 +1,40 @@
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
+import seoManifest from '../../seo/routes.json';
 
-const SITE_ORIGIN = 'https://yaadse.vercel.app';
-const OG_IMAGE_URL = `${SITE_ORIGIN}/og-image.jpg`;
-const INDEX_ROBOTS = 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1';
-const NOINDEX_ROBOTS = 'noindex, nofollow, noarchive';
+const SITE_ORIGIN = seoManifest.siteOrigin;
+const OG_IMAGE_URL = seoManifest.ogImageUrl;
+const INDEX_ROBOTS = seoManifest.indexRobots;
+const NOINDEX_ROBOTS = seoManifest.noindexRobots;
 const ROUTE_LD_ID = 'yaadse-route-ld';
 
-interface RouteSeoEntry {
+interface PublicRouteSeo {
+  path: string;
   title: string;
   description: string;
-  canonicalPath: string;
-  robots: string;
-  ogType?: 'website' | 'video.other';
-  jsonLd?: Record<string, unknown>;
+  breadcrumb: string;
+  ogType: string;
+  video?: {
+    title: string;
+    description: string;
+    contentUrl: string;
+    thumbnailUrl: string;
+    uploadDate: string;
+  };
 }
 
-const DEFAULT_SEO: RouteSeoEntry = {
-  title: 'YaadSe — Timely calls. Peace of mind.',
-  description:
-    'YaadSe calls parents at medicine time on any mobile or landline, checks how they feel in 12 Indian languages, and keeps your family updated.',
-  canonicalPath: '/',
-  robots: INDEX_ROBOTS,
-  ogType: 'website',
-};
+interface DashboardRouteSeo {
+  path: string;
+  title: string;
+  description: string;
+}
 
-const ROUTE_SEO_MAP: Record<string, RouteSeoEntry> = {
-  '/': DEFAULT_SEO,
-  '/features': {
-    title: 'Features — YaadSe',
-    description:
-      'Explore YaadSe medicine-name voice calls, wellness check-ins, missed-call retries, problem alerts, and 12 Indian language greetings.',
-    canonicalPath: '/features',
-    robots: INDEX_ROBOTS,
-    jsonLd: {
-      '@context': 'https://schema.org',
-      '@type': 'BreadcrumbList',
-      itemListElement: [
-        { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE_ORIGIN}/` },
-        { '@type': 'ListItem', position: 2, name: 'Features', item: `${SITE_ORIGIN}/features` },
-      ],
-    },
-  },
-  '/how-it-works': {
-    title: 'How It Works — YaadSe',
-    description:
-      'See how YaadSe schedules IST reminder calls, checks in gently on any mobile or landline, retries missed rings, and updates your family.',
-    canonicalPath: '/how-it-works',
-    robots: INDEX_ROBOTS,
-    jsonLd: {
-      '@context': 'https://schema.org',
-      '@type': 'BreadcrumbList',
-      itemListElement: [
-        { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE_ORIGIN}/` },
-        { '@type': 'ListItem', position: 2, name: 'How it works', item: `${SITE_ORIGIN}/how-it-works` },
-      ],
-    },
-  },
-  '/demo': {
-    title: 'Demo Video — YaadSe',
-    description:
-      'Watch a walkthrough of YaadSe placing a morning medicine reminder call, asking how your parent feels, and updating the family dashboard.',
-    canonicalPath: '/demo',
-    robots: INDEX_ROBOTS,
-    ogType: 'video.other',
-    jsonLd: {
-      '@context': 'https://schema.org',
-      '@graph': [
-        {
-          '@type': 'BreadcrumbList',
-          itemListElement: [
-            { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE_ORIGIN}/` },
-            { '@type': 'ListItem', position: 2, name: 'Demo', item: `${SITE_ORIGIN}/demo` },
-          ],
-        },
-        {
-          '@type': 'VideoObject',
-          name: 'YaadSe — Medicine Reminder Voice Call Demo',
-          description:
-            'Walkthrough showing how YaadSe places a scheduled medicine reminder call, asks how your parent feels, and updates the family dashboard.',
-          thumbnailUrl: [OG_IMAGE_URL],
-          contentUrl: `${SITE_ORIGIN}/assets/yaadse-demo.mp4`,
-          uploadDate: '2026-12-27',
-          inLanguage: 'en-IN',
-        },
-      ],
-    },
-  },
-  '/privacy': {
-    title: 'Privacy Policy — YaadSe',
-    description:
-      'Read how YaadSe handles call consent, contact numbers, voice call notes, retention, and privacy choices for families.',
-    canonicalPath: '/privacy',
-    robots: INDEX_ROBOTS,
-    jsonLd: {
-      '@context': 'https://schema.org',
-      '@type': 'BreadcrumbList',
-      itemListElement: [
-        { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE_ORIGIN}/` },
-        { '@type': 'ListItem', position: 2, name: 'Privacy Policy', item: `${SITE_ORIGIN}/privacy` },
-      ],
-    },
-  },
-  '/terms': {
-    title: 'Terms of Service — YaadSe',
-    description:
-      'Review YaadSe terms of service, eligibility, automated call consent, schedule responsibilities, and medical disclaimer.',
-    canonicalPath: '/terms',
-    robots: INDEX_ROBOTS,
-    jsonLd: {
-      '@context': 'https://schema.org',
-      '@type': 'BreadcrumbList',
-      itemListElement: [
-        { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE_ORIGIN}/` },
-        { '@type': 'ListItem', position: 2, name: 'Terms of Service', item: `${SITE_ORIGIN}/terms` },
-      ],
-    },
-  },
-};
-
-const DASHBOARD_TITLES: Record<string, string> = {
-  '/dashboard': 'Today Dashboard — YaadSe',
-  '/dashboard/schedule': 'Schedule — YaadSe',
-  '/dashboard/history': 'Call History — YaadSe',
-  '/dashboard/notifications': 'Notifications — YaadSe',
-  '/dashboard/family': 'Family & Alerts — YaadSe',
-};
+const PUBLIC_ROUTE_MAP = new Map<string, PublicRouteSeo>(
+  (seoManifest.publicRoutes as PublicRouteSeo[]).map((route) => [route.path, route])
+);
+const DASHBOARD_ROUTE_MAP = new Map<string, DashboardRouteSeo>(
+  (seoManifest.dashboardRoutes as DashboardRouteSeo[]).map((route) => [route.path, route])
+);
 
 function setMetaTag(attr: 'name' | 'property', key: string, content: string) {
   let tag = document.head.querySelector(`meta[${attr}="${key}"]`) as HTMLMetaElement | null;
@@ -137,11 +46,20 @@ function setMetaTag(attr: 'name' | 'property', key: string, content: string) {
   tag.setAttribute('content', content);
 }
 
-function setCanonical(href: string) {
-  let link = document.head.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
+function removeMetaTag(attr: 'name' | 'property', key: string) {
+  const tag = document.head.querySelector(`meta[${attr}="${key}"]`);
+  if (tag) tag.remove();
+}
+
+function setLink(rel: string, href: string, hreflang?: string) {
+  const selector = hreflang
+    ? `link[rel="${rel}"][hreflang="${hreflang}"]`
+    : `link[rel="${rel}"]`;
+  let link = document.head.querySelector(selector) as HTMLLinkElement | null;
   if (!link) {
     link = document.createElement('link');
-    link.setAttribute('rel', 'canonical');
+    link.setAttribute('rel', rel);
+    if (hreflang) link.setAttribute('hreflang', hreflang);
     document.head.appendChild(link);
   }
   link.setAttribute('href', href);
@@ -154,41 +72,94 @@ export function RouteSeo() {
     const normalized = pathname.length > 1 ? pathname.replace(/\/+$/, '') : '/';
     const isDashboard = normalized === '/dashboard' || normalized.startsWith('/dashboard/');
 
-    const entry: RouteSeoEntry = isDashboard
-      ? {
-          title: DASHBOARD_TITLES[normalized] || 'Dashboard — YaadSe',
-          description: 'Private YaadSe family workspace for managing reminder calls and alerts.',
-          canonicalPath: normalized,
-          robots: NOINDEX_ROBOTS,
-          ogType: 'website',
-        }
-      : ROUTE_SEO_MAP[normalized] || DEFAULT_SEO;
+    const publicRoute = PUBLIC_ROUTE_MAP.get(normalized);
+    const dashboardRoute = DASHBOARD_ROUTE_MAP.get(normalized);
 
-    const canonicalUrl = `${SITE_ORIGIN}${entry.canonicalPath}`;
+    const title = isDashboard
+      ? dashboardRoute?.title || 'Dashboard — YaadSe'
+      : publicRoute?.title || seoManifest.defaultTitle;
+    const description = isDashboard
+      ? dashboardRoute?.description || 'Private YaadSe family workspace for managing reminder calls and alerts.'
+      : publicRoute?.description || seoManifest.defaultDescription;
+    const canonicalPath = isDashboard ? normalized : publicRoute?.path || '/';
+    const canonicalUrl = `${SITE_ORIGIN}${canonicalPath}`;
+    const robots = isDashboard ? NOINDEX_ROBOTS : INDEX_ROBOTS;
+    const ogType = !isDashboard && publicRoute?.ogType ? publicRoute.ogType : 'website';
 
-    document.title = entry.title;
-    setMetaTag('name', 'description', entry.description);
-    setMetaTag('name', 'robots', entry.robots);
-    setMetaTag('name', 'googlebot', entry.robots);
-    setCanonical(canonicalUrl);
+    document.title = title;
+    setMetaTag('name', 'description', description);
+    setMetaTag('name', 'robots', robots);
+    setMetaTag('name', 'googlebot', robots);
+    setLink('canonical', canonicalUrl);
+    setLink('alternate', canonicalUrl, 'en-IN');
+    setLink('alternate', canonicalUrl, 'x-default');
 
-    setMetaTag('property', 'og:type', entry.ogType || 'website');
+    setMetaTag('property', 'og:type', ogType);
     setMetaTag('property', 'og:url', canonicalUrl);
-    setMetaTag('property', 'og:title', entry.title);
-    setMetaTag('property', 'og:description', entry.description);
+    setMetaTag('property', 'og:title', title);
+    setMetaTag('property', 'og:description', description);
     setMetaTag('property', 'og:image', OG_IMAGE_URL);
 
     setMetaTag('name', 'twitter:url', canonicalUrl);
-    setMetaTag('name', 'twitter:title', entry.title);
-    setMetaTag('name', 'twitter:description', entry.description);
+    setMetaTag('name', 'twitter:title', title);
+    setMetaTag('name', 'twitter:description', description);
     setMetaTag('name', 'twitter:image', OG_IMAGE_URL);
 
+    if (!isDashboard && publicRoute?.video) {
+      setMetaTag('property', 'og:video', publicRoute.video.contentUrl);
+      setMetaTag('property', 'og:video:secure_url', publicRoute.video.contentUrl);
+      setMetaTag('property', 'og:video:type', 'video/mp4');
+    } else {
+      removeMetaTag('property', 'og:video');
+      removeMetaTag('property', 'og:video:secure_url');
+      removeMetaTag('property', 'og:video:type');
+    }
+
     const existingRouteLd = document.getElementById(ROUTE_LD_ID);
-    if (entry.jsonLd) {
+    if (!isDashboard && publicRoute && publicRoute.path !== '/') {
+      const breadcrumb = {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE_ORIGIN}/` },
+          { '@type': 'ListItem', position: 2, name: publicRoute.breadcrumb, item: canonicalUrl },
+        ],
+      };
+
+      const jsonLd = publicRoute.video
+        ? {
+            '@context': 'https://schema.org',
+            '@graph': [
+              breadcrumb,
+              {
+                '@type': 'VideoObject',
+                name: publicRoute.video.title,
+                description: publicRoute.video.description,
+                thumbnailUrl: [publicRoute.video.thumbnailUrl],
+                contentUrl: publicRoute.video.contentUrl,
+                uploadDate: publicRoute.video.uploadDate,
+                inLanguage: 'en-IN',
+              },
+            ],
+          }
+        : {
+            '@context': 'https://schema.org',
+            '@graph': [
+              breadcrumb,
+              {
+                '@type': 'WebPage',
+                url: canonicalUrl,
+                name: publicRoute.title,
+                description: publicRoute.description,
+                inLanguage: 'en-IN',
+                isPartOf: { '@id': `${SITE_ORIGIN}/#website` },
+              },
+            ],
+          };
+
       const script = existingRouteLd || document.createElement('script');
       script.id = ROUTE_LD_ID;
       script.setAttribute('type', 'application/ld+json');
-      script.textContent = JSON.stringify(entry.jsonLd);
+      script.textContent = JSON.stringify(jsonLd);
       if (!existingRouteLd) {
         document.head.appendChild(script);
       }

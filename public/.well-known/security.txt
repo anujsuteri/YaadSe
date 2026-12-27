@@ -1,0 +1,5 @@
+Contact: https://github.com/anujsuteri
+Contact: https://x.com/anujsuteri
+Canonical: https://yaadse.vercel.app/.well-known/security.txt
+Expires: 2027-12-27T00:00:00.000Z
+Preferred-Languages: en, hi

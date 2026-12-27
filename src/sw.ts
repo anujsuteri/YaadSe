@@ -33,12 +33,16 @@ if (hasIndexHtml) {
       denylist: [
         /^\/api\//,
         /^\/assets\//,
+        /^\/\.well-known\//,
         /^\/sw\.js$/,
         /^\/manifest\.webmanifest$/,
         /^\/robots\.txt$/,
         /^\/sitemap\.xml$/,
         /^\/llms\.txt$/,
         /^\/llms-full\.txt$/,
+        /^\/site-index\.json$/,
+        /^\/humans\.txt$/,
+        /^\/browserconfig\.xml$/,
         /^\/og-image\.jpg$/,
       ],
     })

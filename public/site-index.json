@@ -1,0 +1,92 @@
+{
+  "name": "YaadSe",
+  "tagline": "Timely calls. Peace of mind.",
+  "url": "https://yaadse.vercel.app",
+  "region": "IN",
+  "timezone": "Asia/Kolkata",
+  "creator": {
+    "name": "Anuj Suteri",
+    "handle": "@anujsuteri",
+    "github": "https://github.com/anujsuteri",
+    "x": "https://x.com/anujsuteri"
+  },
+  "summary": "YaadSe places automated voice calls to parents and older loved ones at medicine time on any mobile phone or landline, checks how they feel in 12 Indian languages, and sends plain-language updates so families know when and why to call.",
+  "disclaimer": "YaadSe is not a substitute for medical advice or emergency services. It is not a medical device or clinical diagnostic tool.",
+  "languages": [
+    { "code": "en", "name": "English", "nativeName": "English" },
+    { "code": "hi", "name": "Hindi", "nativeName": "हिन्दी" },
+    { "code": "bn", "name": "Bengali", "nativeName": "বাংলা" },
+    { "code": "ta", "name": "Tamil", "nativeName": "தமிழ்" },
+    { "code": "te", "name": "Telugu", "nativeName": "తెలుగు" },
+    { "code": "mr", "name": "Marathi", "nativeName": "मराठी" },
+    { "code": "gu", "name": "Gujarati", "nativeName": "ગુજરાતી" },
+    { "code": "kn", "name": "Kannada", "nativeName": "ಕನ್ನಡ" },
+    { "code": "ml", "name": "Malayalam", "nativeName": "മലയാളം" },
+    { "code": "pa", "name": "Punjabi", "nativeName": "ਪੰਜਾਬੀ" },
+    { "code": "or", "name": "Odia", "nativeName": "ଓଡ଼ିଆ" },
+    { "code": "as", "name": "Assamese", "nativeName": "অসমীয়া" }
+  ],
+  "steps": [
+    {
+      "position": 1,
+      "title": "Set the time",
+      "description": "Add each medicine name, meal note, call time, and preferred language in under a minute."
+    },
+    {
+      "position": 2,
+      "title": "We call",
+      "description": "At medicine time, YaadSe places a calm phone call to their mobile or landline and asks how they feel."
+    },
+    {
+      "position": 3,
+      "title": "Know when to call",
+      "description": "After each check-in, see what was taken, how they sounded, and whether to pick up the phone yourself."
+    }
+  ],
+  "faqs": [
+    {
+      "question": "Do they need a smartphone?",
+      "answer": "No, any phone that takes calls works."
+    },
+    {
+      "question": "What happens if they do not pick up the call?",
+      "answer": "YaadSe retries automatically after a short pause. If there is still no answer, the dose is marked \"No answer\" and your family receives a missed-call alert prompting you to call them directly."
+    },
+    {
+      "question": "What if they say they feel unwell or skipped a dose?",
+      "answer": "YaadSe notes their reply in plain language, marks the dose accordingly, and surfaces a \"Call\" card with that exact reason so you know when and why to phone them yourself."
+    },
+    {
+      "question": "Does YaadSe replace calls from family?",
+      "answer": "No. YaadSe never replaces a child calling their parents. It handles the routine reminder and quick check-in, then tells you when your parents need to hear from you — or shares a small detail from the check-in to start a friendly call."
+    },
+    {
+      "question": "Can I change medicine times or pause calls while traveling?",
+      "answer": "Yes. You manage the schedule from your side — add new medicines, adjust meal notes, change call languages, or pause calls whenever they are staying with you."
+    },
+    {
+      "question": "Can each reminder use the language they are most comfortable with?",
+      "answer": "Yes. Pick their preferred language once when setting up a reminder, and every call greets them calmly and clearly in that language."
+    },
+    {
+      "question": "Is YaadSe a medical device or emergency service?",
+      "answer": "No. YaadSe is a gentle reminder and family check-in service. It is not a substitute for medical advice, clinical care, or emergency services."
+    }
+  ],
+  "publicPages": [
+    { "path": "/", "url": "https://yaadse.vercel.app/" },
+    { "path": "/how-it-works", "url": "https://yaadse.vercel.app/how-it-works" },
+    { "path": "/features", "url": "https://yaadse.vercel.app/features" },
+    { "path": "/demo", "url": "https://yaadse.vercel.app/demo", "video": "https://yaadse.vercel.app/assets/yaadse-demo.mp4" },
+    { "path": "/privacy", "url": "https://yaadse.vercel.app/privacy" },
+    { "path": "/terms", "url": "https://yaadse.vercel.app/terms" }
+  ],
+  "privateRoutesNoindex": [
+    "/dashboard",
+    "/dashboard/schedule",
+    "/dashboard/history",
+    "/dashboard/notifications",
+    "/dashboard/family"
+  ],
+  "updatedAt": "2026-12-27"
+}

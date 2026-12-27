@@ -1,0 +1,128 @@
+{
+  "siteOrigin": "https://yaadse.vercel.app",
+  "siteName": "YaadSe",
+  "defaultTitle": "YaadSe — Timely calls. Peace of mind.",
+  "defaultDescription": "YaadSe calls parents at medicine time on any mobile or landline, checks how they feel in 12 Indian languages, and keeps your family updated.",
+  "ogImageUrl": "https://yaadse.vercel.app/og-image.jpg",
+  "ogImageAlt": "YaadSe — Timely calls. Peace of mind. Medicine reminder calls and wellness check-ins in 12 Indian languages.",
+  "demoVideoUrl": "https://yaadse.vercel.app/assets/yaadse-demo.mp4",
+  "twitterHandle": "@anujsuteri",
+  "lastMod": "2026-12-27",
+  "indexRobots": "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1",
+  "noindexRobots": "noindex, nofollow, noarchive",
+  "publicRoutes": [
+    {
+      "path": "/",
+      "title": "YaadSe — Timely calls. Peace of mind.",
+      "description": "YaadSe calls parents at medicine time on any mobile or landline, checks how they feel in 12 Indian languages, and keeps your family updated.",
+      "breadcrumb": "Home",
+      "ogType": "website",
+      "changefreq": "weekly",
+      "priority": "1.0",
+      "heading": "Every dose remembered. Every call that matters.",
+      "noscriptSummary": "YaadSe places calm automated voice reminder calls to parents on any mobile phone or landline at medicine time, asks how they feel in 12 Indian languages, and tells families when and why to call."
+    },
+    {
+      "path": "/how-it-works",
+      "title": "How It Works — YaadSe",
+      "description": "See how YaadSe schedules IST reminder calls, checks in gently on any mobile or landline, retries missed rings, and updates your family.",
+      "breadcrumb": "How it works",
+      "ogType": "website",
+      "changefreq": "monthly",
+      "priority": "0.9",
+      "heading": "How YaadSe works",
+      "noscriptSummary": "Four simple steps: add the elder's phone number, language, and medicine times; YaadSe places a calm voice call naming the tablet and meal cue; missed calls retry automatically on a gentle window; and families receive a plain-language summary showing Taken, Not taken, or No answer.",
+      "noscriptBullets": [
+        "Set up each medicine name, meal note, IST call time, and preferred language.",
+        "YaadSe calls any mobile phone or landline — no smartphone or app install required for parents.",
+        "If unanswered, YaadSe retries automatically before alerting family members.",
+        "Review clear statuses and discomfort notes so you know when to call them yourself."
+      ]
+    },
+    {
+      "path": "/features",
+      "title": "Features — YaadSe",
+      "description": "Explore YaadSe medicine-name voice calls, wellness check-ins, missed-call retries, problem alerts, and 12 Indian language greetings.",
+      "breadcrumb": "Features",
+      "ogType": "website",
+      "changefreq": "monthly",
+      "priority": "0.9",
+      "heading": "Features built for calm family care",
+      "noscriptSummary": "YaadSe combines medicine-name phone reminders, meal timing cues, gentle wellness check-ins, missed-call retries, plain-language problem alerts, and 12 Indian language greetings without requiring parents to use a smartphone.",
+      "noscriptBullets": [
+        "Medicine-name voice reminders with meal instructions like after breakfast or before dinner.",
+        "Works on any mobile phone or landline across India (+91).",
+        "Wellness check-ins asking how your parent feels after confirming the dose.",
+        "Problem alerts and missed-call alerts surfaced with plain-language context.",
+        "Supports 12 Indian languages: English, Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada, Malayalam, Punjabi, Odia, and Assamese."
+      ]
+    },
+    {
+      "path": "/demo",
+      "title": "Demo Video — YaadSe",
+      "description": "Watch a walkthrough of YaadSe placing a morning medicine reminder call, asking how your parent feels, and updating the family dashboard.",
+      "breadcrumb": "Demo",
+      "ogType": "video.other",
+      "changefreq": "monthly",
+      "priority": "0.8",
+      "heading": "YaadSe demo video",
+      "noscriptSummary": "Watch how YaadSe places a scheduled 8:00 AM Amlodipine 5 mg reminder call, asks how Amma feels, logs the outcome, and surfaces when family should call directly.",
+      "video": {
+        "title": "YaadSe — Medicine Reminder Voice Call Demo",
+        "description": "Walkthrough showing how YaadSe places a scheduled medicine reminder call, asks how your parent feels, and updates the family dashboard.",
+        "contentUrl": "https://yaadse.vercel.app/assets/yaadse-demo.mp4",
+        "thumbnailUrl": "https://yaadse.vercel.app/og-image.jpg",
+        "uploadDate": "2026-12-27"
+      }
+    },
+    {
+      "path": "/privacy",
+      "title": "Privacy Policy — YaadSe",
+      "description": "Read how YaadSe handles call consent, contact numbers, voice call notes, retention, and privacy choices for families.",
+      "breadcrumb": "Privacy Policy",
+      "ogType": "website",
+      "changefreq": "yearly",
+      "priority": "0.3",
+      "heading": "YaadSe Privacy Policy",
+      "noscriptSummary": "Details covering scope, information collected, automated call handling, elder consent, service providers, retention, deletion, security practices, and contact information."
+    },
+    {
+      "path": "/terms",
+      "title": "Terms of Service — YaadSe",
+      "description": "Review YaadSe terms of service, eligibility, automated call consent, schedule responsibilities, and medical disclaimer.",
+      "breadcrumb": "Terms of Service",
+      "ogType": "website",
+      "changefreq": "yearly",
+      "priority": "0.3",
+      "heading": "YaadSe Terms of Service",
+      "noscriptSummary": "Terms covering acceptance, non-medical disclaimer, automated call consent, schedule accuracy, acceptable use, privacy, intellectual property, liability, and pausing or terminating reminders."
+    }
+  ],
+  "dashboardRoutes": [
+    {
+      "path": "/dashboard",
+      "title": "Today Dashboard — YaadSe",
+      "description": "Private YaadSe family workspace for managing reminder calls and alerts."
+    },
+    {
+      "path": "/dashboard/schedule",
+      "title": "Schedule — YaadSe",
+      "description": "Private YaadSe schedule editor for medicines, IST call times, and language settings."
+    },
+    {
+      "path": "/dashboard/history",
+      "title": "Call History — YaadSe",
+      "description": "Private YaadSe log of past reminder calls and wellness check-in summaries."
+    },
+    {
+      "path": "/dashboard/notifications",
+      "title": "Notifications — YaadSe",
+      "description": "Private YaadSe alert inbox for missed calls, skipped doses, and check-in updates."
+    },
+    {
+      "path": "/dashboard/family",
+      "title": "Family & Alerts — YaadSe",
+      "description": "Private YaadSe family contacts and device alert preferences."
+    }
+  ]
+}
