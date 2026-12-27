@@ -4,14 +4,7 @@
 
 User-agent: *
 Allow: /
-Allow: /features
-Allow: /how-it-works
-Allow: /demo
-Allow: /privacy
-Allow: /terms
-Allow: /llms.txt
-Allow: /llms-full.txt
-Allow: /og-image.jpg
+Allow: /sitemap.xml
 Disallow: /dashboard
 Disallow: /dashboard/
 Disallow: /api/

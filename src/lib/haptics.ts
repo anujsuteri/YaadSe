@@ -1,12 +1,10 @@
-// Premium tactile haptic feedback engine powered by web-haptics.
-// - Lazy singleton instance (SSR-safe, graceful no-op when unsupported).
+// Tactile haptic feedback engine tuned for Android Chrome (Vibration API) & iOS Safari (switch Taptic fallback).
+// - Uses perceptible solid pulse durations (>= 14ms) instead of sub-threshold PWM slices.
+// - Triggers synchronously inside user-activation callbacks (touchend / click).
 // - Respects user preference in localStorage ('yaadse_haptics_enabled').
-// - Subtle cooldown throttle prevents muddy double-buzzing on rapid taps.
-
-import { WebHaptics, defaultPatterns, type HapticInput, type HapticPreset } from 'web-haptics';
 
 const STORAGE_KEY = 'yaadse_haptics_enabled';
-const MIN_TAP_INTERVAL_MS = 28;
+const MIN_TAP_INTERVAL_MS = 32;
 
 export type HapticKind =
   | 'off'
@@ -21,50 +19,118 @@ export type HapticKind =
   | 'error'
   | 'nudge';
 
-// Bespoke multi-beat signatures tailored to YaadSe's warm medicine-reminder moments.
-const CUSTOM_PATTERNS: Record<'callConnected' | 'doseConfirmed' | 'deleteConfirmed', HapticPreset> = {
-  callConnected: {
-    pattern: [
-      { duration: 22, intensity: 0.45 },
-      { delay: 90, duration: 36, intensity: 0.85 },
-    ],
-  },
-  doseConfirmed: {
-    pattern: [
-      { duration: 18, intensity: 0.55 },
-      { delay: 55, duration: 32, intensity: 0.95 },
-    ],
-  },
-  deleteConfirmed: {
-    pattern: [
-      { duration: 28, intensity: 0.85 },
-      { delay: 50, duration: 48, intensity: 0.4 },
-    ],
-  },
-};
+// Solid vibration durations in ms (alternating [vibrate, pause, vibrate, ...])
+// Kept >= 14ms per active pulse so real Android ERM/LRA motors spin up perceptibly.
+const VIBRATE_PATTERNS = {
+  selection: 14,
+  light: 18,
+  medium: 26,
+  heavy: 38,
+  soft: 22,
+  rigid: 16,
+  nudge: [30, 55, 22],
+  success: [20, 55, 34],
+  warning: [30, 75, 24],
+  error: [32, 42, 32, 42, 32],
+  callConnected: [18, 85, 32],
+  doseConfirmed: [18, 52, 32],
+  deleteConfirmed: [26, 48, 42],
+} as const satisfies Record<Exclude<HapticKind, 'off'> | 'callConnected' | 'doseConfirmed' | 'deleteConfirmed', number | number[]>;
 
-let instance: WebHaptics | null = null;
+type PatternKey = keyof typeof VIBRATE_PATTERNS;
+
 let lastTriggerAt = 0;
+let iosSwitchLabel: HTMLLabelElement | null = null;
+let pendingIosTimers: number[] = [];
 
-function getInstance(): WebHaptics | null {
-  if (typeof window === 'undefined') return null;
-  if (!instance) {
-    try {
-      instance = new WebHaptics();
-    } catch {
-      return null;
+function canVibrate(): boolean {
+  return typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
+}
+
+function isIosTouchDevice(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  if (/iPhone|iPad|iPod/i.test(ua)) return true;
+  // iPadOS desktop-mode Safari reports MacIntel with touch points
+  return navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+}
+
+function ensureIosSwitchLabel(): HTMLLabelElement | null {
+  if (typeof document === 'undefined' || !document.body) return null;
+  if (iosSwitchLabel && iosSwitchLabel.isConnected) return iosSwitchLabel;
+
+  const id = 'yaadse-haptic-switch';
+  const existing = document.getElementById(id) as HTMLInputElement | null;
+  if (existing && existing.parentElement instanceof HTMLLabelElement) {
+    iosSwitchLabel = existing.parentElement;
+    return iosSwitchLabel;
+  }
+
+  const label = document.createElement('label');
+  label.setAttribute('for', id);
+  label.setAttribute('aria-hidden', 'true');
+  // Rendered off-screen at 0.001 opacity (NOT display:none) so iOS WebKit fires Taptic feedback on .click().
+  label.style.position = 'fixed';
+  label.style.top = '-2px';
+  label.style.left = '-2px';
+  label.style.width = '1px';
+  label.style.height = '1px';
+  label.style.opacity = '0.001';
+  label.style.pointerEvents = 'none';
+  label.style.overflow = 'hidden';
+  label.style.margin = '0';
+  label.style.padding = '0';
+
+  const input = document.createElement('input');
+  input.type = 'checkbox';
+  input.id = id;
+  input.tabIndex = -1;
+  input.setAttribute('switch', '');
+  input.setAttribute('aria-hidden', 'true');
+
+  label.appendChild(input);
+  document.body.appendChild(label);
+  iosSwitchLabel = label;
+  return label;
+}
+
+function clearPendingIosTimers(): void {
+  for (const timer of pendingIosTimers) {
+    window.clearTimeout(timer);
+  }
+  pendingIosTimers = [];
+}
+
+function triggerIosSwitchPulse(pattern: number | number[]): void {
+  const label = ensureIosSwitchLabel();
+  if (!label) return;
+
+  clearPendingIosTimers();
+  try {
+    label.click();
+  } catch {
+    return;
+  }
+
+  if (Array.isArray(pattern) && pattern.length > 2) {
+    let offsetMs = 0;
+    for (let i = 0; i < pattern.length - 1; i += 2) {
+      offsetMs += pattern[i] + (pattern[i + 1] ?? 0);
+      const timer = window.setTimeout(() => {
+        try {
+          iosSwitchLabel?.click();
+        } catch {
+          // ignore
+        }
+      }, offsetMs);
+      pendingIosTimers.push(timer);
     }
   }
-  return instance;
 }
 
 export function isHapticsSupported(): boolean {
   if (typeof window === 'undefined') return false;
-  try {
-    return WebHaptics.isSupported;
-  } catch {
-    return false;
-  }
+  return canVibrate() || isIosTouchDevice();
 }
 
 export function isHapticsEnabled(): boolean {
@@ -86,11 +152,13 @@ export function setHapticsEnabled(enabled: boolean): void {
     // Ignore storage errors
   }
   if (enabled) {
-    fire(defaultPatterns.selection, { force: true });
+    fire('rigid', { force: true });
+  } else {
+    haptic.cancel();
   }
 }
 
-function fire(input?: HapticInput, opts?: { force?: boolean }): void {
+function fire(key: PatternKey, opts?: { force?: boolean }): void {
   if (typeof window === 'undefined') return;
   if (!isHapticsEnabled()) return;
 
@@ -98,87 +166,64 @@ function fire(input?: HapticInput, opts?: { force?: boolean }): void {
   if (!opts?.force && now - lastTriggerAt < MIN_TAP_INTERVAL_MS) return;
   lastTriggerAt = now;
 
-  const engine = getInstance();
-  if (!engine) return;
-  try {
-    void engine.trigger(input);
-  } catch {
-    // Never let haptics interrupt UI actions
+  const pattern = VIBRATE_PATTERNS[key];
+
+  if (canVibrate()) {
+    try {
+      const ok = navigator.vibrate(Array.isArray(pattern) ? [...pattern] : pattern);
+      if (ok) return;
+    } catch {
+      // Fall through to iOS switch fallback if needed
+    }
+  }
+
+  if (isIosTouchDevice()) {
+    triggerIosSwitchPulse(Array.isArray(pattern) ? [...pattern] : pattern);
   }
 }
 
 export const haptic = {
   /** Micro tick for tabs, nav items, dropdowns, accordion headers, and filter chips. */
-  selection: () => fire(defaultPatterns.selection),
+  selection: () => fire('selection'),
   /** Soft tap for secondary buttons, links, and opening sheets. */
-  light: () => fire(defaultPatterns.light),
+  light: () => fire('light'),
   /** Crisp press for primary CTAs and form submissions. */
-  medium: () => fire(defaultPatterns.medium),
+  medium: () => fire('medium'),
   /** Strong emphasis tap for decisive actions. */
-  heavy: () => fire(defaultPatterns.heavy),
+  heavy: () => fire('heavy'),
   /** Gentle swell for audio preview start, pause, and switch-off. */
-  soft: () => fire(defaultPatterns.soft),
+  soft: () => fire('soft'),
   /** Tight mechanical snap for switch-on, copy, and reset. */
-  rigid: () => fire(defaultPatterns.rigid),
+  rigid: () => fire('rigid'),
   /** Rising double confirmation for saves, completions, and enabled states. */
-  success: (force = true) => fire(defaultPatterns.success, { force }),
+  success: (force = true) => fire('success', { force }),
   /** Caution double pulse for confirmations, pauses, and offline warnings. */
-  warning: (force = true) => fire(defaultPatterns.warning, { force }),
+  warning: (force = true) => fire('warning', { force }),
   /** Firm triple buzz for validation or network errors. */
-  error: (force = true) => fire(defaultPatterns.error, { force }),
+  error: (force = true) => fire('error', { force }),
   /** Subtle attention nudge. */
-  nudge: () => fire(defaultPatterns.nudge),
+  nudge: () => fire('nudge'),
   /** Physical toggle switch feel (crisp snap on, gentle soften off). */
-  toggle: (nextChecked: boolean) =>
-    fire(nextChecked ? defaultPatterns.rigid : defaultPatterns.soft, { force: true }),
+  toggle: (nextChecked: boolean) => fire(nextChecked ? 'rigid' : 'soft', { force: true }),
   /** Bespoke gentle two-beat pulse when starting a live or demo call. */
-  callConnected: () => fire(CUSTOM_PATTERNS.callConnected, { force: true }),
+  callConnected: () => fire('callConnected', { force: true }),
   /** Bespoke bright double-tick when a medicine dose is confirmed taken. */
-  doseConfirmed: () => fire(CUSTOM_PATTERNS.doseConfirmed, { force: true }),
+  doseConfirmed: () => fire('doseConfirmed', { force: true }),
   /** Bespoke weighty descending pulse on destructive deletion. */
-  deleteConfirmed: () => fire(CUSTOM_PATTERNS.deleteConfirmed, { force: true }),
-  /** Dispatch a semantic haptic kind (used by global pointer delegation). */
+  deleteConfirmed: () => fire('deleteConfirmed', { force: true }),
+  /** Dispatch a semantic haptic kind (used by global tap delegation). */
   byKind: (kind: HapticKind) => {
-    switch (kind) {
-      case 'off':
-        return;
-      case 'selection':
-        fire(defaultPatterns.selection);
-        break;
-      case 'light':
-        fire(defaultPatterns.light);
-        break;
-      case 'medium':
-        fire(defaultPatterns.medium);
-        break;
-      case 'heavy':
-        fire(defaultPatterns.heavy);
-        break;
-      case 'soft':
-        fire(defaultPatterns.soft);
-        break;
-      case 'rigid':
-        fire(defaultPatterns.rigid);
-        break;
-      case 'success':
-        fire(defaultPatterns.success);
-        break;
-      case 'warning':
-        fire(defaultPatterns.warning);
-        break;
-      case 'error':
-        fire(defaultPatterns.error);
-        break;
-      case 'nudge':
-        fire(defaultPatterns.nudge);
-        break;
-    }
+    if (kind === 'off') return;
+    fire(kind);
   },
   cancel: () => {
-    try {
-      instance?.cancel();
-    } catch {
-      // ignore
+    clearPendingIosTimers();
+    if (canVibrate()) {
+      try {
+        navigator.vibrate(0);
+      } catch {
+        // ignore
+      }
     }
   },
 };

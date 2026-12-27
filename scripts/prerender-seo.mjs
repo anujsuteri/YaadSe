@@ -217,44 +217,22 @@ for (const route of manifest.dashboardRoutes) {
   generated.push(writeRouteFile(route.path, html));
 }
 
-// Regenerate dist/sitemap.xml directly from seo/routes.json so sitemap never drifts
+// Regenerate dist/sitemap.xml directly from seo/routes.json using strict Sitemaps 0.9 spec
 function buildSitemapXml() {
   const urlEntries = manifest.publicRoutes
     .map((route) => {
       const loc = `${manifest.siteOrigin}${route.path}`;
-      const extras = [];
-      if (route.path === '/') {
-        extras.push(`    <image:image>
-      <image:loc>${escapeHtml(manifest.ogImageUrl)}</image:loc>
-      <image:title>${escapeHtml(manifest.defaultTitle)}</image:title>
-      <image:caption>Medicine reminder voice calls and wellness check-ins in 12 Indian languages.</image:caption>
-    </image:image>`);
-      }
-      if (route.video) {
-        extras.push(`    <video:video>
-      <video:thumbnail_loc>${escapeHtml(route.video.thumbnailUrl)}</video:thumbnail_loc>
-      <video:title>${escapeHtml(route.video.title)}</video:title>
-      <video:description>${escapeHtml(route.video.description)}</video:description>
-      <video:content_loc>${escapeHtml(route.video.contentUrl)}</video:content_loc>
-      <video:family_friendly>yes</video:family_friendly>
-    </video:video>`);
-      }
-      const extraBlock = extras.length ? `\n${extras.join('\n')}` : '';
       return `  <url>
     <loc>${escapeHtml(loc)}</loc>
     <lastmod>${escapeHtml(manifest.lastMod)}</lastmod>
     <changefreq>${escapeHtml(route.changefreq)}</changefreq>
-    <priority>${escapeHtml(route.priority)}</priority>${extraBlock}
+    <priority>${escapeHtml(route.priority)}</priority>
   </url>`;
     })
     .join('\n');
 
   return `<?xml version="1.0" encoding="UTF-8"?>
-<urlset
-  xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
-  xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"
-  xmlns:video="http://www.google.com/schemas/sitemap-video/1.1"
->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${urlEntries}
 </urlset>
 `;

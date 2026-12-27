@@ -74,16 +74,21 @@ export function RouteSeo() {
 
     const publicRoute = PUBLIC_ROUTE_MAP.get(normalized);
     const dashboardRoute = DASHBOARD_ROUTE_MAP.get(normalized);
+    const isNotFound = !isDashboard && !publicRoute;
 
     const title = isDashboard
       ? dashboardRoute?.title || 'Dashboard — YaadSe'
-      : publicRoute?.title || seoManifest.defaultTitle;
+      : isNotFound
+        ? 'Page not found (404) — YaadSe'
+        : publicRoute?.title || seoManifest.defaultTitle;
     const description = isDashboard
       ? dashboardRoute?.description || 'Private YaadSe family workspace for managing reminder calls and alerts.'
-      : publicRoute?.description || seoManifest.defaultDescription;
-    const canonicalPath = isDashboard ? normalized : publicRoute?.path || '/';
+      : isNotFound
+        ? 'The requested YaadSe page could not be found.'
+        : publicRoute?.description || seoManifest.defaultDescription;
+    const canonicalPath = isDashboard ? normalized : publicRoute?.path || normalized;
     const canonicalUrl = `${SITE_ORIGIN}${canonicalPath}`;
-    const robots = isDashboard ? NOINDEX_ROBOTS : INDEX_ROBOTS;
+    const robots = isDashboard || isNotFound ? NOINDEX_ROBOTS : INDEX_ROBOTS;
     const ogType = !isDashboard && publicRoute?.ogType ? publicRoute.ogType : 'website';
 
     document.title = title;

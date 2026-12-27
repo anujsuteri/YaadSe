@@ -182,14 +182,19 @@ export function createHotContext() {
           } else if (filePath.endsWith('.webmanifest')) {
             res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
             res.setHeader('Cache-Control', 'no-cache');
-          } else if (filePath.endsWith('sitemap.xml') || filePath.endsWith('browserconfig.xml')) {
+          } else if (filePath.endsWith('sitemap.xml')) {
+            res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+            res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+          } else if (filePath.endsWith('browserconfig.xml')) {
             res.setHeader('Content-Type', 'application/xml; charset=utf-8');
             res.setHeader('Cache-Control', 'public, max-age=3600');
           } else if (filePath.endsWith('site-index.json')) {
             res.setHeader('Content-Type', 'application/json; charset=utf-8');
             res.setHeader('Cache-Control', 'public, max-age=3600');
+          } else if (filePath.endsWith('robots.txt')) {
+            res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+            res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
           } else if (
-            filePath.endsWith('robots.txt') ||
             filePath.endsWith('llms.txt') ||
             filePath.endsWith('llms-full.txt') ||
             filePath.endsWith('humans.txt') ||

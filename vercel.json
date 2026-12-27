@@ -39,14 +39,14 @@
       "source": "/robots.txt",
       "headers": [
         { "key": "Content-Type", "value": "text/plain; charset=utf-8" },
-        { "key": "Cache-Control", "value": "public, max-age=3600" }
+        { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }
       ]
     },
     {
       "source": "/sitemap.xml",
       "headers": [
         { "key": "Content-Type", "value": "application/xml; charset=utf-8" },
-        { "key": "Cache-Control", "value": "public, max-age=3600" }
+        { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }
       ]
     },
     {
@@ -130,6 +130,6 @@
     { "source": "/dashboard/history", "destination": "/dashboard/history/index.html" },
     { "source": "/dashboard/notifications", "destination": "/dashboard/notifications/index.html" },
     { "source": "/dashboard/family", "destination": "/dashboard/family/index.html" },
-    { "source": "/((?!api/|assets/|\\.well-known/|google[a-z0-9]+\\.html$).*)", "destination": "/index.html" }
+    { "source": "/((?!api/|assets/|\\.well-known/|robots\\.txt$|sitemap\\.xml$|llms\\.txt$|llms-full\\.txt$|site-index\\.json$|humans\\.txt$|browserconfig\\.xml$|og-image\\.jpg$|manifest\\.webmanifest$|sw\\.js$|google[a-z0-9]+\\.html$).*)", "destination": "/index.html" }
   ]
 }

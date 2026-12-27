@@ -57,6 +57,17 @@
     outline: 2px solid #141413;
     outline-offset: 2px;
   }
+
+  button,
+  a,
+  select,
+  input,
+  summary,
+  [role="button"],
+  [role="switch"],
+  [role="tab"] {
+    touch-action: manipulation;
+  }
 }
 
 .no-scrollbar {

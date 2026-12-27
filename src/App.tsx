@@ -35,6 +35,7 @@ import { HowItWorksPage } from './pages/HowItWorksPage';
 import { DemoPage } from './pages/DemoPage';
 import { PrivacyPage } from './pages/PrivacyPage';
 import { TermsPage } from './pages/TermsPage';
+import { NotFoundPage } from './pages/NotFoundPage';
 
 function ScrollToTop() {
   const { pathname, hash } = useLocation();
@@ -250,7 +251,7 @@ function AnimatedRoutes() {
         <Route path="/dashboard/notifications" element={<NotificationsPage />} />
         <Route path="/dashboard/family" element={<FamilyPage />} />
       </Route>
-      <Route path="*" element={<Navigate to="/" replace />} />
+      <Route path="*" element={<PageTransition key="/404"><NotFoundPage /></PageTransition>} />
     </Routes>
   );
 }
