@@ -62,6 +62,8 @@ Watch the **59-second walkthrough** inside the interactive [`/demo`](src/pages/D
   <p>Your Markdown viewer does not render inline HTML5 video — <a href="./public/assets/yaadse-demo.mp4">watch or download the 59s MP4 demo here</a>.</p>
 </video>
 
+> **Made with Sarvam Cowork &amp; Sarvam Content Studio:** Both **Sarvam Cowork** and **Sarvam Content Studio** were used in creating, voicing, and producing this demo video.
+
 | Timestamp | Moment | What Happens |
 | :---: | :--- | :--- |
 | **0:00** | **8:00 AM reminder** | Amma's tablet is due while you're in a meeting — YaadSe calls her instead. |
@@ -102,6 +104,8 @@ All Sarvam credentials stay strictly on the server (`/server/sarvam/`). Zero key
 | **Saaras STT** | Spoken medicine name transcription with confirm/edit gate | `POST /speech-to-text` (`saaras:v4`) | [`stt.ts`](server/sarvam/stt.ts) |
 | **Sarvam Vision** | Medicine label photo extraction via async job polling | `POST /doc-ai/v1/job/extract` | [`vision.ts`](server/sarvam/vision.ts) |
 | **Sarvam Translate** | On-demand translation of English call summaries for family | `POST /translate` (`sarvam-translate:v1`) | [`translate.ts`](server/sarvam/translate.ts) |
+
+> **Demo Production:** **Sarvam Cowork** and **Sarvam Content Studio** were also used in creating the YaadSe product demo video ([`public/assets/yaadse-demo.mp4`](./public/assets/yaadse-demo.mp4)).
 
 ---
 
