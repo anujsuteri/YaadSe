@@ -32,36 +32,36 @@ const VIDEO_CHAPTERS: VideoChapter[] = [
     timeLabel: '0:00',
     seconds: 0,
     title: '8:00 AM reminder',
-    caption: 'Amma’s tablet is due while you’re in a meeting — YaadSe calls her landline.',
+    caption: 'Amma’s tablet is due while you’re in a meeting — YaadSe calls her instead.',
     icon: 'calendar',
     iconColor: 'text-[#2669AE]',
   },
   {
-    id: 'ch-call',
+    id: 'ch-step-1',
     timeLabel: '0:08',
     seconds: 8,
-    title: 'Calm voice check-in',
+    title: '01 · Set the time',
+    caption: 'Add the medicine, meal note, call time, and language in under a minute.',
+    icon: 'calendar',
+    iconColor: 'text-[#4D4508]',
+  },
+  {
+    id: 'ch-step-2',
+    timeLabel: '0:21',
+    seconds: 21,
+    title: '02 · We call',
     caption: 'Confirms morning Amlodipine 5 mg after breakfast and asks how she feels.',
     icon: 'callRinging',
     iconColor: 'text-[#D94E2A]',
   },
   {
-    id: 'ch-summary',
-    timeLabel: '0:24',
-    seconds: 24,
-    title: 'Daily family summary',
-    caption: 'Logs every dose and surfaces “Call Amma” with the reason when something is off.',
+    id: 'ch-step-3',
+    timeLabel: '0:42',
+    seconds: 42,
+    title: '03 · Know when to call',
+    caption: 'Logs every dose and surfaces “Call Amma” when something needs your call.',
     icon: 'alert',
     iconColor: 'text-[#C76512]',
-  },
-  {
-    id: 'ch-closing',
-    timeLabel: '0:33',
-    seconds: 33,
-    title: 'Every call that matters',
-    caption: 'Never replaces a family call — tells you the right moment to pick up.',
-    icon: 'home',
-    iconColor: 'text-[#4D4508]',
   },
 ];
 
@@ -158,13 +158,13 @@ export function DemoPage() {
           <div className="max-w-5xl mx-auto px-4 sm:px-6">
             <ScrollReveal className="text-center max-w-2xl mx-auto">
               <p className="text-[12px] font-medium text-[#5E5B54] mb-2">
-                Product demo · 0:39
+                Product demo · 0:59
               </p>
               <h1 className="text-[32px] sm:text-[42px] lg:text-[48px] font-normal leading-[1.06] tracking-[-0.03em] text-[#141413]">
-                See how YaadSe works in 39 seconds.
+                See how YaadSe works in under a minute.
               </h1>
               <p className="mt-3 text-[14px] sm:text-[15px] text-[#5E5B54] max-w-xl mx-auto leading-relaxed">
-                From an 8:00 AM scheduled tablet to a calm voice check-in on Amma’s landline and a clear family summary when something needs your call.
+                Three simple steps: set the time in under a minute, let YaadSe place a calm voice check-in, and see clearly when to call Amma yourself.
               </p>
 
               <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">

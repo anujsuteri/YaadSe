@@ -56,18 +56,18 @@
 
 ## Demo Video
 
-Watch the **39-second walkthrough** inside the interactive [`/demo`](src/pages/DemoPage.tsx) page (`http://localhost:3000/demo`) or directly below from [`public/assets/yaadse-demo.mp4`](./public/assets/yaadse-demo.mp4):
+Watch the **59-second walkthrough** inside the interactive [`/demo`](src/pages/DemoPage.tsx) page (`http://localhost:3000/demo`) or directly below from [`public/assets/yaadse-demo.mp4`](./public/assets/yaadse-demo.mp4):
 
 <video src="./public/assets/yaadse-demo.mp4" controls playsinline width="100%">
-  <p>Your Markdown viewer does not render inline HTML5 video — <a href="./public/assets/yaadse-demo.mp4">watch or download the 39s MP4 demo here</a>.</p>
+  <p>Your Markdown viewer does not render inline HTML5 video — <a href="./public/assets/yaadse-demo.mp4">watch or download the 59s MP4 demo here</a>.</p>
 </video>
 
 | Timestamp | Moment | What Happens |
 | :---: | :--- | :--- |
-| **0:00** | **8:00 AM reminder** | Amma's tablet is due while you're in a meeting — YaadSe calls her landline instead. |
-| **0:08** | **Calm voice check-in** | Confirms morning Amlodipine 5 mg after breakfast and logs how she feels (`Rested`). |
-| **0:24** | **Daily family summary** | Logs `Taken`, `Not taken`, and `No answer`, surfacing **"Call Amma"** with the exact reason. |
-| **0:33** | **Every call that matters** | Handles routine reminders while bringing family together when it counts. |
+| **0:00** | **8:00 AM reminder** | Amma's tablet is due while you're in a meeting — YaadSe calls her instead. |
+| **0:08** | **01 · Set the time** | Add the medicine, meal note, call time, and language in under a minute. |
+| **0:21** | **02 · We call** | Calm voice check-in confirms Amlodipine 5 mg and logs how she feels (`Rested`). |
+| **0:42** | **03 · Know when to call** | Logs every dose and surfaces **"Call Amma"** when something needs your call. |
 
 ---
 
