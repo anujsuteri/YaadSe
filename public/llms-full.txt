@@ -1,0 +1,81 @@
+# YaadSe — Full Reference for Search & Answer Engines
+
+Official URL: https://yaadse.vercel.app
+Tagline: Timely calls. Peace of mind.
+Summary: YaadSe calls parents and older loved ones at medicine time on any mobile phone or landline, asks how they feel in their preferred Indian language, and sends plain-language family updates so adult children know when and why to call.
+Creator: Anuj Suteri (@anujsuteri)
+- GitHub: https://github.com/anujsuteri
+- X (Twitter): https://x.com/anujsuteri
+Context: Built for the Sarvam Year-End Hackathon (Dec 25–30, 2026). Primary region: India (+91 mobile and landline calls, Asia/Kolkata IST schedules).
+
+## Disclaimer
+YaadSe is not a substitute for medical advice or emergency services. It is not a medical device or clinical diagnostic tool. YaadSe is designed to handle routine reminders and check-ins while encouraging real family calls when parents need to hear from loved ones.
+
+## Core Problem & Audience
+Adult children and family caregivers living away from aging parents often worry about missed tablets, unclear meal timing, or whether their parent is feeling unwell. Older adults frequently prefer simple phone calls over installing smartphone apps or tapping small notification screens. YaadSe bridges that gap using ordinary phone calls.
+
+## Step-by-Step Workflow
+1. **Set the time**: Add the elder's +91 mobile or landline number, preferred language, and each medicine with its meal cue and IST call time.
+2. **We call**: At the scheduled time, YaadSe places a calm voice call naming the exact tablet and meal instruction, checks whether the dose was taken, and asks how they feel.
+3. **Gentle retry**: If unanswered on the first attempt, YaadSe retries after a short pause. If still unanswered, the dose is logged as "No answer" and family receives a missed-call alert.
+4. **Know when to call**: Each call is logged with a plain-language status (Taken, Not taken, No answer, or Upcoming) and notes covering mood, meals, or discomfort reported.
+
+## Features
+- **Reminders by medicine name**: Names the exact tablet and meal cue so morning, afternoon, and evening routines stay clear.
+- **No smartphone required for parents**: Works on any mobile phone or home landline capable of receiving calls.
+- **Wellness check-ins**: Gently checks whether the elder feels rested, tired, dizzy, or uncomfortable.
+- **Problem alerts**: Highlights skipped doses or reported discomfort with clear reasons so families know when to phone directly.
+- **Missed-call alerts**: Automatic retry window followed by a missed-call alert if they still cannot be reached.
+- **Schedule control**: Add medicines, scan medicine strips, speak medicine names, adjust meal notes, change languages, or pause automated calls while traveling.
+
+## Supported Languages (12)
+- **English**: "Good morning. Did you take your morning medicine after breakfast?"
+- **Hindi (हिन्दी)**: "नमस्ते जी, क्या आपने नाश्ते के बाद अपनी सुबह की दवा ले ली?"
+- **Bengali (বাংলা)**: "নমস্কার, আপনি কি সকালের খাবারের পর ওষুধটা খেয়েছেন?"
+- **Tamil (தமிழ்)**: "வணக்கம், காலை உணவுக்குப் பிறகு மருந்து எடுத்துக்கொண்டீர்களா?"
+- **Telugu (తెలుగు)**: "నమస్కారం, ఉదయం అల్పాహారం తర్వాత మందులు వేసుకున్నారా?"
+- **Marathi (मराठी)**: "नमस्कार, तुम्ही नाश्त्यानंतर सकाळची गोळी घेतली का?"
+- **Gujarati (ગુજરાતી)**: "નમસ્તે, તમે નાસ્તા પછી સવારની દવા લીધી?"
+- **Kannada (ಕನ್ನಡ)**: "ನಮಸ್ಕಾರ, ಬೆಳಗಿನ ತಿಂಡಿಯ ನಂತರ ಮಾತ್ರೆ ತೆಗೆದುಕೊಂಡಿರಾ?"
+- **Malayalam (മലയാളം)**: "നമസ്കാരം, പ്രഭാതഭക്ഷണത്തിന് ശേഷം രാവിലത്തെ മരുന്ന് കഴിച്ചോ?"
+- **Punjabi (ਪੰਜਾਬੀ)**: "ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ, ਕੀ ਤੁਸੀਂ ਨਾਸ਼ਤੇ ਤੋਂ ਬਾਅਦ ਸਵੇਰ ਦੀ ਦਵਾਈ ਲੈ ਲਈ?"
+- **Odia (ଓଡ଼ିଆ)**: "ନମସ୍କାର, ଜଳଖିଆ ପରେ ସକାଳର ଔଷଧ ଖାଇଲେ କି?"
+- **Assamese (অসমীয়া)**: "নমস্কাৰ, ৰাতিপুৱাৰ জলপানৰ পিছত দৰৱ খালে নেকি?"
+
+## Frequently Asked Questions (FAQ)
+**Do they need a smartphone?**
+No, any phone that takes calls works.
+
+**What happens if they do not pick up the call?**
+YaadSe retries automatically after a short pause. If there is still no answer, the dose is marked "No answer" and your family receives a missed-call alert prompting you to call them directly.
+
+**What if they say they feel unwell or skipped a dose?**
+YaadSe notes their reply in plain language, marks the dose accordingly, and surfaces a "Call" card with that exact reason so you know when and why to phone them yourself.
+
+**Does YaadSe replace calls from family?**
+No. YaadSe never replaces a child calling their parents. It handles the routine reminder and quick check-in, then tells you when your parents need to hear from you — or shares a small detail from the check-in to start a friendly call.
+
+**Can I change medicine times or pause calls while traveling?**
+Yes. You manage the schedule from your side — add new medicines, adjust meal notes, change call languages, or pause calls whenever they are staying with you.
+
+**Can each reminder use the language they are most comfortable with?**
+Yes. Pick their preferred language once when setting up a reminder, and every call greets them calmly and clearly in that language.
+
+**Is YaadSe a medical device or emergency service?**
+No. YaadSe is a gentle reminder and family check-in service. It is not a substitute for medical advice, clinical care, or emergency services.
+
+## Site Structure
+Public indexable pages:
+- https://yaadse.vercel.app/
+- https://yaadse.vercel.app/how-it-works
+- https://yaadse.vercel.app/features
+- https://yaadse.vercel.app/demo (includes demo video: https://yaadse.vercel.app/assets/yaadse-demo.mp4)
+- https://yaadse.vercel.app/privacy
+- https://yaadse.vercel.app/terms
+
+Private non-indexable workspace routes (`noindex, nofollow`):
+- /dashboard
+- /dashboard/schedule
+- /dashboard/history
+- /dashboard/notifications
+- /dashboard/family

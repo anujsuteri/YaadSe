@@ -30,7 +30,17 @@ if (hasIndexHtml) {
   const appShellHandler = createHandlerBoundToURL('/index.html');
   registerRoute(
     new NavigationRoute(appShellHandler, {
-      denylist: [/^\/api\//, /^\/assets\//, /^\/sw\.js$/, /^\/manifest\.webmanifest$/],
+      denylist: [
+        /^\/api\//,
+        /^\/assets\//,
+        /^\/sw\.js$/,
+        /^\/manifest\.webmanifest$/,
+        /^\/robots\.txt$/,
+        /^\/sitemap\.xml$/,
+        /^\/llms\.txt$/,
+        /^\/llms-full\.txt$/,
+        /^\/og-image\.jpg$/,
+      ],
     })
   );
 }

@@ -28,11 +28,18 @@ const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
 
-// Security headers across API & app responses
-app.use((_req, res, next) => {
+// Security & crawler headers across API & app responses
+app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=()');
+  if (
+    req.path === '/dashboard' ||
+    req.path.startsWith('/dashboard/') ||
+    req.path.startsWith('/api/')
+  ) {
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+  }
   if (IS_PROD) {
     res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   }
@@ -166,6 +173,16 @@ export function createHotContext() {
           } else if (filePath.endsWith('.webmanifest')) {
             res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
             res.setHeader('Cache-Control', 'no-cache');
+          } else if (filePath.endsWith('sitemap.xml')) {
+            res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+            res.setHeader('Cache-Control', 'public, max-age=3600');
+          } else if (
+            filePath.endsWith('robots.txt') ||
+            filePath.endsWith('llms.txt') ||
+            filePath.endsWith('llms-full.txt')
+          ) {
+            res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+            res.setHeader('Cache-Control', 'public, max-age=3600');
           }
         },
       })

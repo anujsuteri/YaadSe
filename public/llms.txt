@@ -1,0 +1,35 @@
+# YaadSe
+
+> Timely calls. Peace of mind. YaadSe places scheduled voice calls to parents and older loved ones at medicine time on any mobile phone or landline, checks how they feel in 12 Indian languages, and keeps families updated on when and why to call.
+
+Official URL: https://yaadse.vercel.app
+Full reference: https://yaadse.vercel.app/llms-full.txt
+Creator: Anuj Suteri (@anujsuteri) — https://github.com/anujsuteri | https://x.com/anujsuteri
+Region focus: India (+91 mobile and landline phone calls, IST scheduling)
+
+## Important Disclaimer
+YaadSe is a gentle reminder and family check-in service. It is NOT a medical device, clinical care tool, or substitute for medical advice or emergency services. YaadSe never replaces a call from family.
+
+## How It Works
+1. **Set the time** — Add each medicine name, meal note (e.g. after breakfast), IST call time, and preferred language.
+2. **We call** — At medicine time, YaadSe places a calm automated voice call to their mobile phone or landline and asks how they feel.
+3. **Know when to call** — After each call, families receive a plain-language summary showing Taken, Not taken, or No answer, plus any discomfort reported.
+
+## Key Features
+- Reminders by exact medicine name and meal instruction
+- Works on any mobile phone or landline (no smartphone or app installation needed for parents)
+- Gentle wellness check-ins after confirming the dose
+- Automatic retry window if a call goes unanswered, followed by missed-call family alerts
+- Plain-language problem alerts with reason when a dose is skipped or discomfort is reported
+- Support for 12 Indian languages: English, Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada, Malayalam, Punjabi, Odia, and Assamese
+
+## Public Pages
+- [Home](https://yaadse.vercel.app/): Overview, interactive sample call preview, weekly dashboard preview, languages, and FAQ.
+- [How it works](https://yaadse.vercel.app/how-it-works): Step-by-step walkthrough of scheduling, calling, retries, and summaries.
+- [Features](https://yaadse.vercel.app/features): Detailed capabilities for voice reminders, wellness check-ins, and family alerts.
+- [Demo video](https://yaadse.vercel.app/demo): Walkthrough video of a morning medicine reminder call and family update.
+- [Privacy Policy](https://yaadse.vercel.app/privacy): Data collection, elder consent, retention, and privacy practices.
+- [Terms of Service](https://yaadse.vercel.app/terms): Usage terms, eligibility, call consent, and medical disclaimer.
+
+## Private App Routes
+Routes under `/dashboard` (`/dashboard`, `/dashboard/schedule`, `/dashboard/history`, `/dashboard/notifications`, `/dashboard/family`) are private family workspace pages marked `noindex, nofollow`.

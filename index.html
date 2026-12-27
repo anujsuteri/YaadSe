@@ -1,30 +1,79 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-IN">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+
     <title>YaadSe — Timely calls. Peace of mind.</title>
     <meta
       name="description"
-      content="YaadSe calls your loved ones at medicine time, checks how they feel and keeps your family updated."
+      content="YaadSe calls parents at medicine time on any mobile or landline, checks how they feel in 12 Indian languages, and keeps your family updated."
     />
+    <meta name="author" content="Anuj Suteri" />
+    <meta name="application-name" content="YaadSe" />
+    <meta
+      name="robots"
+      content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
+    />
+    <meta
+      name="googlebot"
+      content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
+    />
+    <meta name="geo.region" content="IN" />
+    <meta name="format-detection" content="telephone=no" />
+
+    <link rel="canonical" href="https://yaadse.vercel.app/" />
+    <link rel="sitemap" type="application/xml" title="Sitemap" href="/sitemap.xml" />
+    <link rel="alternate" type="text/plain" title="YaadSe LLM Guide" href="/llms.txt" />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="YaadSe" />
+    <meta property="og:locale" content="en_IN" />
+    <meta property="og:url" content="https://yaadse.vercel.app/" />
     <meta property="og:title" content="YaadSe — Timely calls. Peace of mind." />
     <meta
       property="og:description"
-      content="YaadSe calls your loved ones at medicine time, checks how they feel and keeps your family updated."
+      content="YaadSe calls parents at medicine time on any mobile or landline, checks how they feel in 12 Indian languages, and keeps your family updated."
     />
-    <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://yaadse.vercel.app" />
-    <link rel="canonical" href="https://yaadse.vercel.app" />
+    <meta property="og:image" content="https://yaadse.vercel.app/og-image.jpg" />
+    <meta property="og:image:secure_url" content="https://yaadse.vercel.app/og-image.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="YaadSe — Timely calls. Peace of mind. Medicine reminder calls and wellness check-ins in 12 Indian languages."
+    />
+
+    <!-- X / Twitter Card -->
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:site" content="@anujsuteri" />
+    <meta name="twitter:creator" content="@anujsuteri" />
+    <meta name="twitter:url" content="https://yaadse.vercel.app/" />
+    <meta name="twitter:title" content="YaadSe — Timely calls. Peace of mind." />
+    <meta
+      name="twitter:description"
+      content="YaadSe calls parents at medicine time on any mobile or landline, checks how they feel in 12 Indian languages, and keeps your family updated."
+    />
+    <meta name="twitter:image" content="https://yaadse.vercel.app/og-image.jpg" />
+    <meta
+      name="twitter:image:alt"
+      content="YaadSe — Timely calls. Peace of mind. Medicine reminder calls and wellness check-ins in 12 Indian languages."
+    />
+
+    <!-- Theme, PWA & Favicons -->
     <meta name="theme-color" content="#F3F1EB" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="YaadSe" />
-    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" sizes="any" />
     <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/pwa-192x192.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+
+    <!-- Fonts -->
     <link rel="preconnect" href="https://api.fontshare.com" crossorigin />
     <link
       href="https://api.fontshare.com/v2/css?f[]=cabinet-grotesk@300,400,500,700&display=swap"
@@ -36,6 +85,171 @@
       href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Inter:wght@400;500;600&display=swap"
       rel="stylesheet"
     />
+
+    <!-- Structured Data (JSON-LD) — strictly factual, no fake ratings or claims -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Person",
+            "@id": "https://yaadse.vercel.app/#creator",
+            "name": "Anuj Suteri",
+            "alternateName": "anujsuteri",
+            "url": "https://github.com/anujsuteri",
+            "sameAs": [
+              "https://github.com/anujsuteri",
+              "https://x.com/anujsuteri"
+            ]
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://yaadse.vercel.app/#website",
+            "url": "https://yaadse.vercel.app/",
+            "name": "YaadSe",
+            "alternateName": "YaadSe — Timely calls. Peace of mind.",
+            "description": "YaadSe calls parents at medicine time on any mobile or landline, checks how they feel in 12 Indian languages, and keeps your family updated.",
+            "inLanguage": "en-IN",
+            "publisher": {
+              "@id": "https://yaadse.vercel.app/#creator"
+            }
+          },
+          {
+            "@type": "WebApplication",
+            "@id": "https://yaadse.vercel.app/#app",
+            "name": "YaadSe",
+            "url": "https://yaadse.vercel.app/",
+            "description": "Automated medicine reminder voice calls and gentle wellness check-ins on any mobile phone or landline in 12 Indian languages, with plain-language updates for family members. Not a substitute for medical advice or emergency services.",
+            "applicationCategory": "LifestyleApplication",
+            "operatingSystem": "Any",
+            "browserRequirements": "Requires a modern web browser for family schedule management. Parent calls work on any mobile phone or landline.",
+            "image": "https://yaadse.vercel.app/og-image.jpg",
+            "areaServed": {
+              "@type": "Country",
+              "name": "India"
+            },
+            "inLanguage": [
+              "en",
+              "hi",
+              "bn",
+              "ta",
+              "te",
+              "mr",
+              "gu",
+              "kn",
+              "ml",
+              "pa",
+              "or",
+              "as"
+            ],
+            "featureList": [
+              "Medicine-name voice reminders with meal instructions",
+              "Works on any mobile phone or landline without requiring a smartphone",
+              "Gentle post-dose wellness check-ins",
+              "Automatic retry window for unanswered calls",
+              "Plain-language problem and missed-call family alerts",
+              "12 Indian languages including English, Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada, Malayalam, Punjabi, Odia, and Assamese"
+            ],
+            "author": {
+              "@id": "https://yaadse.vercel.app/#creator"
+            },
+            "isPartOf": {
+              "@id": "https://yaadse.vercel.app/#website"
+            }
+          },
+          {
+            "@type": "HowTo",
+            "@id": "https://yaadse.vercel.app/#howto",
+            "name": "How YaadSe medicine reminder calls work",
+            "description": "Set up scheduled voice reminder calls and family wellness check-ins for parents on any mobile phone or landline.",
+            "inLanguage": "en-IN",
+            "step": [
+              {
+                "@type": "HowToStep",
+                "position": 1,
+                "name": "Set the time",
+                "text": "Add each medicine name, meal note, call time, and preferred language in under a minute."
+              },
+              {
+                "@type": "HowToStep",
+                "position": 2,
+                "name": "We call",
+                "text": "At medicine time, YaadSe places a calm phone call to their mobile or landline and asks how they feel."
+              },
+              {
+                "@type": "HowToStep",
+                "position": 3,
+                "name": "Know when to call",
+                "text": "After each check-in, see what was taken, how they sounded, and whether to pick up the phone yourself."
+              }
+            ]
+          },
+          {
+            "@type": "FAQPage",
+            "@id": "https://yaadse.vercel.app/#faq",
+            "inLanguage": "en-IN",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "Do they need a smartphone?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "No, any phone that takes calls works."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "What happens if they do not pick up the call?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "YaadSe retries automatically after a short pause. If there is still no answer, the dose is marked \"No answer\" and your family receives a missed-call alert prompting you to call them directly."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "What if they say they feel unwell or skipped a dose?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "YaadSe notes their reply in plain language, marks the dose accordingly, and surfaces a \"Call\" card with that exact reason so you know when and why to phone them yourself."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Does YaadSe replace calls from family?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "No. YaadSe never replaces a child calling their parents. It handles the routine reminder and quick check-in, then tells you when your parents need to hear from you — or shares a small detail from the check-in to start a friendly call."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Can I change medicine times or pause calls while traveling?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. You manage the schedule from your side — add new medicines, adjust meal notes, change call languages, or pause calls whenever they are staying with you."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Can each reminder use the language they are most comfortable with?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. Pick their preferred language once when setting up a reminder, and every call greets them calmly and clearly in that language."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Is YaadSe a medical device or emergency service?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "No. YaadSe is a gentle reminder and family check-in service. It is not a substitute for medical advice, clinical care, or emergency services."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
   </head>
   <body class="bg-[#F3F1EB] text-[#141413] antialiased">
     <div id="root"></div>

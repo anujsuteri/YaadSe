@@ -22,6 +22,7 @@ import { Footer } from './components/Footer';
 import { ReminderModal } from './components/ReminderModal';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { HapticsProvider } from './components/HapticsProvider';
+import { RouteSeo } from './components/RouteSeo';
 import { PageTransition, ParallaxFloat, ScrollReveal, YAADSE_EASE } from './components/Reveal';
 import { DashboardLayout } from './components/dashboard/DashboardNav';
 import { DashboardPage } from './pages/DashboardPage';
@@ -259,6 +260,7 @@ export default function App() {
     <MotionConfig reducedMotion="user">
       <BrowserRouter>
         <ScrollToTop />
+        <RouteSeo />
         <AnimatedRoutes />
         <OfflineIndicator />
         <HapticsProvider />
