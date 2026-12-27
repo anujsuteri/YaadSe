@@ -4,6 +4,7 @@
 // saved in server/data/yaadse-db.json if environment fields are overwritten by autofill.
 
 import { readDb } from '../store.ts';
+import { getValidatedVapidKeys } from '../security.ts';
 import type { SamvaadVarsTarget } from './samvaad.ts';
 
 export function cleanEnv(name: string): string {
@@ -211,14 +212,14 @@ export interface ApiStatusSnapshot {
   cronEnabled: boolean;
   vapidConfigured: boolean;
   vapidPublicKey: string | null;
+  vapidMisconfigured: boolean;
 }
 
 export function getApiStatusSnapshot(): ApiStatusSnapshot {
   const samvaad = loadSamvaadConfig();
   const scope = getEffectiveSamvaadScope();
   const samvaadKeySource = getSamvaadApiKeySource();
-  const vapidPublicKey = cleanEnv('VAPID_PUBLIC_KEY');
-  const vapidPrivateConfigured = Boolean(cleanEnv('VAPID_PRIVATE_KEY'));
+  const vapid = getValidatedVapidKeys();
   const allowAllPhones = cleanEnv('ALLOW_ALL_PHONE_NUMBERS').toLowerCase() === 'true';
   const allowedTestPhoneSet = Boolean(cleanEnv('ALLOWED_TEST_PHONE_NUMBER'));
 
@@ -244,7 +245,8 @@ export function getApiStatusSnapshot(): ApiStatusSnapshot {
     testNumberGuardActive: !allowAllPhones,
     allowedTestPhoneConfigured: allowedTestPhoneSet,
     cronEnabled: cleanEnv('DISABLE_CRON').toLowerCase() !== 'true',
-    vapidConfigured: Boolean(vapidPublicKey && vapidPrivateConfigured),
-    vapidPublicKey: vapidPublicKey || null,
+    vapidConfigured: vapid.configured,
+    vapidPublicKey: vapid.publicKey,
+    vapidMisconfigured: vapid.publicKeyMalformed || vapid.privateKeyMalformed,
   };
 }

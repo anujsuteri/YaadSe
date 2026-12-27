@@ -10,6 +10,7 @@ import {
 } from '../store.ts';
 import { normalizeSupportedLanguageCode } from '../sarvam/languages.ts';
 import { dispatchLocalPushAlerts } from '../push.ts';
+import { isValidTimeHHMM, validatePushEndpointUrl } from '../security.ts';
 
 export function createWorkspaceRouter(): Router {
   const router = Router();
@@ -149,9 +150,9 @@ export function createWorkspaceRouter(): Router {
           new Set(
             body.times
               .map((t) => (typeof t === 'string' ? t.trim() : ''))
-              .filter((t) => /^\d{2}:\d{2}$/.test(t))
+              .filter((t) => isValidTimeHHMM(t))
           )
-        )
+        ).slice(0, 12)
       : [];
     const requestedElderId = typeof body.elderId === 'string' ? body.elderId.trim() : '';
 
@@ -216,9 +217,9 @@ export function createWorkspaceRouter(): Router {
           new Set(
             body.times
               .map((t) => (typeof t === 'string' ? t.trim() : ''))
-              .filter((t) => /^\d{2}:\d{2}$/.test(t))
+              .filter((t) => isValidTimeHHMM(t))
           )
-        )
+        ).slice(0, 12)
       : [];
 
     if (!name || times.length === 0) {
@@ -510,8 +511,14 @@ export function createWorkspaceRouter(): Router {
       typeof body.elderId === 'string' && body.elderId.trim() ? body.elderId.trim() : null;
     const userAgent = typeof body.userAgent === 'string' ? body.userAgent.slice(0, 200) : '';
 
-    if (!endpoint || !p256dh || !auth) {
+    if (!endpoint || !p256dh || !auth || p256dh.length > 256 || auth.length > 128) {
       res.status(400).json({ ok: false, error: 'Invalid push subscription payload.' });
+      return;
+    }
+
+    const endpointCheck = validatePushEndpointUrl(endpoint);
+    if (!endpointCheck.ok) {
+      res.status(400).json({ ok: false, error: endpointCheck.reason });
       return;
     }
 

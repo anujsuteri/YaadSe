@@ -64,12 +64,13 @@ export function parsePrismTriageResponse(payload: unknown): PrismAnswer | null {
   if (!callTriage || typeof callTriage !== 'object' || Array.isArray(callTriage)) return null;
 
   const triageObj = callTriage as Record<string, unknown>;
-  if (!isTriageLevel(triageObj.top_option)) return null;
-
-  const confidence =
-    typeof triageObj.confidence === 'number' && Number.isFinite(triageObj.confidence)
-      ? Math.max(0, Math.min(1, triageObj.confidence))
+  // Official /v2/systemone choice response returns `choice` (+ `probabilities`); also accept `top_option`.
+  const selected = isTriageLevel(triageObj.choice)
+    ? triageObj.choice
+    : isTriageLevel(triageObj.top_option)
+      ? triageObj.top_option
       : null;
+  if (!selected) return null;
 
   let probabilities: TriageProbabilities | null = null;
   if (
@@ -86,8 +87,18 @@ export function parsePrismTriageResponse(payload: unknown): PrismAnswer | null {
     if (Object.keys(clean).length > 0) probabilities = clean;
   }
 
+  const rawConfidence =
+    typeof triageObj.confidence === 'number' && Number.isFinite(triageObj.confidence)
+      ? triageObj.confidence
+      : probabilities && typeof probabilities[selected] === 'number'
+        ? probabilities[selected]
+        : null;
+
+  const confidence =
+    rawConfidence !== null ? Math.max(0, Math.min(1, Number(rawConfidence.toFixed(4)))) : null;
+
   return {
-    triageLevel: triageObj.top_option,
+    triageLevel: selected,
     confidence,
     probabilities,
   };

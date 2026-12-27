@@ -23,6 +23,11 @@ import {
   loadSamvaadConfig,
   placeSamvaadOutboundCall,
 } from './sarvam/samvaad.ts';
+import { isValidTimeHHMM } from './security.ts';
+
+// Tracks call IDs whose outbound HTTP request is currently in-flight so concurrent
+// requests cannot overshoot config.maxConcurrent before DB status flips to 'dialing'.
+const inFlightCallIds = new Set<string>();
 
 export interface StartCallInput {
   elder: ElderRecord;
@@ -67,9 +72,16 @@ export function getLatestOpenProblem(elderId: string): string {
 
 export function countActiveDialingCalls(): number {
   const db = readDb();
-  return db.calls.filter(
-    (c) => c.call_status === 'dialing' || c.call_status === 'connected'
-  ).length;
+  const dbActiveIds = new Set<string>();
+  for (const c of db.calls) {
+    if (c.call_status === 'dialing' || c.call_status === 'connected') {
+      dbActiveIds.add(c.id);
+    }
+  }
+  for (const id of inFlightCallIds) {
+    dbActiveIds.add(id);
+  }
+  return dbActiveIds.size;
 }
 
 export async function initiateYaadSeCall(input: StartCallInput): Promise<StartCallOutcome> {
@@ -210,9 +222,9 @@ export async function initiateYaadSeCall(input: StartCallInput): Promise<StartCa
     return { ok: false, status: 'failed', call_id: null, reason: 'Failed to allocate call id.' };
   }
 
-  // 6. Enforce concurrency cap — leave queued if full
+  // 6. Atomically check concurrency cap and reserve an in-flight slot
   const activeCount = countActiveDialingCalls();
-  if (activeCount >= config.maxConcurrent) {
+  if (inFlightCallIds.has(callId) || activeCount >= config.maxConcurrent) {
     return {
       ok: true,
       status: 'queued',
@@ -220,43 +232,61 @@ export async function initiateYaadSeCall(input: StartCallInput): Promise<StartCa
       reason: `Concurrency full (${activeCount}/${config.maxConcurrent}); call queued for next cron tick.`,
     };
   }
+  inFlightCallIds.add(callId);
 
-  // 7. Trigger instant outbound call via Samvaad
-  const callResult = await placeSamvaadOutboundCall({
-    config,
-    toPhoneE164: elder.phone_e164,
-    vars: {
-      elder_name: elder.display_name || elder.full_name,
-      child_name: childName,
-      medicine_name: input.medicineName,
-      medicine_note: input.medicineNote,
-      preferred_language: elder.preferred_language,
-      last_problem: lastProblem,
-    },
-    metadata: {
-      yaadse_call_id: callId,
-      elder_id: elder.id,
-      dose_date: input.doseDate ?? null,
-      call_time_id: input.callTimeId ?? null,
-      attempt_number: attemptNumber,
-      is_test_data: Boolean(input.isTestData),
-    },
-  });
+  try {
+    // 7. Trigger instant outbound call via Samvaad
+    const callResult = await placeSamvaadOutboundCall({
+      config,
+      toPhoneE164: elder.phone_e164,
+      vars: {
+        elder_name: elder.display_name || elder.full_name,
+        child_name: childName,
+        medicine_name: input.medicineName,
+        medicine_note: input.medicineNote,
+        preferred_language: elder.preferred_language,
+        last_problem: lastProblem,
+      },
+      metadata: {
+        yaadse_call_id: callId,
+        elder_id: elder.id,
+        dose_date: input.doseDate ?? null,
+        call_time_id: input.callTimeId ?? null,
+        attempt_number: attemptNumber,
+        is_test_data: Boolean(input.isTestData),
+      },
+    });
 
-  const updatedAt = new Date().toISOString();
-  if (!callResult.ok) {
-    if (callResult.rateLimited) {
+    const updatedAt = new Date().toISOString();
+    if (!callResult.ok) {
+      if (callResult.rateLimited) {
+        updateDb((db) => {
+          const row = db.calls.find((c) => c.id === callId);
+          if (row) {
+            row.call_status = 'queued';
+            row.raw_model_error = callResult.error;
+            row.updated_at = updatedAt;
+          }
+        });
+        return {
+          ok: true,
+          status: 'queued',
+          call_id: callId,
+          reason: callResult.error,
+        };
+      }
+
       updateDb((db) => {
         const row = db.calls.find((c) => c.id === callId);
         if (row) {
-          row.call_status = 'queued';
+          row.call_status = 'failed';
           row.raw_model_error = callResult.error;
           row.updated_at = updatedAt;
         }
       });
       return {
-        ok: true,
-        status: 'queued',
+        ok: false,
+        status: 'failed',
         call_id: callId,
         reason: callResult.error,
       };
@@ -265,35 +295,22 @@ export async function initiateYaadSeCall(input: StartCallInput): Promise<StartCa
     updateDb((db) => {
       const row = db.calls.find((c) => c.id === callId);
       if (row) {
-        row.call_status = 'failed';
-        row.raw_model_error = callResult.error;
+        row.call_status = 'dialing';
+        row.provider_attempt_id = callResult.attemptId;
+        row.called_at = updatedAt;
         row.updated_at = updatedAt;
       }
     });
+
     return {
-      ok: false,
-      status: 'failed',
+      ok: true,
+      status: 'dialing',
       call_id: callId,
-      reason: callResult.error,
+      attempt_id: callResult.attemptId,
     };
+  } finally {
+    inFlightCallIds.delete(callId);
   }
-
-  updateDb((db) => {
-    const row = db.calls.find((c) => c.id === callId);
-    if (row) {
-      row.call_status = 'dialing';
-      row.provider_attempt_id = callResult.attemptId;
-      row.called_at = updatedAt;
-      row.updated_at = updatedAt;
-    }
-  });
-
-  return {
-    ok: true,
-    status: 'dialing',
-    call_id: callId,
-    attempt_id: callResult.attemptId,
-  };
 }
 
 export interface CronTickSummary {
@@ -321,12 +338,14 @@ export async function runDueCallsTick(now: Date = new Date()): Promise<CronTickS
   const snapshot = readDb();
   const eldersById = new Map(snapshot.elders.map((e) => [e.id, e]));
   const medsById = new Map(snapshot.medicines.map((m) => [m.id, m]));
+  const cfgCheck = loadSamvaadConfig();
+  const drainBatchLimit = cfgCheck.ok ? Math.max(cfgCheck.config.maxConcurrent * 2, 25) : 25;
 
-  // 1. Drain previously queued calls (oldest first)
+  // 1. Drain previously queued calls (oldest first, stops immediately when full or rate-limited)
   const queued = snapshot.calls
     .filter((c) => c.call_status === 'queued')
     .sort((a, b) => a.created_at.localeCompare(b.created_at))
-    .slice(0, 5);
+    .slice(0, drainBatchLimit);
 
   for (const q of queued) {
     const elder = q.elder_uuid ? eldersById.get(q.elder_uuid) : undefined;
@@ -368,15 +387,17 @@ export async function runDueCallsTick(now: Date = new Date()): Promise<CronTickS
 
   // 2. Process ONE retry for unanswered/busy calls whose retry_scheduled_at is due
   const nowIso = now.toISOString();
-  const retries = readDb()
-    .calls.filter(
+  const afterQueueDb = readDb();
+  const latestEldersById = new Map(afterQueueDb.elders.map((e) => [e.id, e]));
+  const retries = afterQueueDb.calls
+    .filter(
       (c) =>
         (c.call_status === 'no_answer' || c.call_status === 'busy') &&
         c.attempt_number === 1 &&
         c.retry_scheduled_at !== null &&
         c.retry_scheduled_at <= nowIso
     )
-    .slice(0, 5);
+    .slice(0, drainBatchLimit);
 
   for (const r of retries) {
     // Clear retry_scheduled_at first so a retry is never processed twice
@@ -387,7 +408,7 @@ export async function runDueCallsTick(now: Date = new Date()): Promise<CronTickS
         row.updated_at = new Date().toISOString();
       }
     });
-    const elder = r.elder_uuid ? readDb().elders.find((e) => e.id === r.elder_uuid) : undefined;
+    const elder = r.elder_uuid ? latestEldersById.get(r.elder_uuid) : undefined;
     if (!elder) continue;
     const outcome = await initiateYaadSeCall({
       elder,
@@ -407,10 +428,14 @@ export async function runDueCallsTick(now: Date = new Date()): Promise<CronTickS
 
   // 3. Start active call_times matching current IST minute ("HH:MM")
   const currentDb = readDb();
-  const dueTimes = currentDb.call_times.filter((ct) => ct.is_active && ct.time_hhmm === timeHHMM);
+  const currentEldersById = new Map(currentDb.elders.map((e) => [e.id, e]));
+  const currentMedsById = new Map(currentDb.medicines.map((m) => [m.id, m]));
+  const dueTimes = currentDb.call_times.filter(
+    (ct) => ct.is_active && isValidTimeHHMM(ct.time_hhmm) && ct.time_hhmm === timeHHMM
+  );
   for (const ct of dueTimes) {
-    const elder = eldersById.get(ct.elder_id) ?? currentDb.elders.find((e) => e.id === ct.elder_id);
-    const med = medsById.get(ct.medicine_id) ?? currentDb.medicines.find((m) => m.id === ct.medicine_id);
+    const elder = currentEldersById.get(ct.elder_id) ?? eldersById.get(ct.elder_id);
+    const med = currentMedsById.get(ct.medicine_id) ?? medsById.get(ct.medicine_id);
     if (!elder || !med || !med.is_active) {
       summary.skipped++;
       continue;

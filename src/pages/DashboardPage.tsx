@@ -163,7 +163,7 @@ export function DashboardPage() {
             (c.medicine_id === med.id || c.medicine_name === med.medicine_name) &&
             (!c.scheduled_time_hhmm || c.scheduled_time_hhmm === hhmm)
         );
-        let status: TodayDoseStatus = hhmm > istToday.timeHHMM ? 'upcoming' : 'upcoming';
+        let status: TodayDoseStatus = 'upcoming';
         if (matchCall) {
           if (matchCall.medicine_taken === 'yes') status = 'taken';
           else if (matchCall.medicine_taken === 'no') status = 'not_taken';

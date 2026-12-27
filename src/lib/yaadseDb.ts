@@ -110,6 +110,7 @@ export interface ServerStatusResponse {
   cronEnabled: boolean;
   vapidConfigured: boolean;
   vapidPublicKey: string | null;
+  vapidMisconfigured?: boolean;
 }
 
 export interface SarvamVerificationReport {

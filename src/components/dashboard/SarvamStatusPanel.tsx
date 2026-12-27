@@ -263,6 +263,15 @@ export function SarvamStatusPanel() {
         </p>
       ) : null}
 
+      {status?.vapidMisconfigured ? (
+        <p
+          role="alert"
+          className="rounded-lg bg-[#FF7850]/20 border border-[#FF7850]/80 px-3 py-2 text-[12px] font-medium text-[#141413]"
+        >
+          Web Push VAPID keys look misconfigured. Store <code>VAPID_PUBLIC_KEY</code> and <code>VAPID_PRIVATE_KEY</code> as two separate valid base64url secrets and rotate the keypair.
+        </p>
+      ) : null}
+
       {editingScope ? (
         <form
           onSubmit={(e) => void handleSaveScope(e)}

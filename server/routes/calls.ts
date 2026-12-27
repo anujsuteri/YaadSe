@@ -12,12 +12,18 @@ import {
 export function createCallsRouter(): Router {
   const router = Router();
 
-  router.get('/calls', (_req, res) => {
+  router.get('/calls', (req, res) => {
     const db = readDb();
-    const calls = [...db.calls]
-      .sort((a, b) => b.called_at.localeCompare(a.called_at))
-      .slice(0, 100);
-    res.json({ ok: true, calls });
+    const rawLimit = Number(req.query.limit ?? 100);
+    const rawOffset = Number(req.query.offset ?? 0);
+    const limit = Number.isFinite(rawLimit)
+      ? Math.max(1, Math.min(500, Math.floor(rawLimit)))
+      : 100;
+    const offset = Number.isFinite(rawOffset) ? Math.max(0, Math.floor(rawOffset)) : 0;
+
+    const sorted = [...db.calls].sort((a, b) => b.called_at.localeCompare(a.called_at));
+    const calls = sorted.slice(offset, offset + limit);
+    res.json({ ok: true, calls, total: sorted.length, limit, offset });
   });
 
   // Sarvam Token Factory (EmbeddingGemma 2) semantic search over local call history vectors
@@ -35,7 +41,7 @@ export function createCallsRouter(): Router {
     const db = readDb();
     const sortedCalls = [...db.calls]
       .sort((a, b) => b.called_at.localeCompare(a.called_at))
-      .slice(0, 100);
+      .slice(0, 200);
 
     const result = await semanticSearchCalls({
       query,
@@ -60,7 +66,7 @@ export function createCallsRouter(): Router {
     const db = readDb();
     const sortedCalls = [...db.calls]
       .sort((a, b) => b.called_at.localeCompare(a.called_at))
-      .slice(0, 100);
+      .slice(0, 200);
 
     const result = await computeProblemRecurrence({
       calls: sortedCalls,

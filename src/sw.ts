@@ -72,10 +72,10 @@ registerRoute(
 // Safe read-only dashboard API GET endpoints — NetworkFirst with offline cache fallback
 const CACHEABLE_API_PATHS = [
   '/api/status',
-  '/api/elders',
-  '/api/dashboard',
-  '/api/schedule',
-  '/api/history',
+  '/api/elder',
+  '/api/medicines',
+  '/api/calls',
+  '/api/health-issues',
   '/api/family',
   '/api/sarvam/agent-voice',
 ];

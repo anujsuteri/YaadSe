@@ -2,6 +2,7 @@
 // Stores 768-dimension EmbeddingGemma 2 vectors in a local JSON file alongside yaadse-db.json
 // using atomic temp-file writes, deduplicated by content hash so vectors are computed once.
 
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { getDbFilePath, type CallRecord } from '../store.ts';
@@ -61,11 +62,37 @@ function emptyVectorStore(model = DEFAULT_EMBEDDINGS_MODEL): VectorStoreSchema {
   };
 }
 
+let vectorCache: {
+  filePath: string;
+  mtimeMs: number;
+  size: number;
+  data: VectorStoreSchema;
+} | null = null;
+
+let ensureEmbeddingsQueue: Promise<void> = Promise.resolve();
+
 export function readVectorStore(): VectorStoreSchema {
   const filePath = getVectorsFilePath();
-  if (!fs.existsSync(filePath)) {
+  let stat: fs.Stats;
+  try {
+    stat = fs.statSync(filePath);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException)?.code === 'ENOENT') {
+      vectorCache = null;
+      return emptyVectorStore();
+    }
     return emptyVectorStore();
   }
+
+  if (
+    vectorCache &&
+    vectorCache.filePath === filePath &&
+    vectorCache.mtimeMs === stat.mtimeMs &&
+    vectorCache.size === stat.size
+  ) {
+    return structuredClone(vectorCache.data);
+  }
+
   try {
     const raw = fs.readFileSync(filePath, 'utf8');
     const parsed = JSON.parse(raw) as Partial<VectorStoreSchema>;
@@ -73,11 +100,18 @@ export function readVectorStore(): VectorStoreSchema {
       parsed.vectors && typeof parsed.vectors === 'object' && !Array.isArray(parsed.vectors)
         ? (parsed.vectors as Record<string, StoredCallVector>)
         : {};
-    return {
+    const store: VectorStoreSchema = {
       version: 1,
       model: typeof parsed.model === 'string' && parsed.model ? parsed.model : DEFAULT_EMBEDDINGS_MODEL,
       vectors,
     };
+    vectorCache = {
+      filePath,
+      mtimeMs: stat.mtimeMs,
+      size: stat.size,
+      data: store,
+    };
+    return structuredClone(store);
   } catch {
     return emptyVectorStore();
   }
@@ -89,9 +123,30 @@ export function writeVectorStore(store: VectorStoreSchema): void {
   if (!fs.existsSync(dir)) {
     fs.mkdirSync(dir, { recursive: true });
   }
-  const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
-  fs.writeFileSync(tmpPath, JSON.stringify(store), 'utf8');
-  fs.renameSync(tmpPath, filePath);
+  const uniqueSuffix = `${process.pid}.${Date.now()}.${crypto.randomBytes(6).toString('hex')}`;
+  const tmpPath = `${filePath}.${uniqueSuffix}.tmp`;
+  try {
+    fs.writeFileSync(tmpPath, JSON.stringify(store), 'utf8');
+    fs.renameSync(tmpPath, filePath);
+  } catch (err) {
+    try {
+      if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath);
+    } catch {
+      // Ignore cleanup failure
+    }
+    throw err;
+  }
+  try {
+    const stat = fs.statSync(filePath);
+    vectorCache = {
+      filePath,
+      mtimeMs: stat.mtimeMs,
+      size: stat.size,
+      data: structuredClone(store),
+    };
+  } catch {
+    vectorCache = null;
+  }
 }
 
 export function buildCallEmbeddingSource(call: CallRecord): {
@@ -152,6 +207,36 @@ export function buildCallEmbeddingSource(call: CallRecord): {
 export type EmbedInputsFn = typeof createEmbeddings;
 
 export async function ensureCallEmbeddings(
+  calls: CallRecord[],
+  embedFn: EmbedInputsFn = createEmbeddings
+): Promise<{
+  ok: true;
+  store: VectorStoreSchema;
+  embeddedCount: number;
+  cachedCount: number;
+} | {
+  ok: false;
+  status: number;
+  isNotFound: boolean;
+  error: string;
+  store: VectorStoreSchema;
+}> {
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const previous = ensureEmbeddingsQueue;
+  ensureEmbeddingsQueue = previous.then(() => gate);
+  await previous;
+
+  try {
+    return await ensureCallEmbeddingsUnlocked(calls, embedFn);
+  } finally {
+    release();
+  }
+}
+
+async function ensureCallEmbeddingsUnlocked(
   calls: CallRecord[],
   embedFn: EmbedInputsFn = createEmbeddings
 ): Promise<{

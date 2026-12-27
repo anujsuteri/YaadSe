@@ -13,7 +13,8 @@ dotenv.config();
 
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { getDbFilePath } from './store.ts';
-import { startDueCallsCron } from './cron.ts';
+import { startDueCallsCron, stopDueCallsCron } from './cron.ts';
+import { createRateLimiter } from './security.ts';
 import { createWebhookRouter } from './routes/webhooks.ts';
 import { createSystemRouter } from './routes/system.ts';
 import { createWorkspaceRouter } from './routes/workspace.ts';
@@ -27,11 +28,44 @@ const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
 
+// Security headers across API & app responses
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=()');
+  if (IS_PROD) {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
+  next();
+});
+
 // 1. Samvaad webhook MUST be mounted before express.json() so HMAC verification uses exact raw bytes.
 app.use('/api/webhooks', createWebhookRouter());
 
 // 2. Standard JSON parser for all remaining API routes.
 app.use(express.json({ limit: '1mb' }));
+
+// Lightweight per-IP rate limits on outbound/AI/push endpoints (safe under shared NAT at 1,000+ users)
+const outboundCallLimiter = createRateLimiter({
+  windowMs: 60_000,
+  max: 15,
+  message: 'Too many call requests from this network. Please wait a minute.',
+});
+const aiEndpointLimiter = createRateLimiter({
+  windowMs: 60_000,
+  max: 60,
+  message: 'Too many AI requests right now. Please wait a moment.',
+});
+const pushTestLimiter = createRateLimiter({
+  windowMs: 60_000,
+  max: 10,
+  message: 'Too many test notifications sent. Please wait a minute.',
+});
+app.use('/api/calls/start', outboundCallLimiter);
+app.use('/api/calls/summarize', aiEndpointLimiter);
+app.use('/api/calls/search', aiEndpointLimiter);
+app.use('/api/sarvam', aiEndpointLimiter);
+app.use('/api/push/test', pushTestLimiter);
 
 // 3. Modular API routers.
 app.use('/api', createSystemRouter());
@@ -145,10 +179,25 @@ export function createHotContext() {
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  const server = app.listen(PORT, '0.0.0.0', () => {
     console.log(`[yaadse] Local server listening on http://localhost:${PORT}`);
     console.log(`[yaadse] Data file: ${getDbFilePath()}`);
     startDueCallsCron();
+  });
+
+  const shutdown = (signal: string) => {
+    console.log(`[yaadse] Received ${signal}, shutting down cleanly...`);
+    stopDueCallsCron();
+    server.close(() => {
+      process.exit(0);
+    });
+    setTimeout(() => process.exit(1), 10_000).unref();
+  };
+
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
+  process.on('unhandledRejection', (reason) => {
+    console.error('[yaadse] Unhandled promise rejection:', reason);
   });
 }
 

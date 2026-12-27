@@ -30,6 +30,7 @@ import {
 import { fetchSarvamInteractionTranscript } from './sarvam/samvaad.ts';
 import { dispatchLocalPushAlerts } from './push.ts';
 import { ensureCallEmbeddings } from './sarvam/vectorStore.ts';
+import { trimWebhookPayload } from './security.ts';
 
 const RETRY_DELAY_MINUTES = 15;
 
@@ -356,7 +357,7 @@ export async function handleSamvaadWebhook(params: {
       existing.outputs_source = outputsSource;
       existing.raw_model_error = rawModelError;
       existing.retry_scheduled_at = retryScheduledAt;
-      existing.raw_webhook_payload = payload;
+      existing.raw_webhook_payload = trimWebhookPayload(payload);
       existing.updated_at = nowIso;
       savedCallId = existing.id;
     } else {
@@ -403,7 +404,7 @@ export async function handleSamvaadWebhook(params: {
         raw_model_error: rawModelError,
         last_problem_sent: null,
         push_sent_at: null,
-        raw_webhook_payload: payload,
+        raw_webhook_payload: trimWebhookPayload(payload),
         is_test_data: false,
         created_at: nowIso,
         updated_at: nowIso,
@@ -494,11 +495,13 @@ export async function handleSamvaadWebhook(params: {
   }
 
   // Index call & problem vectors locally for History semantic search & recurrence detection
-  const savedCallSnapshot = readDb().calls.find((c) => c.id === savedCallId);
+  const afterSaveCalls = readDb().calls;
+  const savedCallSnapshot = afterSaveCalls.find((c) => c.id === savedCallId);
   if (savedCallSnapshot) {
-    void ensureCallEmbeddings([savedCallSnapshot, ...readDb().calls.filter((c) => c.id !== savedCallId).slice(0, 40)]).catch(
-      () => undefined
-    );
+    void ensureCallEmbeddings([
+      savedCallSnapshot,
+      ...afterSaveCalls.filter((c) => c.id !== savedCallId).slice(0, 40),
+    ]).catch(() => undefined);
   }
 
   return {

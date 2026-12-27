@@ -179,30 +179,85 @@ function emptyDb(): LocalDbSchema {
   };
 }
 
+let dbCache: {
+  filePath: string;
+  mtimeMs: number;
+  size: number;
+  data: LocalDbSchema;
+} | null = null;
+
+function cloneDb<T>(value: T): T {
+  return structuredClone(value);
+}
+
+function normalizeLoadedDb(parsed: Partial<LocalDbSchema>): LocalDbSchema {
+  return {
+    version: 1,
+    elders: Array.isArray(parsed.elders) ? parsed.elders : [],
+    medicines: Array.isArray(parsed.medicines) ? parsed.medicines : [],
+    call_times: Array.isArray(parsed.call_times) ? parsed.call_times : [],
+    calls: Array.isArray(parsed.calls) ? parsed.calls : [],
+    health_issues: Array.isArray(parsed.health_issues) ? parsed.health_issues : [],
+    family: Array.isArray(parsed.family) ? parsed.family : [],
+    push_subscriptions: Array.isArray(parsed.push_subscriptions) ? parsed.push_subscriptions : [],
+    ...(parsed.samvaad_scope && typeof parsed.samvaad_scope === 'object'
+      ? { samvaad_scope: parsed.samvaad_scope }
+      : {}),
+  };
+}
+
+export function clearDbCache(): void {
+  dbCache = null;
+}
+
 export function readDb(): LocalDbSchema {
   const filePath = getDbFilePath();
-  if (!fs.existsSync(filePath)) {
-    return emptyDb();
-  }
+  let stat: fs.Stats;
   try {
-    const raw = fs.readFileSync(filePath, 'utf8');
-    const parsed = JSON.parse(raw) as Partial<LocalDbSchema>;
-    return {
-      version: 1,
-      elders: Array.isArray(parsed.elders) ? parsed.elders : [],
-      medicines: Array.isArray(parsed.medicines) ? parsed.medicines : [],
-      call_times: Array.isArray(parsed.call_times) ? parsed.call_times : [],
-      calls: Array.isArray(parsed.calls) ? parsed.calls : [],
-      health_issues: Array.isArray(parsed.health_issues) ? parsed.health_issues : [],
-      family: Array.isArray(parsed.family) ? parsed.family : [],
-      push_subscriptions: Array.isArray(parsed.push_subscriptions) ? parsed.push_subscriptions : [],
-      ...(parsed.samvaad_scope && typeof parsed.samvaad_scope === 'object'
-        ? { samvaad_scope: parsed.samvaad_scope }
-        : {}),
-    };
-  } catch {
-    return emptyDb();
+    stat = fs.statSync(filePath);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException)?.code === 'ENOENT') {
+      dbCache = null;
+      return emptyDb();
+    }
+    throw err;
   }
+
+  if (
+    dbCache &&
+    dbCache.filePath === filePath &&
+    dbCache.mtimeMs === stat.mtimeMs &&
+    dbCache.size === stat.size
+  ) {
+    return cloneDb(dbCache.data);
+  }
+
+  const raw = fs.readFileSync(filePath, 'utf8');
+  let parsed: Partial<LocalDbSchema>;
+  try {
+    parsed = JSON.parse(raw) as Partial<LocalDbSchema>;
+  } catch (err) {
+    const backupPath = `${filePath}.corrupt.${Date.now()}.bak`;
+    try {
+      fs.copyFileSync(filePath, backupPath);
+    } catch {
+      // Best-effort backup
+    }
+    throw new Error(
+      `Local datastore is unreadable JSON (backup attempted at ${path.basename(backupPath)}): ${
+        err instanceof Error ? err.message : 'parse error'
+      }`
+    );
+  }
+
+  const normalized = normalizeLoadedDb(parsed);
+  dbCache = {
+    filePath,
+    mtimeMs: stat.mtimeMs,
+    size: stat.size,
+    data: normalized,
+  };
+  return cloneDb(normalized);
 }
 
 export function writeDb(db: LocalDbSchema): void {
@@ -211,9 +266,33 @@ export function writeDb(db: LocalDbSchema): void {
   if (!fs.existsSync(dir)) {
     fs.mkdirSync(dir, { recursive: true });
   }
-  const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
-  fs.writeFileSync(tmpPath, JSON.stringify(db, null, 2), 'utf8');
-  fs.renameSync(tmpPath, filePath);
+  const uniqueSuffix = `${process.pid}.${Date.now()}.${crypto.randomBytes(6).toString('hex')}`;
+  const tmpPath = `${filePath}.${uniqueSuffix}.tmp`;
+  // Compact JSON when records grow large to reduce I/O overhead & disk footprint
+  const isLarge = db.calls.length > 200;
+  const serialized = isLarge ? JSON.stringify(db) : JSON.stringify(db, null, 2);
+  try {
+    fs.writeFileSync(tmpPath, serialized, 'utf8');
+    fs.renameSync(tmpPath, filePath);
+  } catch (err) {
+    try {
+      if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath);
+    } catch {
+      // Ignore cleanup failure
+    }
+    throw err;
+  }
+  try {
+    const stat = fs.statSync(filePath);
+    dbCache = {
+      filePath,
+      mtimeMs: stat.mtimeMs,
+      size: stat.size,
+      data: cloneDb(db),
+    };
+  } catch {
+    dbCache = null;
+  }
 }
 
 export function updateDb<T>(fn: (db: LocalDbSchema) => T): T {

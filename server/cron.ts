@@ -33,3 +33,10 @@ export function startDueCallsCron(): void {
 
   console.log('[yaadse] IST due-calls cron started (* * * * * Asia/Kolkata)');
 }
+
+export function stopDueCallsCron(): void {
+  if (activeTask) {
+    activeTask.stop();
+    activeTask = null;
+  }
+}

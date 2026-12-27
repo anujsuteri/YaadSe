@@ -2,6 +2,10 @@
 
 import crypto from 'node:crypto';
 import { readDb, updateDb } from './store.ts';
+import { getValidatedVapidKeys, validatePushEndpointUrl } from './security.ts';
+
+const PUSH_TIMEOUT_MS = 10_000;
+const PUSH_BATCH_CONCURRENCY = 20;
 
 export interface PushNotificationPayload {
   title: string;
@@ -121,19 +125,24 @@ export async function dispatchLocalPushAlerts(params: {
   elderId: string | null;
   payload: PushNotificationPayload;
 }): Promise<{ sent: number; failed: number; deactivated: number; skipped?: string }> {
-  const publicKey = process.env.VAPID_PUBLIC_KEY?.trim() || '';
-  const privateKey = process.env.VAPID_PRIVATE_KEY?.trim() || '';
+  const vapid = getValidatedVapidKeys();
   const subject = process.env.VAPID_SUBJECT?.trim() || 'mailto:alerts@yaadse.local';
 
-  if (!publicKey || !privateKey) {
+  if (!vapid.configured || !vapid.publicKey || !vapid.privateKey) {
+    const reason =
+      vapid.publicKeyMalformed || vapid.privateKeyMalformed
+        ? 'VAPID keys are misconfigured. Store VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY as separate valid base64url secrets and rotate the pair.'
+        : 'Add VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY in Secrets or server/.env to enable Web Push.';
     return {
       sent: 0,
       failed: 0,
       deactivated: 0,
-      skipped: 'Add VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY in Secrets or server/.env to enable Web Push.',
+      skipped: reason,
     };
   }
 
+  const publicKey = vapid.publicKey;
+  const privateKey = vapid.privateKey;
   const db = readDb();
   const subs = db.push_subscriptions.filter(
     (s) => s.is_active && (!params.elderId || !s.elder_id || s.elder_id === params.elderId)
@@ -151,60 +160,92 @@ export async function dispatchLocalPushAlerts(params: {
   let sent = 0;
   let failed = 0;
   let deactivated = 0;
+  const statusUpdates: Array<{ id: string; deactivate: boolean; error: string | null }> = [];
 
-  for (const sub of subs) {
-    try {
-      const origin = new URL(sub.endpoint).origin;
-      const jwt = buildVapidJwt({
-        audience: origin,
-        subject,
-        publicKeyB64u: publicKey,
-        privateKeyB64u: privateKey,
-      });
-      const encrypted = encryptWebPushPayload({
-        plaintext: jsonBody,
-        p256dhB64u: sub.p256dh,
-        authB64u: sub.auth,
-      });
+  for (let start = 0; start < subs.length; start += PUSH_BATCH_CONCURRENCY) {
+    const batch = subs.slice(start, start + PUSH_BATCH_CONCURRENCY);
+    await Promise.all(
+      batch.map(async (sub) => {
+        const endpointCheck = validatePushEndpointUrl(sub.endpoint);
+        if (!endpointCheck.ok) {
+          deactivated++;
+          statusUpdates.push({ id: sub.id, deactivate: true, error: endpointCheck.reason });
+          return;
+        }
 
-      const res = await fetch(sub.endpoint, {
-        method: 'POST',
-        headers: {
-          Authorization: `vapid t=${jwt}, k=${publicKey}`,
-          'Content-Encoding': 'aes128gcm',
-          'Content-Type': 'application/octet-stream',
-          TTL: '60',
-          Urgency: params.payload.urgency,
-        },
-        body: new Uint8Array(encrypted),
-      });
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), PUSH_TIMEOUT_MS);
+        try {
+          const origin = endpointCheck.url.origin;
+          const jwt = buildVapidJwt({
+            audience: origin,
+            subject,
+            publicKeyB64u: publicKey,
+            privateKeyB64u: privateKey,
+          });
+          const encrypted = encryptWebPushPayload({
+            plaintext: jsonBody,
+            p256dhB64u: sub.p256dh,
+            authB64u: sub.auth,
+          });
 
-      if (res.status === 404 || res.status === 410) {
-        deactivated++;
-        updateDb((draft) => {
-          const row = draft.push_subscriptions.find((r) => r.id === sub.id);
-          if (row) {
-            row.is_active = false;
-            row.last_error = `Endpoint expired (HTTP ${res.status})`;
+          const res = await fetch(endpointCheck.url.toString(), {
+            method: 'POST',
+            headers: {
+              Authorization: `vapid t=${jwt}, k=${publicKey}`,
+              'Content-Encoding': 'aes128gcm',
+              'Content-Type': 'application/octet-stream',
+              TTL: '60',
+              Urgency: params.payload.urgency,
+            },
+            body: new Uint8Array(encrypted),
+            signal: controller.signal,
+            redirect: 'error',
+          });
+
+          if (res.status === 404 || res.status === 410) {
+            deactivated++;
+            statusUpdates.push({
+              id: sub.id,
+              deactivate: true,
+              error: `Endpoint expired (HTTP ${res.status})`,
+            });
+          } else if (!res.ok) {
+            failed++;
+            statusUpdates.push({
+              id: sub.id,
+              deactivate: false,
+              error: `Push HTTP ${res.status}`,
+            });
+          } else {
+            sent++;
           }
-        });
-      } else if (!res.ok) {
-        failed++;
-        updateDb((draft) => {
-          const row = draft.push_subscriptions.find((r) => r.id === sub.id);
-          if (row) row.last_error = `Push HTTP ${res.status}`;
-        });
-      } else {
-        sent++;
+        } catch (err) {
+          failed++;
+          const msg =
+            err instanceof Error && err.name === 'AbortError'
+              ? 'Push request timed out'
+              : err instanceof Error
+                ? err.message
+                : 'Push delivery failed';
+          statusUpdates.push({ id: sub.id, deactivate: false, error: msg.slice(0, 180) });
+        } finally {
+          clearTimeout(timer);
+        }
+      })
+    );
+  }
+
+  if (statusUpdates.length > 0) {
+    const updateMap = new Map(statusUpdates.map((u) => [u.id, u]));
+    updateDb((draft) => {
+      for (const row of draft.push_subscriptions) {
+        const upd = updateMap.get(row.id);
+        if (!upd) continue;
+        if (upd.deactivate) row.is_active = false;
+        row.last_error = upd.error;
       }
-    } catch (err) {
-      failed++;
-      const msg = err instanceof Error ? err.message : 'Push delivery failed';
-      updateDb((draft) => {
-        const row = draft.push_subscriptions.find((r) => r.id === sub.id);
-        if (row) row.last_error = msg.slice(0, 180);
-      });
-    }
+    });
   }
 
   return { sent, failed, deactivated };
