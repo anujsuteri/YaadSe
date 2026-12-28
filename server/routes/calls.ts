@@ -1,8 +1,14 @@
 import { Router } from 'express';
-import { readDb } from '../store.ts';
+import {
+  getElderById,
+  getPrimaryElder,
+  hasStaleDialingCallsForOwner,
+  listAllActiveCallTimes,
+  listCalls,
+} from '../store.ts';
 import { getDueCallSlotForNow, initiateYaadSeCall, runDueCallsTick } from '../dispatch.ts';
 import { MIN_AGE_FOR_POLL_MS, reconcileStaleDialingCalls } from '../reconcile.ts';
-import { loadSamvaadConfig } from '../sarvam/config.ts';
+import { loadSamvaadConfig, refreshSamvaadScopeCache } from '../sarvam/config.ts';
 import { samvaadAppsJson } from '../sarvam/client.ts';
 import { listSamvaadInteractions } from '../sarvam/samvaad.ts';
 import { summarizeTranscriptWithSarvam105B } from '../sarvam/sarvam105b.ts';
@@ -12,6 +18,8 @@ import {
   computeProblemRecurrence,
   semanticSearchCalls,
 } from '../sarvam/vectorStore.ts';
+import { handleRouteDbError, isDatabaseConfigured } from '../supabase.ts';
+import { requireAdmin, requireAuth, type AuthenticatedRequest } from '../auth.ts';
 
 function redactSensitive(obj: unknown): unknown {
   if (!obj || typeof obj !== 'object') return obj;
@@ -29,47 +37,77 @@ function redactSensitive(obj: unknown): unknown {
 
 export function createCallsRouter(): Router {
   const router = Router();
+  router.use(requireAuth);
 
-  router.get('/calls', async (req, res) => {
-    const syncRequested = req.query.sync === 'true';
-    const preDb = readDb();
-    const nowMs = Date.now();
-    const hasStaleDialing = preDb.calls.some((c) => {
-      if (c.call_status !== 'dialing' && c.call_status !== 'connected') return false;
-      const refMs = Date.parse(c.called_at || c.updated_at || c.created_at);
-      return !Number.isFinite(refMs) || nowMs - refMs >= MIN_AGE_FOR_POLL_MS;
-    });
+  router.get('/calls', async (req: AuthenticatedRequest, res) => {
+    try {
+      const ownerId = req.authUser!.id;
+      const syncRequested = req.query.sync === 'true';
+      const cutoffIso = new Date(Date.now() - MIN_AGE_FOR_POLL_MS).toISOString();
+      const hasStaleDialing = await hasStaleDialingCallsForOwner(ownerId, cutoffIso);
 
-    if (syncRequested && hasStaleDialing) {
-      await reconcileStaleDialingCalls({ force: true }).catch(() => undefined);
-    } else if (hasStaleDialing) {
-      void reconcileStaleDialingCalls().catch(() => undefined);
+      if (syncRequested && hasStaleDialing) {
+        await reconcileStaleDialingCalls({ force: true }).catch(() => undefined);
+      } else if (hasStaleDialing) {
+        void reconcileStaleDialingCalls().catch(() => undefined);
+      }
+
+      const rawLimit = Number(req.query.limit ?? 100);
+      const rawOffset = Number(req.query.offset ?? 0);
+      const limit = Number.isFinite(rawLimit)
+        ? Math.max(1, Math.min(500, Math.floor(rawLimit)))
+        : 100;
+      const offset = Number.isFinite(rawOffset) ? Math.max(0, Math.floor(rawOffset)) : 0;
+
+      const { calls, total } = await listCalls({ ownerId, limit, offset });
+      res.json({ ok: true, calls, total, limit, offset });
+    } catch (err) {
+      if (handleRouteDbError(res, err)) return;
+      res.status(500).json({ ok: false, error: 'Could not load calls.' });
     }
-
-    const db = readDb();
-    const rawLimit = Number(req.query.limit ?? 100);
-    const rawOffset = Number(req.query.offset ?? 0);
-    const limit = Number.isFinite(rawLimit)
-      ? Math.max(1, Math.min(500, Math.floor(rawLimit)))
-      : 100;
-    const offset = Number.isFinite(rawOffset) ? Math.max(0, Math.floor(rawOffset)) : 0;
-
-    const sorted = [...db.calls].sort((a, b) => b.called_at.localeCompare(a.called_at));
-    const calls = sorted.slice(offset, offset + limit);
-    res.json({ ok: true, calls, total: sorted.length, limit, offset });
   });
 
-  router.post('/calls/reconcile', async (req, res) => {
-    const reconcile = await reconcileStaleDialingCalls({ force: true });
-    const drain = req.body && typeof req.body === 'object' && (req.body as Record<string, unknown>).drain === true;
-    const tick = drain ? await runDueCallsTick() : null;
-    res.json({ ok: true, reconcile, tick });
+  router.post('/calls/reconcile', requireAdmin, async (req, res) => {
+    try {
+      const reconcile = await reconcileStaleDialingCalls({ force: true });
+      const drain =
+        req.body &&
+        typeof req.body === 'object' &&
+        (req.body as Record<string, unknown>).drain === true;
+      const tick = drain ? await runDueCallsTick() : null;
+      res.json({ ok: true, reconcile, tick });
+    } catch (err) {
+      if (handleRouteDbError(res, err)) return;
+      res.status(500).json({ ok: false, error: 'Could not reconcile calls.' });
+    }
   });
 
-  router.get('/calls/diagnostics', async (_req, res) => {
+  router.get('/calls/diagnostics', requireAdmin, async (req: AuthenticatedRequest, res) => {
+    await refreshSamvaadScopeCache();
     const cfg = loadSamvaadConfig();
-    const db = readDb();
     const now = new Date();
+    const dbConfigured = isDatabaseConfigured();
+
+    let activeCallTimes: Array<{
+      id: string;
+      time_hhmm: string;
+      due_now: { doseDate: string; scheduledTimeHHMM: string } | null;
+    }> = [];
+    let databaseError: string | null = null;
+    if (dbConfigured) {
+      try {
+        const times = await listAllActiveCallTimes(req.authUser!.id, 100);
+        activeCallTimes = times.map((ct) => ({
+          id: ct.id,
+          time_hhmm: ct.time_hhmm,
+          due_now: getDueCallSlotForNow(ct, now),
+        }));
+      } catch (err) {
+        databaseError = err instanceof Error ? err.message : 'Database query failed.';
+      }
+    } else {
+      databaseError = 'Online database is not configured.';
+    }
 
     const interactionsRes = await listSamvaadInteractions({ limit: 10, includeTranscript: false });
 
@@ -83,20 +121,16 @@ export function createCallsRouter(): Router {
         apiKey: cfg.config.apiKey,
         timeoutMs: 8000,
       });
-      deployments = depRes.ok ? redactSensitive(depRes.data) : { error: depRes.error, status: depRes.status };
+      deployments = depRes.ok
+        ? redactSensitive(depRes.data)
+        : { error: depRes.error, status: depRes.status };
     }
-
-    const activeCallTimes = db.call_times
-      .filter((ct) => ct.is_active)
-      .map((ct) => ({
-        id: ct.id,
-        time_hhmm: ct.time_hhmm,
-        due_now: getDueCallSlotForNow(ct, now),
-      }));
 
     res.json({
       ok: true,
       serverUtc: now.toISOString(),
+      databaseConfigured: dbConfigured,
+      ...(databaseError ? { databaseError } : {}),
       configOk: cfg.ok,
       configSummary: cfg.ok
         ? {
@@ -115,13 +149,17 @@ export function createCallsRouter(): Router {
         : cfg.reason,
       activeCallTimes,
       interactions: interactionsRes.ok
-        ? { ok: true, count: interactionsRes.interactions.length, items: redactSensitive(interactionsRes.interactions) }
+        ? {
+            ok: true,
+            count: interactionsRes.interactions.length,
+            items: redactSensitive(interactionsRes.interactions),
+          }
         : interactionsRes,
       deployments,
     });
   });
 
-  // Sarvam Token Factory (EmbeddingGemma 2) semantic search over local call history vectors
+  // Semantic search over online call history vectors
   router.post('/calls/search', async (req, res) => {
     const body = (req.body ?? {}) as Record<string, unknown>;
     const query = typeof body.query === 'string' ? body.query.trim() : '';
@@ -133,109 +171,114 @@ export function createCallsRouter(): Router {
       return;
     }
 
-    const db = readDb();
-    const sortedCalls = [...db.calls]
-      .sort((a, b) => b.called_at.localeCompare(a.called_at))
-      .slice(0, 200);
-
-    const result = await semanticSearchCalls({
-      query,
-      calls: sortedCalls,
-    });
-
-    if (!result.ok) {
-      res.status(result.status).json(result);
-      return;
-    }
-
-    res.json({
-      ok: true,
-      model: result.model,
-      vector_count: result.vectorCount,
-      query,
-      matches: result.matches,
-    });
-  });
-
-  router.get('/calls/recurrence', async (_req, res) => {
-    const db = readDb();
-    const sortedCalls = [...db.calls]
-      .sort((a, b) => b.called_at.localeCompare(a.called_at))
-      .slice(0, 200);
-
-    const result = await computeProblemRecurrence({
-      calls: sortedCalls,
-    });
-
-    if (!result.ok) {
-      res.status(result.status).json(result);
-      return;
-    }
-
-    res.json({
-      ok: true,
-      model: result.model,
-      vector_count: result.vectorCount,
-      recurrence_by_call_id: result.recurrenceByCallId,
-    });
-  });
-
-  router.post('/calls/start', async (req, res) => {
-    const body = (req.body ?? {}) as Record<string, unknown>;
-    const db = readDb();
-    const requestedElderId = typeof body.elder_id === 'string' ? body.elder_id.trim() : '';
-    const elder = requestedElderId
-      ? db.elders.find((e) => e.id === requestedElderId)
-      : db.elders[0];
-
-    if (!elder) {
-      res.status(404).json({
-        ok: false,
-        status: 'failed',
-        reason: 'Elder profile not found. Save Elder settings first.',
+    try {
+      const { calls } = await listCalls({
+        ownerId: (req as AuthenticatedRequest).authUser!.id,
+        limit: 200,
       });
-      return;
+      const result = await semanticSearchCalls({ query, calls });
+
+      if (!result.ok) {
+        res.status(result.status).json(result);
+        return;
+      }
+
+      res.json({
+        ok: true,
+        model: result.model,
+        vector_count: result.vectorCount,
+        query,
+        matches: result.matches,
+      });
+    } catch (err) {
+      if (handleRouteDbError(res, err)) return;
+      res.status(500).json({ ok: false, error: 'Semantic call search failed.' });
     }
+  });
 
-    const medicineName =
-      typeof body.medicine_name === 'string' && body.medicine_name.trim()
-        ? body.medicine_name.trim().slice(0, 120)
-        : 'Scheduled medicine';
-    const medicineNote =
-      typeof body.medicine_note === 'string' ? body.medicine_note.trim().slice(0, 200) : '';
-    const overrideChildName =
-      typeof body.child_name === 'string' && body.child_name.trim()
-        ? body.child_name.trim().slice(0, 80)
-        : null;
-    const overrideLastProblem =
-      typeof body.last_problem === 'string' ? body.last_problem.trim().slice(0, 240) : null;
-    const overrideLanguage =
-      typeof body.preferred_language === 'string' && body.preferred_language.trim()
-        ? body.preferred_language.trim().slice(0, 40)
-        : elder.preferred_language;
+  router.get('/calls/recurrence', async (req: AuthenticatedRequest, res) => {
+    try {
+      const { calls } = await listCalls({ ownerId: req.authUser!.id, limit: 200 });
+      const result = await computeProblemRecurrence({ calls });
 
-    const outcome = await initiateYaadSeCall({
-      elder: { ...elder, preferred_language: overrideLanguage },
-      medicineId: typeof body.medicine_id === 'string' ? body.medicine_id : null,
-      callTimeId: typeof body.call_time_id === 'string' ? body.call_time_id : null,
-      medicineName,
-      medicineNote,
-      overrideChildName,
-      overrideLastProblem,
-      isTestData: body.is_test_data === true,
-    });
+      if (!result.ok) {
+        res.status(result.status).json(result);
+        return;
+      }
 
-    const httpStatus = outcome.ok
-      ? 200
-      : outcome.status === 'skipped_no_consent' ||
-          outcome.status === 'skipped_paused' ||
-          outcome.status === 'skipped_test_guard'
-        ? 403
-        : outcome.status === 'config_missing'
-          ? 503
-          : 502;
+      res.json({
+        ok: true,
+        model: result.model,
+        vector_count: result.vectorCount,
+        recurrence_by_call_id: result.recurrenceByCallId,
+      });
+    } catch (err) {
+      if (handleRouteDbError(res, err)) return;
+      res.status(500).json({ ok: false, error: 'Could not compute problem recurrence.' });
+    }
+  });
 
-    res.status(httpStatus).json(outcome);
+  router.post('/calls/start', async (req: AuthenticatedRequest, res) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    try {
+      const ownerId = req.authUser!.id;
+      const requestedElderId = typeof body.elder_id === 'string' ? body.elder_id.trim() : '';
+      const elder = requestedElderId
+        ? await getElderById(requestedElderId, ownerId)
+        : await getPrimaryElder(ownerId);
+
+      if (!elder) {
+        res.status(404).json({
+          ok: false,
+          status: 'failed',
+          reason: 'Elder profile not found. Save Elder settings first.',
+        });
+        return;
+      }
+
+      const medicineName =
+        typeof body.medicine_name === 'string' && body.medicine_name.trim()
+          ? body.medicine_name.trim().slice(0, 120)
+          : 'Scheduled medicine';
+      const medicineNote =
+        typeof body.medicine_note === 'string' ? body.medicine_note.trim().slice(0, 200) : '';
+      const overrideChildName =
+        typeof body.child_name === 'string' && body.child_name.trim()
+          ? body.child_name.trim().slice(0, 80)
+          : null;
+      const overrideLastProblem =
+        typeof body.last_problem === 'string' ? body.last_problem.trim().slice(0, 240) : null;
+      const overrideLanguage =
+        typeof body.preferred_language === 'string' && body.preferred_language.trim()
+          ? body.preferred_language.trim().slice(0, 40)
+          : elder.preferred_language;
+
+      const outcome = await initiateYaadSeCall({
+        elder: { ...elder, preferred_language: overrideLanguage },
+        medicineId: typeof body.medicine_id === 'string' ? body.medicine_id : null,
+        callTimeId: typeof body.call_time_id === 'string' ? body.call_time_id : null,
+        medicineName,
+        medicineNote,
+        overrideChildName,
+        overrideLastProblem,
+        isTestData: body.is_test_data === true,
+      });
+
+      const httpStatus = outcome.ok
+        ? 200
+        : outcome.status === 'skipped_no_consent' ||
+            outcome.status === 'skipped_paused' ||
+            outcome.status === 'skipped_test_guard'
+          ? 403
+          : outcome.status === 'config_missing'
+            ? 503
+            : 502;
+
+      res.status(httpStatus).json(outcome);
+    } catch (err) {
+      if (handleRouteDbError(res, err)) return;
+      res.status(500).json({ ok: false, status: 'failed', reason: 'Could not start call.' });
+    }
   });
 
   router.post('/calls/summarize', async (req, res) => {

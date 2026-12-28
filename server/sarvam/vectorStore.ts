@@ -1,11 +1,14 @@
-// Local persistent vector store for YaadSe call history & problem recurrence.
-// Stores 768-dimension EmbeddingGemma 2 vectors in a local JSON file alongside yaadse-db.json
-// using atomic temp-file writes, deduplicated by content hash so vectors are computed once.
+// Online persistent vector store for YaadSe call history & problem recurrence.
+// Stores 768-dimension EmbeddingGemma 2 vectors in PostgreSQL (`call_vectors`),
+// deduplicated by SHA-256 content hash so embeddings are computed once.
 
-import crypto from 'node:crypto';
-import fs from 'node:fs';
-import path from 'node:path';
-import { getDbFilePath, type CallRecord } from '../store.ts';
+import {
+  DEFAULT_OWNER_ID,
+  listCallVectorsByIds,
+  upsertCallVectors,
+  type CallRecord,
+  type CallVectorRecord,
+} from '../store.ts';
 import {
   cosineSimilarity,
   createEmbeddings,
@@ -16,14 +19,7 @@ import {
   hashEmbeddingText,
 } from './embeddings.ts';
 
-// Empirically calibrated on live Sarvam EmbeddingGemma 2 scores across Hindi & English calls:
-// - Cross-lingual semantic matches (e.g. "knee pain walking" <-> "बाएं घुटने में दर्द", "चक्कर आना" <-> "dizzy")
-//   score ~0.73 - 0.86, while unrelated call summaries score <= 0.70.
 export const SEARCH_MIN_SIMILARITY = 0.72;
-
-// - Symmetric "task: sentence similarity | query:" compares short problem statements.
-//   Genuine same-problem pairs (EN<->EN & EN<->HI) score ~0.875 - 0.91+,
-//   while distinct problems (dizziness vs acidity/knee) score <= 0.845.
 export const PROBLEM_RECURRENCE_THRESHOLD = 0.87;
 
 const EMBED_BATCH_SIZE = 24;
@@ -40,114 +36,22 @@ export interface StoredCallVector {
   updated_at: string;
 }
 
-export interface VectorStoreSchema {
-  version: 1;
+export interface VectorStoreSnapshot {
   model: string;
   vectors: Record<string, StoredCallVector>;
 }
 
-export function getVectorsFilePath(): string {
-  const dbPath = getDbFilePath();
-  if (/\.json$/i.test(dbPath)) {
-    return dbPath.replace(/\.json$/i, '.vectors.json');
-  }
-  return `${dbPath}.vectors.json`;
-}
+export type VectorRepository = {
+  loadByIds: (callIds: string[]) => Promise<Map<string, CallVectorRecord>>;
+  saveBatch: (rows: CallVectorRecord[]) => Promise<void>;
+};
 
-function emptyVectorStore(model = DEFAULT_EMBEDDINGS_MODEL): VectorStoreSchema {
-  return {
-    version: 1,
-    model,
-    vectors: {},
-  };
-}
-
-let vectorCache: {
-  filePath: string;
-  mtimeMs: number;
-  size: number;
-  data: VectorStoreSchema;
-} | null = null;
+const defaultVectorRepository: VectorRepository = {
+  loadByIds: listCallVectorsByIds,
+  saveBatch: upsertCallVectors,
+};
 
 let ensureEmbeddingsQueue: Promise<void> = Promise.resolve();
-
-export function readVectorStore(): VectorStoreSchema {
-  const filePath = getVectorsFilePath();
-  let stat: fs.Stats;
-  try {
-    stat = fs.statSync(filePath);
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException)?.code === 'ENOENT') {
-      vectorCache = null;
-      return emptyVectorStore();
-    }
-    return emptyVectorStore();
-  }
-
-  if (
-    vectorCache &&
-    vectorCache.filePath === filePath &&
-    vectorCache.mtimeMs === stat.mtimeMs &&
-    vectorCache.size === stat.size
-  ) {
-    return structuredClone(vectorCache.data);
-  }
-
-  try {
-    const raw = fs.readFileSync(filePath, 'utf8');
-    const parsed = JSON.parse(raw) as Partial<VectorStoreSchema>;
-    const vectors =
-      parsed.vectors && typeof parsed.vectors === 'object' && !Array.isArray(parsed.vectors)
-        ? (parsed.vectors as Record<string, StoredCallVector>)
-        : {};
-    const store: VectorStoreSchema = {
-      version: 1,
-      model: typeof parsed.model === 'string' && parsed.model ? parsed.model : DEFAULT_EMBEDDINGS_MODEL,
-      vectors,
-    };
-    vectorCache = {
-      filePath,
-      mtimeMs: stat.mtimeMs,
-      size: stat.size,
-      data: store,
-    };
-    return structuredClone(store);
-  } catch {
-    return emptyVectorStore();
-  }
-}
-
-export function writeVectorStore(store: VectorStoreSchema): void {
-  const filePath = getVectorsFilePath();
-  const dir = path.dirname(filePath);
-  if (!fs.existsSync(dir)) {
-    fs.mkdirSync(dir, { recursive: true });
-  }
-  const uniqueSuffix = `${process.pid}.${Date.now()}.${crypto.randomBytes(6).toString('hex')}`;
-  const tmpPath = `${filePath}.${uniqueSuffix}.tmp`;
-  try {
-    fs.writeFileSync(tmpPath, JSON.stringify(store), 'utf8');
-    fs.renameSync(tmpPath, filePath);
-  } catch (err) {
-    try {
-      if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath);
-    } catch {
-      // Ignore cleanup failure
-    }
-    throw err;
-  }
-  try {
-    const stat = fs.statSync(filePath);
-    vectorCache = {
-      filePath,
-      mtimeMs: stat.mtimeMs,
-      size: stat.size,
-      data: structuredClone(store),
-    };
-  } catch {
-    vectorCache = null;
-  }
-}
 
 export function buildCallEmbeddingSource(call: CallRecord): {
   title: string | null;
@@ -165,7 +69,10 @@ export function buildCallEmbeddingSource(call: CallRecord): {
   const cleanFood = call.food?.replace(/\s+/g, ' ').trim();
 
   if (cleanSummary) parts.push(cleanSummary);
-  if (cleanProblem && (!cleanSummary || !cleanSummary.toLowerCase().includes(cleanProblem.toLowerCase()))) {
+  if (
+    cleanProblem &&
+    (!cleanSummary || !cleanSummary.toLowerCase().includes(cleanProblem.toLowerCase()))
+  ) {
     parts.push(cleanProblem);
   }
   if (!cleanSummary) {
@@ -179,11 +86,13 @@ export function buildCallEmbeddingSource(call: CallRecord): {
   if (parts.length === 0) {
     const med = call.medicine_name?.trim() || 'medicine';
     parts.push(`${med} check-in: ${call.medicine_taken}, call ${call.call_status}`);
-  } else if (call.medicine_name?.trim() && !parts.join(' ').toLowerCase().includes(call.medicine_name.trim().toLowerCase())) {
+  } else if (
+    call.medicine_name?.trim() &&
+    !parts.join(' ').toLowerCase().includes(call.medicine_name.trim().toLowerCase())
+  ) {
     parts.push(`(${call.medicine_name.trim()})`);
   }
 
-  // Keep EmbeddingGemma 2 title as "none" so brand drug names don't drown out cross-lingual symptom search
   const title: string | null = null;
   const docText = parts.join(' ');
   const docInput = formatSearchDocumentInput(docText, title);
@@ -208,19 +117,23 @@ export type EmbedInputsFn = typeof createEmbeddings;
 
 export async function ensureCallEmbeddings(
   calls: CallRecord[],
-  embedFn: EmbedInputsFn = createEmbeddings
-): Promise<{
-  ok: true;
-  store: VectorStoreSchema;
-  embeddedCount: number;
-  cachedCount: number;
-} | {
-  ok: false;
-  status: number;
-  isNotFound: boolean;
-  error: string;
-  store: VectorStoreSchema;
-}> {
+  embedFn: EmbedInputsFn = createEmbeddings,
+  repo: VectorRepository = defaultVectorRepository
+): Promise<
+  | {
+      ok: true;
+      store: VectorStoreSnapshot;
+      embeddedCount: number;
+      cachedCount: number;
+    }
+  | {
+      ok: false;
+      status: number;
+      isNotFound: boolean;
+      error: string;
+      store: VectorStoreSnapshot;
+    }
+> {
   let release!: () => void;
   const gate = new Promise<void>((resolve) => {
     release = resolve;
@@ -230,7 +143,7 @@ export async function ensureCallEmbeddings(
   await previous;
 
   try {
-    return await ensureCallEmbeddingsUnlocked(calls, embedFn);
+    return await ensureCallEmbeddingsUnlocked(calls, embedFn, repo);
   } finally {
     release();
   }
@@ -238,23 +151,45 @@ export async function ensureCallEmbeddings(
 
 async function ensureCallEmbeddingsUnlocked(
   calls: CallRecord[],
-  embedFn: EmbedInputsFn = createEmbeddings
-): Promise<{
-  ok: true;
-  store: VectorStoreSchema;
-  embeddedCount: number;
-  cachedCount: number;
-} | {
-  ok: false;
-  status: number;
-  isNotFound: boolean;
-  error: string;
-  store: VectorStoreSchema;
-}> {
-  const store = readVectorStore();
+  embedFn: EmbedInputsFn,
+  repo: VectorRepository
+): Promise<
+  | {
+      ok: true;
+      store: VectorStoreSnapshot;
+      embeddedCount: number;
+      cachedCount: number;
+    }
+  | {
+      ok: false;
+      status: number;
+      isNotFound: boolean;
+      error: string;
+      store: VectorStoreSnapshot;
+    }
+> {
+  const existingMap = await repo.loadByIds(calls.map((c) => c.id));
+  const store: VectorStoreSnapshot = {
+    model: DEFAULT_EMBEDDINGS_MODEL,
+    vectors: {},
+  };
+  for (const [id, row] of existingMap) {
+    store.vectors[id] = {
+      call_id: row.call_id,
+      elder_id: row.elder_id,
+      model: row.model,
+      doc_hash: row.doc_hash,
+      doc_vector: row.doc_vector,
+      problem_text: row.problem_text,
+      problem_hash: row.problem_hash,
+      problem_vector: row.problem_vector,
+      updated_at: row.updated_at,
+    };
+  }
+
   let cachedCount = 0;
   let embeddedCount = 0;
-  let mutated = false;
+  const dirtyRows = new Map<string, CallVectorRecord>();
 
   interface PendingJob {
     call: CallRecord;
@@ -291,14 +226,15 @@ async function ensureCallEmbeddingsUnlocked(
     }
 
     if (hasDoc && !hasProblem && source.problemHash === null && existing) {
-      store.vectors[call.id] = {
+      const updated: StoredCallVector = {
         ...existing,
         problem_text: null,
         problem_hash: null,
         problem_vector: null,
         updated_at: new Date().toISOString(),
       };
-      mutated = true;
+      store.vectors[call.id] = updated;
+      dirtyRows.set(call.id, { ...updated, owner_id: call.owner_id || DEFAULT_OWNER_ID });
       cachedCount++;
       continue;
     }
@@ -311,23 +247,13 @@ async function ensureCallEmbeddingsUnlocked(
     });
   }
 
-  // Prune vectors for deleted calls so local file stays clean
-  const validCallIds = new Set(calls.map((c) => c.id));
-  for (const storedId of Object.keys(store.vectors)) {
-    if (!validCallIds.has(storedId)) {
-      delete store.vectors[storedId];
-      mutated = true;
-    }
-  }
-
   if (pending.length === 0) {
-    if (mutated) {
-      writeVectorStore(store);
+    if (dirtyRows.size > 0) {
+      await repo.saveBatch(Array.from(dirtyRows.values()));
     }
     return { ok: true, store, embeddedCount: 0, cachedCount };
   }
 
-  // Flatten pending texts into batches for POST /v2/embeddings
   const batchItems: Array<{
     jobIndex: number;
     kind: 'doc' | 'problem';
@@ -350,9 +276,8 @@ async function ensureCallEmbeddingsUnlocked(
     });
 
     if (!embedRes.ok) {
-      // Persist any batches that succeeded earlier before returning the error
-      if (embeddedCount > 0) {
-        writeVectorStore(store);
+      if (dirtyRows.size > 0) {
+        await repo.saveBatch(Array.from(dirtyRows.values()));
       }
       return {
         ok: false,
@@ -364,6 +289,8 @@ async function ensureCallEmbeddingsUnlocked(
     }
 
     const nowIso = new Date().toISOString();
+    store.model = embedRes.model;
+
     chunk.forEach((item, idx) => {
       const job = pending[item.jobIndex];
       const existing = store.vectors[job.call.id];
@@ -397,11 +324,15 @@ async function ensureCallEmbeddingsUnlocked(
       }
 
       store.vectors[job.call.id] = next;
+      dirtyRows.set(job.call.id, { ...next, owner_id: job.call.owner_id || DEFAULT_OWNER_ID });
     });
     embeddedCount += chunk.length;
   }
 
-  writeVectorStore(store);
+  if (dirtyRows.size > 0) {
+    await repo.saveBatch(Array.from(dirtyRows.values()));
+  }
+
   return { ok: true, store, embeddedCount, cachedCount };
 }
 
@@ -416,6 +347,7 @@ export async function semanticSearchCalls(params: {
   minSimilarity?: number;
   limit?: number;
   embedFn?: EmbedInputsFn;
+  repo?: VectorRepository;
 }): Promise<
   | {
       ok: true;
@@ -450,7 +382,7 @@ export async function semanticSearchCalls(params: {
   }
 
   const embedFn = params.embedFn ?? createEmbeddings;
-  const ensured = await ensureCallEmbeddings(params.calls, embedFn);
+  const ensured = await ensureCallEmbeddings(params.calls, embedFn, params.repo);
   if (!ensured.ok) {
     return {
       ok: false,
@@ -509,6 +441,7 @@ export async function computeProblemRecurrence(params: {
   calls: CallRecord[];
   threshold?: number;
   embedFn?: EmbedInputsFn;
+  repo?: VectorRepository;
 }): Promise<
   | {
       ok: true;
@@ -525,16 +458,19 @@ export async function computeProblemRecurrence(params: {
 > {
   const callsWithProblems = params.calls.filter((c) => Boolean(c.problem?.trim()));
   if (callsWithProblems.length === 0) {
-    const currentStore = readVectorStore();
     return {
       ok: true,
       model: DEFAULT_EMBEDDINGS_MODEL,
-      vectorCount: Object.keys(currentStore.vectors).length,
+      vectorCount: 0,
       recurrenceByCallId: {},
     };
   }
 
-  const ensured = await ensureCallEmbeddings(params.calls, params.embedFn ?? createEmbeddings);
+  const ensured = await ensureCallEmbeddings(
+    params.calls,
+    params.embedFn ?? createEmbeddings,
+    params.repo
+  );
   if (!ensured.ok) {
     return {
       ok: false,

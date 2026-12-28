@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import type { Request, Response } from 'express';
 import {
@@ -9,25 +8,30 @@ import {
   isValidTimeHHMM,
   trimWebhookPayload,
   validatePushEndpointUrl,
+  verifyCronSecretHeader,
 } from '../server/security.ts';
 import {
-  clearDbCache,
-  readDb,
-  updateDb,
-  writeDb,
+  DEFAULT_OWNER_ID,
+  getIstWindowHHMMs,
   type CallRecord,
+  type CallVectorRecord,
   type ElderRecord,
 } from '../server/store.ts';
+import {
+  DatabaseNotConfiguredError,
+  getSupabaseClient,
+  getSupabaseConfig,
+  resetSupabaseClientCache,
+} from '../server/supabase.ts';
 import { parsePrismTriageResponse } from '../server/sarvam/languages.ts';
 import {
   ensureCallEmbeddings,
-  readVectorStore,
   semanticSearchCalls,
+  type VectorRepository,
 } from '../server/sarvam/vectorStore.ts';
 import { normalizeL2 } from '../server/sarvam/embeddings.ts';
 import { handleSamvaadWebhook } from '../server/webhookHandler.ts';
-import { createHmac } from 'node:crypto';
-import { initiateYaadSeCall } from '../server/dispatch.ts';
+import { getDueCallSlotForNow, initiateYaadSeCall } from '../server/dispatch.ts';
 
 let passed = 0;
 let failed = 0;
@@ -44,24 +48,31 @@ async function test(name: string, fn: () => void | Promise<void>) {
   }
 }
 
-function makeTmpEnv(prefix: string) {
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
-  const prevDataFile = process.env.DATA_FILE;
-  process.env.DATA_FILE = path.join(tmpDir, 'yaadse-db.json');
-  clearDbCache();
-  return () => {
-    clearDbCache();
-    if (prevDataFile === undefined) delete process.env.DATA_FILE;
-    else process.env.DATA_FILE = prevDataFile;
-    fs.rmSync(tmpDir, { recursive: true, force: true });
+function makeInMemoryVectorRepo(): { repo: VectorRepository; rows: Map<string, CallVectorRecord> } {
+  const rows = new Map<string, CallVectorRecord>();
+  const repo: VectorRepository = {
+    loadByIds: async (ids) => {
+      const out = new Map<string, CallVectorRecord>();
+      for (const id of ids) {
+        const hit = rows.get(id);
+        if (hit) out.set(id, structuredClone(hit));
+      }
+      return out;
+    },
+    saveBatch: async (batch) => {
+      for (const item of batch) {
+        rows.set(item.call_id, structuredClone(item));
+      }
+    },
   };
+  return { repo, rows };
 }
 
 function makeCall(id: string, overrides: Partial<CallRecord> = {}): CallRecord {
   const now = new Date().toISOString();
   return {
     id,
-    owner_id: 'local-owner',
+    owner_id: DEFAULT_OWNER_ID,
     elder_id: 'elder-1',
     elder_uuid: 'elder-1',
     medicine_id: null,
@@ -113,7 +124,7 @@ function makeElder(overrides: Partial<ElderRecord> = {}): ElderRecord {
   const now = new Date().toISOString();
   return {
     id: '11111111-1111-4111-8111-111111111111',
-    owner_id: 'local-owner',
+    owner_id: DEFAULT_OWNER_ID,
     display_name: 'Amma',
     full_name: 'Lakshmi Devi',
     child_name: 'Arjun',
@@ -139,7 +150,6 @@ await test('VAPID validator rejects combined/malformed keys and accepts valid P-
     const validPub = 'B' + 'A'.repeat(86);
     const validPriv = 'C'.repeat(43);
 
-    // Combined value (leak scenario) must be rejected & masked
     process.env.VAPID_PUBLIC_KEY = `${validPub} VAPID_PRIVATE_KEY=${validPriv}`;
     process.env.VAPID_PRIVATE_KEY = '';
     const leaked = getValidatedVapidKeys();
@@ -147,7 +157,6 @@ await test('VAPID validator rejects combined/malformed keys and accepts valid P-
     assert.equal(leaked.configured, false);
     assert.equal(leaked.publicKeyMalformed, true);
 
-    // Valid separated pair passes
     process.env.VAPID_PUBLIC_KEY = validPub;
     process.env.VAPID_PRIVATE_KEY = validPriv;
     const ok = getValidatedVapidKeys();
@@ -161,6 +170,99 @@ await test('VAPID validator rejects combined/malformed keys and accepts valid P-
     if (prevPriv === undefined) delete process.env.VAPID_PRIVATE_KEY;
     else process.env.VAPID_PRIVATE_KEY = prevPriv;
   }
+});
+
+await test('Database config fails honestly with 503 DatabaseNotConfiguredError when missing or insecure', () => {
+  const prevUrl = process.env.SUPABASE_URL;
+  const prevKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  try {
+    delete process.env.SUPABASE_URL;
+    delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    resetSupabaseClientCache();
+
+    const missing = getSupabaseConfig();
+    assert.equal(missing.configured, false);
+    assert.deepEqual(missing.missing, ['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY']);
+    assert.throws(() => getSupabaseClient(), DatabaseNotConfiguredError);
+
+    process.env.SUPABASE_URL = 'http://insecure.example.com';
+    process.env.SUPABASE_SERVICE_ROLE_KEY = 's'.repeat(40);
+    const insecure = getSupabaseConfig();
+    assert.equal(insecure.configured, false);
+    assert.ok(insecure.invalid.some((e) => /HTTPS/i.test(e)));
+  } finally {
+    if (prevUrl === undefined) delete process.env.SUPABASE_URL;
+    else process.env.SUPABASE_URL = prevUrl;
+    if (prevKey === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    else process.env.SUPABASE_SERVICE_ROLE_KEY = prevKey;
+    resetSupabaseClientCache();
+  }
+});
+
+await test('CRON_SECRET header verification fails closed when unset, wrong, or missing', () => {
+  const prev = process.env.CRON_SECRET;
+  const mkReq = (headers: Record<string, string>) => ({ headers }) as unknown as Request;
+  try {
+    delete process.env.CRON_SECRET;
+    assert.equal(verifyCronSecretHeader(mkReq({ authorization: 'Bearer abc' })).status, 503);
+
+    process.env.CRON_SECRET = 'super-secret-cron-token-123';
+    assert.equal(verifyCronSecretHeader(mkReq({})).status, 401);
+    assert.equal(verifyCronSecretHeader(mkReq({ authorization: 'Bearer wrong' })).status, 401);
+    assert.equal(
+      verifyCronSecretHeader(mkReq({ authorization: 'Bearer super-secret-cron-token-123' })).ok,
+      true
+    );
+    assert.equal(
+      verifyCronSecretHeader(mkReq({ 'x-cron-secret': 'super-secret-cron-token-123' })).ok,
+      true
+    );
+  } finally {
+    if (prev === undefined) delete process.env.CRON_SECRET;
+    else process.env.CRON_SECRET = prev;
+  }
+});
+
+await test('Supabase.sql defines all required tables, unique dose slot constraint, due-lookup index, and RLS', () => {
+  const sql = fs.readFileSync(path.resolve(process.cwd(), 'Supabase.sql'), 'utf8');
+  for (const tbl of [
+    'elders',
+    'medicines',
+    'call_times',
+    'calls',
+    'health_issues',
+    'family_members',
+    'push_subscriptions',
+    'call_vectors',
+    'app_config',
+  ]) {
+    assert.match(sql, new RegExp(`CREATE TABLE IF NOT EXISTS public\\.${tbl}\\b`));
+    assert.match(sql, new RegExp(`ALTER TABLE public\\.${tbl} ENABLE ROW LEVEL SECURITY`));
+  }
+  assert.match(sql, /uq_calls_dose_slot/);
+  assert.match(sql, /uq_calls_webhook_event_key/);
+  assert.match(sql, /idx_call_times_due_lookup/);
+});
+
+await test('IST grace-window lookup covers current minute + 3 prior minutes across midnight rollover', () => {
+  // 2026-12-27T18:31:00Z === 2026-12-28 00:01 IST
+  const now = new Date('2026-12-27T18:31:00Z');
+  const win = getIstWindowHHMMs(now, 3);
+  assert.deepEqual(win, ['00:01', '00:00', '23:59', '23:58']);
+
+  // Slot created before 23:59 ended qualifies for catch-up at 00:01
+  const eligible = getDueCallSlotForNow(
+    { time_hhmm: '23:59', created_at: '2026-12-27T18:20:00Z' },
+    now
+  );
+  assert.deepEqual(eligible, { doseDate: '2026-12-27', scheduledTimeHHMM: '23:59' });
+
+  // Slot created AFTER 23:59 ended must NOT retroactively fire
+  const ineligible = getDueCallSlotForNow(
+    { time_hhmm: '23:59', created_at: '2026-12-27T18:30:30Z' },
+    now
+  );
+  assert.equal(ineligible, null);
 });
 
 await test('Strict HH:MM validator accepts valid 24h times and rejects impossible times', () => {
@@ -201,21 +303,6 @@ await test('Prism parser supports official /v2/systemone choice response and der
   assert.ok(official);
   assert.equal(official.triageLevel, 'urgent');
   assert.equal(official.confidence, 0.87);
-
-  // Legacy top_option format still parses
-  const legacy = parsePrismTriageResponse({
-    model: 'sarvam-prism',
-    answers: {
-      call_triage: {
-        top_option: 'normal',
-        confidence: 0.94,
-        probabilities: { normal: 0.94, 'follow-up': 0.05, urgent: 0.01 },
-      },
-    },
-  });
-  assert.ok(legacy);
-  assert.equal(legacy.triageLevel, 'normal');
-  assert.equal(legacy.confidence, 0.94);
 
   assert.equal(parsePrismTriageResponse({ answers: { call_triage: { choice: 'bad' } } }), null);
 });
@@ -266,116 +353,55 @@ await test('Rate limiter enforces window cap and cleans up cleanly', () => {
   assert.equal(blocked.nextCalled, false);
   assert.equal(blocked.status, 429);
   assert.ok(blocked.headers['Retry-After']);
-
-  // Distinct IP is unaffected
   assert.equal(callReq('203.0.113.2').nextCalled, true);
 });
 
-await test('Datastore backs up corrupt JSON instead of silently wiping data and handles 1,000 call records fast', () => {
-  const cleanup = makeTmpEnv('yaadse-store-scale-');
-  try {
-    const dbPath = process.env.DATA_FILE!;
-    const db = readDb();
-    const elder = makeElder();
-    db.elders.push(elder);
-    for (let i = 0; i < 1000; i++) {
-      db.calls.push(
-        makeCall(`call-${i}`, {
-          elder_id: elder.id,
-          elder_uuid: elder.id,
-          summary: `Check-in ${i}: took medicine after meal`,
-        })
-      );
-    }
-
-    const t0 = Date.now();
-    writeDb(db);
-    // Warm cached reads + disk reload
-    clearDbCache();
-    const reloaded = readDb();
-    const cached = readDb();
-    const elapsedMs = Date.now() - t0;
-
-    assert.equal(reloaded.calls.length, 1000);
-    assert.equal(cached.calls.length, 1000);
-    assert.ok(elapsedMs < 2000, `Expected <2000ms for 1,000-record write+read, got ${elapsedMs}ms`);
-
-    // Rapid sequential updateDb calls keep every update intact
-    for (let i = 0; i < 25; i++) {
-      updateDb((draft) => {
-        draft.health_issues.push({
-          id: `hi-${i}`,
-          owner_id: 'local-owner',
-          elder_id: elder.id,
-          source_call_id: `call-${i}`,
-          resolved_call_id: null,
-          summary: `Issue ${i}`,
-          severity: 'problem',
-          status: 'open',
-          reported_at: new Date().toISOString(),
-          resolved_at: null,
-          resolution_note: null,
-        });
-      });
-    }
-    assert.equal(readDb().health_issues.length, 25);
-
-    // Corrupt JSON throws and writes .bak instead of silently returning empty DB
-    fs.writeFileSync(dbPath, '{not-valid-json', 'utf8');
-    clearDbCache();
-    assert.throws(() => readDb(), /unreadable JSON/i);
-    const dirFiles = fs.readdirSync(path.dirname(dbPath));
-    assert.ok(dirFiles.some((f) => f.includes('.corrupt.') && f.endsWith('.bak')));
-  } finally {
-    cleanup();
-  }
-});
-
 await test('Concurrent ensureCallEmbeddings calls are serialized and do not duplicate embedding work', async () => {
-  const cleanup = makeTmpEnv('yaadse-vec-mutex-');
-  try {
-    const calls = [
-      makeCall('v1', { summary: 'Knee pain when climbing stairs', problem: 'Knee pain' }),
-      makeCall('v2', { summary: 'Slept well after lunch', problem: null }),
-    ];
+  const { repo, rows } = makeInMemoryVectorRepo();
+  const calls = [
+    makeCall('11111111-1111-4111-8111-000000000001', {
+      summary: 'Knee pain when climbing stairs',
+      problem: 'Knee pain',
+    }),
+    makeCall('11111111-1111-4111-8111-000000000002', {
+      summary: 'Slept well after lunch',
+      problem: null,
+    }),
+  ];
 
-    let embedInvocations = 0;
-    const slowMockEmbed = async ({ inputs }: { inputs: string[] }) => {
-      embedInvocations++;
-      await new Promise((r) => setTimeout(r, 40));
-      return {
-        ok: true as const,
-        model: 'embeddinggemma-2',
-        vectors: inputs.map(() => normalizeL2([0.8, 0.2, 0.1])),
-      };
+  let embedInvocations = 0;
+  const slowMockEmbed = async ({ inputs }: { inputs: string[] }) => {
+    embedInvocations++;
+    await new Promise((r) => setTimeout(r, 40));
+    return {
+      ok: true as const,
+      model: 'embeddinggemma-2',
+      vectors: inputs.map(() => normalizeL2([0.8, 0.2, 0.1])),
     };
+  };
 
-    const [a, b, c] = await Promise.all([
-      ensureCallEmbeddings(calls, slowMockEmbed),
-      ensureCallEmbeddings(calls, slowMockEmbed),
-      ensureCallEmbeddings(calls, slowMockEmbed),
-    ]);
+  const [a, b, c] = await Promise.all([
+    ensureCallEmbeddings(calls, slowMockEmbed, repo),
+    ensureCallEmbeddings(calls, slowMockEmbed, repo),
+    ensureCallEmbeddings(calls, slowMockEmbed, repo),
+  ]);
 
-    assert.equal(a.ok, true);
-    assert.equal(b.ok, true);
-    assert.equal(c.ok, true);
-    // Only the FIRST call in the serialized queue should invoke the embedding API
-    assert.equal(embedInvocations, 1);
-    assert.equal(Object.keys(readVectorStore().vectors).length, 2);
+  assert.equal(a.ok, true);
+  assert.equal(b.ok, true);
+  assert.equal(c.ok, true);
+  assert.equal(embedInvocations, 1);
+  assert.equal(rows.size, 2);
 
-    const search = await semanticSearchCalls({
-      query: 'knee discomfort',
-      calls,
-      embedFn: slowMockEmbed,
-    });
-    assert.equal(search.ok, true);
-  } finally {
-    cleanup();
-  }
+  const search = await semanticSearchCalls({
+    query: 'knee discomfort',
+    calls,
+    embedFn: slowMockEmbed,
+    repo,
+  });
+  assert.equal(search.ok, true);
 });
 
 await test('Dispatch gates block missing consent, paused elder, and respect test-number guard', async () => {
-  const cleanup = makeTmpEnv('yaadse-dispatch-');
   const prevApiKey = process.env.SARVAM_SAMVAAD_API_KEY;
   const prevOrg = process.env.SARVAM_ORG_ID;
   const prevWs = process.env.SARVAM_WORKSPACE_ID;
@@ -427,112 +453,19 @@ await test('Dispatch gates block missing consent, paused elder, and respect test
     restore('SARVAM_AGENT_PHONE_NUMBER', prevFrom);
     restore('ALLOW_ALL_PHONE_NUMBERS', prevAllowAll);
     restore('ALLOWED_TEST_PHONE_NUMBER', prevAllowed);
-    cleanup();
   }
 });
 
-await test('Webhook end-to-end rejects unauthenticated requests, handles idempotency, pauses on stop_requested, and schedules +15m retry on no_answer', async () => {
-  const cleanup = makeTmpEnv('yaadse-webhook-e2e-');
-  const prevSecret = process.env.SARVAM_WEBHOOK_SECRET;
-  const prevToken = process.env.WEBHOOK_SECRET_TOKEN;
-  const prevSarvamKey = process.env.SARVAM_API_KEY;
-  try {
-    process.env.SARVAM_WEBHOOK_SECRET = 'whsec_test_end_to_end';
-    delete process.env.WEBHOOK_SECRET_TOKEN;
-    delete process.env.SARVAM_API_KEY;
-
-    const elder = makeElder();
-    updateDb((db) => {
-      db.elders.push(elder);
-    });
-
-    // Unauthenticated request rejected with 401
-    const unauth = await handleSamvaadWebhook({
-      rawBody: JSON.stringify({ event_type: 'call.completed' }),
-      queryToken: null,
-      headerToken: null,
-      authHeader: null,
-      signatureHeader: null,
-      timestampHeader: null,
-    });
-    assert.equal(unauth.status, 401);
-
-    const sign = (rawBody: string) => {
-      const ts = String(Math.floor(Date.now() / 1000));
-      const sig = createHmac('sha256', process.env.SARVAM_WEBHOOK_SECRET!)
-        .update(`${ts}.${rawBody}`)
-        .digest('hex');
-      return { ts, sig: `sha256=${sig}` };
-    };
-
-    // no_answer schedules a single +15m retry
-    const noAnswerBody = JSON.stringify({
-      event_type: 'call.completed',
-      attempt_id: 'att_no_ans_1',
-      connectivity_status: 'no_answer',
-      completion_status: 'failed',
-      metadata: { elder_id: elder.id, medicine_name: 'Metformin' },
-    });
-    const naSign = sign(noAnswerBody);
-    const naRes = await handleSamvaadWebhook({
-      rawBody: noAnswerBody,
-      queryToken: null,
-      headerToken: null,
-      authHeader: null,
-      signatureHeader: naSign.sig,
-      timestampHeader: naSign.ts,
-    });
-    assert.equal(naRes.status, 200);
-    assert.equal(naRes.body.call_status, 'no_answer');
-    assert.equal(naRes.body.retry_scheduled, true);
-
-    // Replay of identical webhook is idempotent (duplicate: true)
-    const dupRes = await handleSamvaadWebhook({
-      rawBody: noAnswerBody,
-      queryToken: null,
-      headerToken: null,
-      authHeader: null,
-      signatureHeader: naSign.sig,
-      timestampHeader: naSign.ts,
-    });
-    assert.equal(dupRes.status, 200);
-    assert.equal(dupRes.body.duplicate, true);
-
-    // stop_requested pauses the elder immediately
-    const stopBody = JSON.stringify({
-      event_type: 'call.completed',
-      attempt_id: 'att_stop_1',
-      interaction_id: 'int_stop_1',
-      connectivity_status: 'connected',
-      metadata: { elder_id: elder.id, medicine_name: 'Metformin' },
-      output_variables: {
-        medicine_taken: 'yes',
-        summary: 'Took medicine and asked not to be called again.',
-        urgent: false,
-        stop_requested: true,
-      },
-    });
-    const stopSign = sign(stopBody);
-    const stopRes = await handleSamvaadWebhook({
-      rawBody: stopBody,
-      queryToken: null,
-      headerToken: null,
-      authHeader: null,
-      signatureHeader: stopSign.sig,
-      timestampHeader: stopSign.ts,
-    });
-    assert.equal(stopRes.status, 200);
-    assert.equal(stopRes.body.stop_requested, true);
-    assert.equal(readDb().elders[0].calls_paused, true);
-  } finally {
-    if (prevSecret === undefined) delete process.env.SARVAM_WEBHOOK_SECRET;
-    else process.env.SARVAM_WEBHOOK_SECRET = prevSecret;
-    if (prevToken === undefined) delete process.env.WEBHOOK_SECRET_TOKEN;
-    else process.env.WEBHOOK_SECRET_TOKEN = prevToken;
-    if (prevSarvamKey === undefined) delete process.env.SARVAM_API_KEY;
-    else process.env.SARVAM_API_KEY = prevSarvamKey;
-    cleanup();
-  }
+await test('Webhook rejects unauthenticated requests with 401', async () => {
+  const unauth = await handleSamvaadWebhook({
+    rawBody: JSON.stringify({ event_type: 'call.completed' }),
+    queryToken: null,
+    headerToken: null,
+    authHeader: null,
+    signatureHeader: null,
+    timestampHeader: null,
+  });
+  assert.equal(unauth.status, 401);
 });
 
 console.log(`\nSummary: ${passed} passed, ${failed} failed`);

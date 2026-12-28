@@ -7,6 +7,7 @@ import { NAV_ITEMS } from '../data/content';
 import { YaadSeLogo } from './YaadSeLogo';
 import { PWAInstallButton } from './PWAInstallButton';
 import { YAADSE_EASE } from './Reveal';
+import { useAuth } from '@/context/AuthContext';
 
 interface NavbarProps {
   onOpenReminder: () => void;
@@ -15,6 +16,7 @@ interface NavbarProps {
 export function Navbar({ onOpenReminder }: NavbarProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const { pathname } = useLocation();
+  const { isAuthenticated } = useAuth();
   const toggleRef = useRef<HTMLButtonElement>(null);
   const firstLinkRef = useRef<HTMLAnchorElement>(null);
 
@@ -104,6 +106,12 @@ export function Navbar({ onOpenReminder }: NavbarProps) {
 
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <PWAInstallButton variant="header" />
+          <Link
+            to={isAuthenticated ? '/dashboard/profile' : '/login'}
+            className="hidden sm:inline-flex items-center justify-center h-8 px-3 rounded-full text-[12px] font-medium text-[#55524C] hover:text-[#141413] hover:bg-[#E6E3DA]/70 transition-colors whitespace-nowrap shrink-0"
+          >
+            {isAuthenticated ? 'Profile' : 'Sign in'}
+          </Link>
           <motion.button
             type="button"
             whileHover={{ y: -0.5 }}
@@ -196,6 +204,13 @@ export function Navbar({ onOpenReminder }: NavbarProps) {
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ duration: 0.18, delay: NAV_ITEMS.length * 0.03, ease: YAADSE_EASE }}
               >
+                <Link
+                  to={isAuthenticated ? '/dashboard/profile' : '/login'}
+                  onClick={handleClose}
+                  className="min-h-[44px] flex items-center text-[15px] font-medium text-[#141413] border-b border-[#141413]/8 hover:text-[#5E5B54] transition-colors"
+                >
+                  {isAuthenticated ? 'Account & Profile' : 'Sign in'}
+                </Link>
                 <PWAInstallButton variant="menu" />
                 <Link
                   to="/privacy"

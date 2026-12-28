@@ -1,6 +1,6 @@
-// Local Express server for YaadSe (serves both /api/* and the Vite React app on port 3000).
-// - All Sarvam & Samvaad API calls run here using secrets from Secrets / server/.env (never VITE_*).
-// - All records live in gitignored server/data/yaadse-db.json.
+// Express server for YaadSe (serves both /api/* and the Vite React app on port 3000).
+// - All Sarvam & Samvaad API calls run here using secrets from environment Secrets / server/.env (never VITE_*).
+// - All records are stored online in PostgreSQL (Supabase). Zero local data files.
 // - Samvaad webhook verifies WEBHOOK_SECRET_TOKEN and/or SARVAM_WEBHOOK_SECRET on raw body bytes.
 
 import dotenv from 'dotenv';
@@ -12,7 +12,7 @@ dotenv.config({ path: path.resolve(process.cwd(), 'server', '.env') });
 dotenv.config();
 
 import express, { type NextFunction, type Request, type Response } from 'express';
-import { getDbFilePath } from './store.ts';
+import { isDatabaseConfigured } from './supabase.ts';
 import { startDueCallsCron, stopDueCallsCron } from './cron.ts';
 import { createRateLimiter } from './security.ts';
 import { createWebhookRouter } from './routes/webhooks.ts';
@@ -20,6 +20,7 @@ import { createSystemRouter } from './routes/system.ts';
 import { createWorkspaceRouter } from './routes/workspace.ts';
 import { createCallsRouter } from './routes/calls.ts';
 import { createSarvamRouter } from './routes/sarvam.ts';
+import { createAuthRouter } from './routes/auth.ts';
 
 const PORT = Number(process.env.PORT || 3000);
 const IS_PROD = process.env.NODE_ENV === 'production';
@@ -36,6 +37,10 @@ app.use((req, res, next) => {
   if (
     req.path === '/dashboard' ||
     req.path.startsWith('/dashboard/') ||
+    req.path === '/login' ||
+    req.path === '/signup' ||
+    req.path === '/forgot-password' ||
+    req.path === '/reset-password' ||
     req.path.startsWith('/api/')
   ) {
     res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
@@ -68,6 +73,15 @@ const pushTestLimiter = createRateLimiter({
   max: 10,
   message: 'Too many test notifications sent. Please wait a minute.',
 });
+const authLimiter = createRateLimiter({
+  windowMs: 60_000,
+  max: 25,
+  message: 'Too many account requests from this network. Please wait a minute.',
+});
+app.use('/api/auth/login', authLimiter);
+app.use('/api/auth/signup', authLimiter);
+app.use('/api/auth/forgot-password', authLimiter);
+app.use('/api/auth/reset-password', authLimiter);
 app.use('/api/calls/start', outboundCallLimiter);
 app.use('/api/calls/summarize', aiEndpointLimiter);
 app.use('/api/calls/search', aiEndpointLimiter);
@@ -75,6 +89,7 @@ app.use('/api/sarvam', aiEndpointLimiter);
 app.use('/api/push/test', pushTestLimiter);
 
 // 3. Modular API routers.
+app.use('/api/auth', createAuthRouter());
 app.use('/api', createSystemRouter());
 app.use('/api', createWorkspaceRouter());
 app.use('/api', createCallsRouter());
@@ -216,11 +231,16 @@ export function createHotContext() {
       '/demo',
       '/privacy',
       '/terms',
+      '/login',
+      '/signup',
+      '/forgot-password',
+      '/reset-password',
       '/dashboard',
       '/dashboard/schedule',
       '/dashboard/history',
       '/dashboard/notifications',
       '/dashboard/family',
+      '/dashboard/profile',
     ]);
     app.get('*', (req, res) => {
       const normalized = req.path.length > 1 ? req.path.replace(/\/+$/, '') : '/';
@@ -242,8 +262,10 @@ export function createHotContext() {
   }
 
   const server = app.listen(PORT, '0.0.0.0', () => {
-    console.log(`[yaadse] Local server listening on http://localhost:${PORT}`);
-    console.log(`[yaadse] Data file: ${getDbFilePath()}`);
+    console.log(`[yaadse] Server listening on http://localhost:${PORT}`);
+    console.log(
+      `[yaadse] Online database configured: ${isDatabaseConfigured() ? 'yes' : 'no (set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY)'}`
+    );
     startDueCallsCron();
   });
 

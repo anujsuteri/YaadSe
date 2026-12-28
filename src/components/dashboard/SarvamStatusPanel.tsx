@@ -9,6 +9,7 @@ import {
   type SarvamVerificationReport,
   type ServerStatusResponse,
 } from '@/lib/yaadseDb';
+import { useAuth } from '@/context/AuthContext';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -53,6 +54,8 @@ function StatusChip({
 }
 
 export function SarvamStatusPanel() {
+  const { user } = useAuth();
+  const isAdmin = Boolean(user?.isAdmin);
   const [status, setStatus] = useState<ServerStatusResponse | null>(null);
   const [loadingStatus, setLoadingStatus] = useState(true);
   const [verifying, setVerifying] = useState(false);
@@ -68,6 +71,7 @@ export function SarvamStatusPanel() {
   const [copiedWebhookId, setCopiedWebhookId] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!isAdmin) return;
     let active = true;
     fetchServerStatus()
       .then((res) => {
@@ -87,7 +91,9 @@ export function SarvamStatusPanel() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [isAdmin]);
+
+  if (!isAdmin) return null;
 
   const handleRunVerify = async () => {
     setVerifying(true);
@@ -211,6 +217,16 @@ export function SarvamStatusPanel() {
         <p className="text-[12px] text-[#5E5B54]">Checking server configuration…</p>
       ) : status ? (
         <div className="flex flex-wrap gap-2">
+          {typeof status.databaseConfigured === 'boolean' ? (
+            <StatusChip
+              ok={status.databaseConfigured}
+              label={
+                status.databaseConfigured
+                  ? 'Database configured'
+                  : 'Database not configured'
+              }
+            />
+          ) : null}
           <StatusChip
             ok={status.sarvamKeyConfigured}
             label={status.sarvamKeyConfigured ? 'SARVAM_API_KEY set' : 'SARVAM_API_KEY missing'}
@@ -257,6 +273,15 @@ export function SarvamStatusPanel() {
       ) : (
         <p className="text-[12px] text-[#8F2D14]">Could not load server status.</p>
       )}
+
+      {status && status.databaseConfigured === false ? (
+        <p
+          role="alert"
+          className="rounded-lg bg-[#FF7850]/20 border border-[#FF7850]/80 px-3 py-2 text-[12px] font-medium text-[#141413]"
+        >
+          Online database is not configured yet. Add the required database credentials in server Secrets and run the database setup script.
+        </p>
+      ) : null}
 
       {status?.samvaadInvalid?.length ? (
         <p

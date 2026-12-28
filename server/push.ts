@@ -1,8 +1,9 @@
-// Zero-dependency RFC 8291 Web Push (aes128gcm) + ES256 VAPID sender for local alerts.
+// Zero-dependency RFC 8291 Web Push (aes128gcm) + ES256 VAPID sender backed by Supabase.
 
 import crypto from 'node:crypto';
-import { readDb, updateDb } from './store.ts';
-import { getValidatedVapidKeys, validatePushEndpointUrl } from './security.ts';
+import { applyPushSubscriptionUpdates, listActivePushSubscriptions } from './store.ts';
+import { resolveVapidKeys } from './sarvam/config.ts';
+import { validatePushEndpointUrl } from './security.ts';
 
 const PUSH_TIMEOUT_MS = 10_000;
 const PUSH_BATCH_CONCURRENCY = 20;
@@ -123,16 +124,17 @@ function encryptWebPushPayload(params: {
 
 export async function dispatchLocalPushAlerts(params: {
   elderId: string | null;
+  ownerId?: string;
   payload: PushNotificationPayload;
 }): Promise<{ sent: number; failed: number; deactivated: number; skipped?: string }> {
-  const vapid = getValidatedVapidKeys();
+  const vapid = await resolveVapidKeys();
   const subject = process.env.VAPID_SUBJECT?.trim() || 'mailto:alerts@yaadse.local';
 
   if (!vapid.configured || !vapid.publicKey || !vapid.privateKey) {
     const reason =
       vapid.publicKeyMalformed || vapid.privateKeyMalformed
         ? 'Push alert keys look invalid. Check your server push settings and try again.'
-        : 'Browser push alerts are temporarily unavailable on this server.';
+        : 'Browser push alerts are unavailable until push keys or the online database are configured.';
     return {
       sent: 0,
       failed: 0,
@@ -143,10 +145,7 @@ export async function dispatchLocalPushAlerts(params: {
 
   const publicKey = vapid.publicKey;
   const privateKey = vapid.privateKey;
-  const db = readDb();
-  const subs = db.push_subscriptions.filter(
-    (s) => s.is_active && (!params.elderId || !s.elder_id || s.elder_id === params.elderId)
-  );
+  const subs = await listActivePushSubscriptions(params.elderId, params.ownerId);
   if (subs.length === 0) {
     return {
       sent: 0,
@@ -237,15 +236,7 @@ export async function dispatchLocalPushAlerts(params: {
   }
 
   if (statusUpdates.length > 0) {
-    const updateMap = new Map(statusUpdates.map((u) => [u.id, u]));
-    updateDb((draft) => {
-      for (const row of draft.push_subscriptions) {
-        const upd = updateMap.get(row.id);
-        if (!upd) continue;
-        if (upd.deactivate) row.is_active = false;
-        row.last_error = upd.error;
-      }
-    });
+    await applyPushSubscriptionUpdates(statusUpdates);
   }
 
   return { sent, failed, deactivated };

@@ -1,0 +1,513 @@
+import { Router } from 'express';
+import {
+  clearRefreshCookie,
+  createEphemeralAuthClient,
+  getPublicAppOrigin,
+  getRefreshTokenFromCookie,
+  requireAuth,
+  setRefreshCookie,
+  toAuthUserProfile,
+  verifyAccessToken,
+  verifySameOriginForCookieMutation,
+  type AuthenticatedRequest,
+} from '../auth.ts';
+import { normalizeSupportedLanguageCode } from '../sarvam/languages.ts';
+import { deleteAccountData, normalizeE164India } from '../store.ts';
+import { getSupabaseClient, handleRouteDbError } from '../supabase.ts';
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const MIN_PASSWORD_LENGTH = 8;
+const MAX_PASSWORD_LENGTH = 128;
+
+function isValidTimeZone(tz: string): boolean {
+  if (!tz || tz.length > 64) return false;
+  try {
+    Intl.DateTimeFormat(undefined, { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function sanitizeAuthErrorMessage(err: unknown, fallback: string): string {
+  const raw =
+    err && typeof err === 'object' && 'message' in err && typeof err.message === 'string'
+      ? err.message
+      : '';
+  const lower = raw.toLowerCase();
+  if (/invalid login credentials|invalid email or password/i.test(lower)) {
+    return 'Incorrect email or password.';
+  }
+  if (/email not confirmed/i.test(lower)) {
+    return 'Please verify your email address first using the link we sent to your inbox.';
+  }
+  if (/already registered|already been registered|user already exists/i.test(lower)) {
+    return 'An account with this email already exists. Try signing in instead.';
+  }
+  if (/rate limit|too many/i.test(lower)) {
+    return 'Too many attempts right now. Please wait a minute and try again.';
+  }
+  if (/password.*weak|password.*short|at least/i.test(lower)) {
+    return `Password must be at least ${MIN_PASSWORD_LENGTH} characters long.`;
+  }
+  if (/supabase|postgres|jwt|service_role/i.test(lower)) {
+    return fallback;
+  }
+  return raw.trim() ? raw.trim().slice(0, 180) : fallback;
+}
+
+export function createAuthRouter(): Router {
+  const router = Router();
+
+  router.post('/signup', async (req, res) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const fullName =
+      typeof body.fullName === 'string' ? body.fullName.trim().slice(0, 100) : '';
+    const email =
+      typeof body.email === 'string' ? body.email.trim().toLowerCase().slice(0, 160) : '';
+    const password = typeof body.password === 'string' ? body.password : '';
+    const acceptedTerms = body.acceptedTerms === true;
+
+    if (!fullName || fullName.length < 2) {
+      res.status(400).json({ ok: false, error: 'Please enter your full name.' });
+      return;
+    }
+    if (!EMAIL_PATTERN.test(email)) {
+      res.status(400).json({ ok: false, error: 'Please enter a valid email address.' });
+      return;
+    }
+    if (password.length < MIN_PASSWORD_LENGTH || password.length > MAX_PASSWORD_LENGTH) {
+      res.status(400).json({
+        ok: false,
+        error: `Password must be between ${MIN_PASSWORD_LENGTH} and ${MAX_PASSWORD_LENGTH} characters.`,
+      });
+      return;
+    }
+    if (!acceptedTerms) {
+      res.status(400).json({
+        ok: false,
+        error: 'Please agree to the Terms of Service and Privacy Policy to continue.',
+      });
+      return;
+    }
+
+    try {
+      const authClient = createEphemeralAuthClient();
+      const origin = getPublicAppOrigin(req);
+      const { data, error } = await authClient.auth.signUp({
+        email,
+        password,
+        options: {
+          emailRedirectTo: `${origin}/login?verified=1`,
+          data: {
+            full_name: fullName,
+            preferred_language: 'Hindi',
+            timezone: 'Asia/Kolkata',
+          },
+        },
+      });
+
+      if (error) {
+        const msg = sanitizeAuthErrorMessage(error, 'Could not create your account right now.');
+        const status = /already exists/i.test(msg) ? 409 : 400;
+        res.status(status).json({ ok: false, error: msg });
+        return;
+      }
+
+      if (!data.user) {
+        res.status(400).json({ ok: false, error: 'Could not create your account right now.' });
+        return;
+      }
+
+      // Some configurations return an obfuscated user with empty identities when email already exists.
+      if (Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+        res.status(409).json({
+          ok: false,
+          error: 'An account with this email already exists. Try signing in instead.',
+        });
+        return;
+      }
+
+      if (data.session?.access_token && data.session?.refresh_token) {
+        setRefreshCookie(req, res, data.session.refresh_token);
+        res.status(201).json({
+          ok: true,
+          needsEmailVerification: false,
+          accessToken: data.session.access_token,
+          user: toAuthUserProfile(data.user),
+        });
+        return;
+      }
+
+      res.status(201).json({
+        ok: true,
+        needsEmailVerification: true,
+        message:
+          'Account created. Check your email inbox and click the verification link before signing in.',
+      });
+    } catch (err) {
+      if (handleRouteDbError(res, err)) return;
+      res.status(500).json({ ok: false, error: 'Could not create your account right now.' });
+    }
+  });
+
+  router.post('/login', async (req, res) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const email =
+      typeof body.email === 'string' ? body.email.trim().toLowerCase().slice(0, 160) : '';
+    const password = typeof body.password === 'string' ? body.password : '';
+
+    if (!EMAIL_PATTERN.test(email) || !password) {
+      res.status(400).json({ ok: false, error: 'Please enter a valid email and password.' });
+      return;
+    }
+
+    try {
+      const authClient = createEphemeralAuthClient();
+      const { data, error } = await authClient.auth.signInWithPassword({ email, password });
+      if (error || !data.session || !data.user) {
+        res.status(401).json({
+          ok: false,
+          error: sanitizeAuthErrorMessage(error, 'Incorrect email or password.'),
+        });
+        return;
+      }
+
+      setRefreshCookie(req, res, data.session.refresh_token);
+      res.json({
+        ok: true,
+        accessToken: data.session.access_token,
+        user: toAuthUserProfile(data.user),
+      });
+    } catch (err) {
+      if (handleRouteDbError(res, err)) return;
+      res.status(500).json({ ok: false, error: 'Could not sign in right now.' });
+    }
+  });
+
+  router.post('/refresh', async (req, res) => {
+    if (!verifySameOriginForCookieMutation(req)) {
+      res.status(403).json({ ok: false, error: 'Invalid request origin.' });
+      return;
+    }
+
+    const refreshToken = getRefreshTokenFromCookie(req);
+    if (!refreshToken) {
+      res.status(401).json({ ok: false, code: 'no_session', error: 'No active session.' });
+      return;
+    }
+
+    try {
+      const authClient = createEphemeralAuthClient();
+      const { data, error } = await authClient.auth.refreshSession({
+        refresh_token: refreshToken,
+      });
+      if (error || !data.session || !data.user) {
+        clearRefreshCookie(req, res);
+        res.status(401).json({
+          ok: false,
+          code: 'session_expired',
+          error: 'Your session expired. Please sign in again.',
+        });
+        return;
+      }
+
+      setRefreshCookie(req, res, data.session.refresh_token);
+      res.json({
+        ok: true,
+        accessToken: data.session.access_token,
+        user: toAuthUserProfile(data.user),
+      });
+    } catch (err) {
+      if (handleRouteDbError(res, err)) return;
+      clearRefreshCookie(req, res);
+      res.status(401).json({ ok: false, code: 'session_expired', error: 'Session refresh failed.' });
+    }
+  });
+
+  router.post('/logout', async (req: AuthenticatedRequest, res) => {
+    if (!verifySameOriginForCookieMutation(req)) {
+      res.status(403).json({ ok: false, error: 'Invalid request origin.' });
+      return;
+    }
+
+    const everywhere = req.body?.everywhere === true;
+    const authHeader =
+      typeof req.headers.authorization === 'string' ? req.headers.authorization.trim() : '';
+    const bearer = authHeader.toLowerCase().startsWith('bearer ')
+      ? authHeader.slice(7).trim()
+      : '';
+
+    if (everywhere && bearer) {
+      try {
+        const admin = getSupabaseClient();
+        await admin.auth.admin.signOut(bearer, 'global');
+      } catch {
+        // Always proceed to clear local session cookie cleanly.
+      }
+    }
+
+    clearRefreshCookie(req, res);
+    res.json({ ok: true });
+  });
+
+  router.post('/forgot-password', async (req, res) => {
+    const email =
+      typeof req.body?.email === 'string'
+        ? req.body.email.trim().toLowerCase().slice(0, 160)
+        : '';
+    if (!EMAIL_PATTERN.test(email)) {
+      res.status(400).json({ ok: false, error: 'Please enter a valid email address.' });
+      return;
+    }
+
+    try {
+      const authClient = createEphemeralAuthClient();
+      const origin = getPublicAppOrigin(req);
+      await authClient.auth.resetPasswordForEmail(email, {
+        redirectTo: `${origin}/reset-password`,
+      });
+      // Always respond with neutral success copy to prevent email enumeration.
+      res.json({
+        ok: true,
+        message:
+          'If an account exists for that email address, we have sent a password reset link.',
+      });
+    } catch (err) {
+      if (handleRouteDbError(res, err)) return;
+      res.json({
+        ok: true,
+        message:
+          'If an account exists for that email address, we have sent a password reset link.',
+      });
+    }
+  });
+
+  router.post('/reset-password', async (req, res) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const accessToken = typeof body.accessToken === 'string' ? body.accessToken.trim() : '';
+    const newPassword = typeof body.newPassword === 'string' ? body.newPassword : '';
+
+    if (!accessToken || accessToken.length < 20) {
+      res.status(400).json({
+        ok: false,
+        error: 'Reset link is missing or invalid. Request a new password reset email.',
+      });
+      return;
+    }
+    if (newPassword.length < MIN_PASSWORD_LENGTH || newPassword.length > MAX_PASSWORD_LENGTH) {
+      res.status(400).json({
+        ok: false,
+        error: `New password must be between ${MIN_PASSWORD_LENGTH} and ${MAX_PASSWORD_LENGTH} characters.`,
+      });
+      return;
+    }
+
+    try {
+      const verified = await verifyAccessToken(accessToken);
+      if (!verified) {
+        res.status(401).json({
+          ok: false,
+          error: 'This reset link has expired. Please request a new password reset email.',
+        });
+        return;
+      }
+
+      const admin = getSupabaseClient();
+      const { error } = await admin.auth.admin.updateUserById(verified.id, {
+        password: newPassword,
+      });
+      if (error) {
+        res.status(400).json({
+          ok: false,
+          error: sanitizeAuthErrorMessage(error, 'Could not update your password.'),
+        });
+        return;
+      }
+
+      clearRefreshCookie(req, res);
+      res.json({ ok: true, message: 'Password updated. You can now sign in with your new password.' });
+    } catch (err) {
+      if (handleRouteDbError(res, err)) return;
+      res.status(500).json({ ok: false, error: 'Could not update your password.' });
+    }
+  });
+
+  router.get('/me', requireAuth, (req: AuthenticatedRequest, res) => {
+    res.json({ ok: true, user: req.authUser });
+  });
+
+  router.patch('/profile', requireAuth, async (req: AuthenticatedRequest, res) => {
+    const userId = req.authUser!.id;
+    const body = (req.body ?? {}) as Record<string, unknown>;
+
+    const fullName =
+      typeof body.fullName === 'string' ? body.fullName.trim().slice(0, 100) : '';
+    const phoneRaw = typeof body.phone === 'string' ? body.phone.trim() : '';
+    const preferredLanguageRaw =
+      typeof body.preferredLanguage === 'string' ? body.preferredLanguage.trim() : 'Hindi';
+    const timezoneRaw =
+      typeof body.timezone === 'string' ? body.timezone.trim() : 'Asia/Kolkata';
+
+    if (!fullName || fullName.length < 2) {
+      res.status(400).json({ ok: false, error: 'Full name must be at least 2 characters.' });
+      return;
+    }
+
+    let phoneE164 = '';
+    if (phoneRaw) {
+      const normalized = normalizeE164India(phoneRaw);
+      if (!normalized) {
+        res.status(400).json({
+          ok: false,
+          error: 'Enter a valid 10-digit Indian mobile number, or leave it blank.',
+        });
+        return;
+      }
+      phoneE164 = normalized;
+    }
+
+    const preferredLanguage = normalizeSupportedLanguageCode(preferredLanguageRaw)
+      ? preferredLanguageRaw
+      : 'Hindi';
+    const timezone = isValidTimeZone(timezoneRaw) ? timezoneRaw : 'Asia/Kolkata';
+
+    try {
+      const admin = getSupabaseClient();
+      const { data: existing, error: fetchErr } = await admin.auth.admin.getUserById(userId);
+      if (fetchErr || !existing.user) {
+        res.status(404).json({ ok: false, error: 'Account not found.' });
+        return;
+      }
+
+      const prevMeta = (existing.user.user_metadata ?? {}) as Record<string, unknown>;
+      const { data: updated, error: updateErr } = await admin.auth.admin.updateUserById(userId, {
+        user_metadata: {
+          ...prevMeta,
+          full_name: fullName,
+          phone_e164: phoneE164,
+          preferred_language: preferredLanguage,
+          timezone,
+        },
+      });
+
+      if (updateErr || !updated.user) {
+        res.status(400).json({
+          ok: false,
+          error: sanitizeAuthErrorMessage(updateErr, 'Could not update your profile.'),
+        });
+        return;
+      }
+
+      res.json({ ok: true, user: toAuthUserProfile(updated.user) });
+    } catch (err) {
+      if (handleRouteDbError(res, err)) return;
+      res.status(500).json({ ok: false, error: 'Could not update your profile.' });
+    }
+  });
+
+  router.post('/change-password', requireAuth, async (req: AuthenticatedRequest, res) => {
+    const authUser = req.authUser!;
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const currentPassword = typeof body.currentPassword === 'string' ? body.currentPassword : '';
+    const newPassword = typeof body.newPassword === 'string' ? body.newPassword : '';
+
+    if (!currentPassword) {
+      res.status(400).json({ ok: false, error: 'Enter your current password.' });
+      return;
+    }
+    if (newPassword.length < MIN_PASSWORD_LENGTH || newPassword.length > MAX_PASSWORD_LENGTH) {
+      res.status(400).json({
+        ok: false,
+        error: `New password must be between ${MIN_PASSWORD_LENGTH} and ${MAX_PASSWORD_LENGTH} characters.`,
+      });
+      return;
+    }
+    if (currentPassword === newPassword) {
+      res.status(400).json({
+        ok: false,
+        error: 'New password must be different from your current password.',
+      });
+      return;
+    }
+
+    try {
+      const authClient = createEphemeralAuthClient();
+      const verifyRes = await authClient.auth.signInWithPassword({
+        email: authUser.email,
+        password: currentPassword,
+      });
+      if (verifyRes.error || !verifyRes.data.user) {
+        res.status(401).json({ ok: false, error: 'Current password is incorrect.' });
+        return;
+      }
+
+      const admin = getSupabaseClient();
+      const { error: updErr } = await admin.auth.admin.updateUserById(authUser.id, {
+        password: newPassword,
+      });
+      if (updErr) {
+        res.status(400).json({
+          ok: false,
+          error: sanitizeAuthErrorMessage(updErr, 'Could not change your password.'),
+        });
+        return;
+      }
+
+      // Sign in again to issue a clean fresh session after password change.
+      const fresh = await authClient.auth.signInWithPassword({
+        email: authUser.email,
+        password: newPassword,
+      });
+      if (fresh.data.session?.refresh_token && fresh.data.session?.access_token) {
+        setRefreshCookie(req, res, fresh.data.session.refresh_token);
+        res.json({
+          ok: true,
+          accessToken: fresh.data.session.access_token,
+          message: 'Password updated successfully.',
+        });
+        return;
+      }
+
+      res.json({ ok: true, message: 'Password updated successfully.' });
+    } catch (err) {
+      if (handleRouteDbError(res, err)) return;
+      res.status(500).json({ ok: false, error: 'Could not change your password.' });
+    }
+  });
+
+  router.delete('/account', requireAuth, async (req: AuthenticatedRequest, res) => {
+    const authUser = req.authUser!;
+    const confirmText =
+      typeof req.body?.confirmText === 'string' ? req.body.confirmText.trim() : '';
+
+    if (confirmText !== 'DELETE') {
+      res.status(400).json({
+        ok: false,
+        error: 'Type DELETE to confirm permanent account deletion.',
+      });
+      return;
+    }
+
+    try {
+      await deleteAccountData(authUser.id);
+      const admin = getSupabaseClient();
+      const { error } = await admin.auth.admin.deleteUser(authUser.id);
+      if (error) {
+        res.status(500).json({
+          ok: false,
+          error: sanitizeAuthErrorMessage(error, 'Could not delete your account right now.'),
+        });
+        return;
+      }
+
+      clearRefreshCookie(req, res);
+      res.json({ ok: true, message: 'Your account and all associated family data have been deleted.' });
+    } catch (err) {
+      if (handleRouteDbError(res, err)) return;
+      res.status(500).json({ ok: false, error: 'Could not delete your account right now.' });
+    }
+  });
+
+  return router;
+}

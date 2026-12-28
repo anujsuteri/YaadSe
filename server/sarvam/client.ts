@@ -3,6 +3,7 @@
 
 import {
   getEffectiveSamvaadScope,
+  refreshSamvaadScopeCache,
   getSamvaadApiKey,
   getSamvaadApiKeySource,
   getSarvamApiKey,
@@ -245,6 +246,7 @@ export async function verifySarvamConnections(): Promise<SarvamVerificationRepor
       : samvaadKeySource === 'fallback'
         ? 'SARVAM_API_KEY (fallback)'
         : 'SARVAM_SAMVAAD_API_KEY';
+  await refreshSamvaadScopeCache();
   const scope = getEffectiveSamvaadScope();
   const orgId = scope.orgId && !scope.orgId.startsWith('sk_') ? scope.orgId : null;
   const workspaceId =

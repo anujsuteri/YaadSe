@@ -953,7 +953,7 @@ export function DashboardPage() {
                       </div>
                     ) : (
                       <p className="text-[12.5px] text-[#5E5B54]">
-                        No call summaries yet. Place a test call above once your server/.env keys are set.
+                        No call summaries yet. Place a test call above once your server keys are configured.
                       </p>
                     )}
                   </section>

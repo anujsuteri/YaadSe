@@ -153,9 +153,9 @@ const ROADMAP_ITEMS: {
     icon: 'clock',
   },
   {
-    title: 'Supabase persistence with RLS',
+    title: 'Encrypted cloud database with row-level isolation',
     description:
-      'Storing schedules, dose logs, call summaries, and family alert rules with row-level access restricted to authorised relatives.',
+      'Storing schedules, dose logs, call summaries, and family alert rules securely online with access restricted to authorised relatives.',
     icon: 'checkCircle',
   },
   {

@@ -6,6 +6,7 @@ import { cleanEnv } from '../sarvam/config.ts';
 import { fetchSamvaadAgentVoice } from '../sarvam/samvaad.ts';
 import { transcribeMedicineAudioBuffer } from '../sarvam/stt.ts';
 import { translateSummaryText } from '../sarvam/translate.ts';
+import { requireAuth } from '../auth.ts';
 
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 
@@ -66,7 +67,7 @@ export function createSarvamRouter(): Router {
     });
   });
 
-  router.post('/scan-medicine', handleSingleUpload('file'), async (req, res) => {
+  router.post('/scan-medicine', requireAuth, handleSingleUpload('file'), async (req, res) => {
     if (!req.file?.buffer) {
       res.status(400).json({
         ok: false,
@@ -96,7 +97,7 @@ export function createSarvamRouter(): Router {
     res.json(result);
   });
 
-  router.post('/stt-medicine', handleSingleUpload('file'), async (req, res) => {
+  router.post('/stt-medicine', requireAuth, handleSingleUpload('file'), async (req, res) => {
     if (!req.file?.buffer) {
       res.status(400).json({ ok: false, error: 'Please record a short voice clip first.' });
       return;
@@ -115,7 +116,7 @@ export function createSarvamRouter(): Router {
     res.json(result);
   });
 
-  router.post('/translate-summary', async (req, res) => {
+  router.post('/translate-summary', requireAuth, async (req, res) => {
     const text = typeof req.body?.text === 'string' ? req.body.text : '';
     const targetLanguage =
       typeof req.body?.target_language === 'string'

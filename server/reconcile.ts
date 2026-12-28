@@ -1,8 +1,8 @@
 // Analytics polling & timeout reconciliation for in-flight ('dialing' / 'connected') calls.
-// Prevents permanent concurrency deadlocks when webhooks cannot reach a local/dev URL
+// Prevents permanent concurrency deadlocks when webhooks cannot reach a server URL
 // or when an outbound call terminates without delivering a webhook callback.
 
-import { readDb, updateDb, type CallRecord } from './store.ts';
+import { listActiveDialingCalls, updateCallById } from './store.ts';
 import { listSamvaadInteractions } from './sarvam/samvaad.ts';
 import {
   isProviderStatusInProgress,
@@ -45,10 +45,8 @@ function extractInteractionIds(item: Record<string, unknown>): {
   const attemptObj = asObj(item.attempt);
   const interactionObj = asObj(item.interaction);
   return {
-    interactionId:
-      asStr(item.interaction_id) || asStr(item.id) || asStr(interactionObj.id),
-    attemptId:
-      asStr(item.attempt_id) || asStr(item.call_attempt_id) || asStr(attemptObj.id),
+    interactionId: asStr(item.interaction_id) || asStr(item.id) || asStr(interactionObj.id),
+    attemptId: asStr(item.attempt_id) || asStr(item.call_attempt_id) || asStr(attemptObj.id),
     yaadseCallId: asStr(meta.yaadse_call_id),
   };
 }
@@ -85,10 +83,7 @@ async function runReconcile(options?: {
   const nowMs = (options?.now ?? new Date()).getTime();
   const force = Boolean(options?.force);
 
-  const db = readDb();
-  const activeCalls = db.calls.filter(
-    (c) => c.call_status === 'dialing' || c.call_status === 'connected'
-  );
+  const activeCalls = await listActiveDialingCalls(100);
 
   const summary: ReconcileSummary = {
     checked: 0,
@@ -129,7 +124,6 @@ async function runReconcile(options?: {
     const refMs = Date.parse(call.called_at || call.updated_at || call.created_at);
     const ageMs = Number.isFinite(refMs) ? Math.max(0, nowMs - refMs) : MAX_DIALING_AGE_MS + 1;
 
-    // 1. Match in Sarvam Analytics interactions
     const matchedInteraction = interactions.find((item) => {
       const ids = extractInteractionIds(item);
       if (ids.yaadseCallId && ids.yaadseCallId === call.id) return true;
@@ -146,20 +140,17 @@ async function runReconcile(options?: {
       return false;
     });
 
-    const providerRecord: Record<string, unknown> | null = matchedInteraction ?? null;
-    const sourceLabel = 'analytics';
-
-    if (providerRecord) {
-      const rawStatus = extractProviderStatus(providerRecord);
-      const ids = extractInteractionIds(providerRecord);
+    if (matchedInteraction) {
+      const rawStatus = extractProviderStatus(matchedInteraction);
+      const ids = extractInteractionIds(matchedInteraction);
 
       if (rawStatus && !isProviderStatusInProgress(rawStatus)) {
         const normalizedPayload: Record<string, unknown> = {
-          ...providerRecord,
+          ...matchedInteraction,
           attempt_id: ids.attemptId || call.provider_attempt_id,
           interaction_id: ids.interactionId || call.provider_interaction_id,
           metadata: {
-            ...asObj(providerRecord.metadata ?? providerRecord.webhook_metadata),
+            ...asObj(matchedInteraction.metadata ?? matchedInteraction.webhook_metadata),
             yaadse_call_id: call.id,
             elder_id: call.elder_uuid,
           },
@@ -169,7 +160,7 @@ async function runReconcile(options?: {
           payload: normalizedPayload,
           verifyMode: 'analytics_poll',
           existingCallOverride: call,
-          eventKeyOverride: `${sourceLabel}:${ids.interactionId || call.provider_attempt_id || call.id}:${rawStatus}`,
+          eventKeyOverride: `analytics:${ids.interactionId || call.provider_attempt_id || call.id}:${rawStatus}`,
         });
 
         summary.reconciled++;
@@ -184,7 +175,6 @@ async function runReconcile(options?: {
         continue;
       }
 
-      // Still active in Sarvam and within timeout ceiling
       if (ageMs < MAX_DIALING_AGE_MS) {
         summary.stillActive++;
         summary.details.push({
@@ -208,20 +198,16 @@ async function runReconcile(options?: {
       continue;
     }
 
-    // 3. Hard ceiling reached (> 5m in dialing/connected): fail cleanly so queue never deadlocks
-    const timeoutIso = new Date(nowMs).toISOString();
-    updateDb((draft) => {
-      const row = draft.calls.find((c: CallRecord) => c.id === call.id);
-      if (row && (row.call_status === 'dialing' || row.call_status === 'connected')) {
-        row.call_status = 'failed';
-        row.connectivity_status = row.connectivity_status ?? 'timeout';
-        row.summary =
-          'Call timed out awaiting completion update from Sarvam Samvaad (webhook did not arrive).';
-        row.raw_model_error =
-          'Timed out after 5 minutes in dialing state. Check SARVAM_CONNECTION_ID, SARVAM_AGENT_PHONE_NUMBER, DND/carrier reachability, and webhook URL.';
-        row.review_status = 'needs_review';
-        row.updated_at = timeoutIso;
-      }
+    // Hard ceiling reached (> 5m in dialing/connected): fail cleanly so queue never deadlocks
+    await updateCallById(call.id, {
+      call_status: 'failed',
+      connectivity_status: call.connectivity_status ?? 'timeout',
+      summary:
+        'Call timed out awaiting completion update from Sarvam Samvaad (webhook did not arrive).',
+      raw_model_error:
+        'Timed out after 5 minutes in dialing state. Check SARVAM_CONNECTION_ID, SARVAM_AGENT_PHONE_NUMBER, DND/carrier reachability, and webhook URL.',
+      review_status: 'needs_review',
+      updated_at: new Date(nowMs).toISOString(),
     });
 
     summary.timedOut++;

@@ -80,13 +80,13 @@ flowchart LR
     A[IST Scheduler<br/>node-cron / Test Call] -->|Consent & Guard Checks| B[Sarvam Samvaad<br/>Outbound Phone Call]
     B -->|Webhook + Analytics| C[Sarvam 105B<br/>Structured Summary]
     C --> D[Prism Decisions<br/>normal / follow-up / urgent]
-    D -->|Keyword Safety Net| E[EmbeddingGemma 2<br/>Local Vector Store]
+    D -->|Keyword Safety Net| E[EmbeddingGemma 2<br/>Postgres Vector Store]
     E --> F[Today Dashboard +<br/>History + Web Push]
 ```
 
 1. **Schedule once in `/dashboard/schedule`** — Add your parent's phone number, consent, preferred language (from 12 supported options), medicines (typed, scanned via **Sarvam Vision**, or spoken via **Saaras v4**), and call times.
-2. **YaadSe places the call** — Runs every minute in `Asia/Kolkata` (`server/cron.ts`), respects `calls_paused`, `consent_given`, and `ALLOWED_TEST_PHONE_NUMBER` locks, and schedules one +15 minute retry if unanswered.
-3. **Structured digest &amp; family nudge** — Connected calls are summarized (`Sarvam 105B`), triaged (`Prism Decisions` + emergency keyword escalation), indexed locally (`EmbeddingGemma 2`), saved atomically to `server/data/yaadse-db.json`, and pushed to family browsers via **Web Push**.
+2. **YaadSe places the call** — Runs every minute in `Asia/Kolkata` (`server/cron.ts` and optional `POST /api/cron/tick`), respects `calls_paused`, `consent_given`, and `ALLOWED_TEST_PHONE_NUMBER` locks, and schedules one +15 minute retry if unanswered.
+3. **Structured digest &amp; family nudge** — Connected calls are summarized (`Sarvam 105B`), triaged (`Prism Decisions` + emergency keyword escalation), indexed (`EmbeddingGemma 2`), stored in PostgreSQL (`Supabase.sql`), and pushed to family browsers via **Web Push**.
 
 ---
 
@@ -111,7 +111,7 @@ All Sarvam credentials stay strictly on the server (`/server/sarvam/`). Zero key
 
 ## Semantic History &amp; Problem Recurrence
 
-In `/dashboard/history`, **EmbeddingGemma 2** powers two privacy-friendly features stored **100% locally** beside your JSON database in `server/data/yaadse-db.vectors.json` (768-dimension L2-normalized vectors, deduplicated by SHA-256 hash — no external vector DB required):
+In `/dashboard/history`, **EmbeddingGemma 2** powers two features stored online in the `call_vectors` table (768-dimension L2-normalized vectors, deduplicated by SHA-256 hash — no extra vector extension required):
 
 - **Bilingual Semantic Search (`POST /api/calls/search`)** — Search in Hindi or English across calls in either language (e.g. searching `"knee pain walking"` surfaces a Hindi call noting `"बाएं घुटने में हल्का दर्द"`). Only genuine semantic matches above `SEARCH_MIN_SIMILARITY = 0.72` are returned; unrelated queries honestly return empty results.
 - **Recurring Problem Notices (`GET /api/calls/recurrence`)** — Compares reported problem notes symmetrically (`PROBLEM_RECURRENCE_THRESHOLD = 0.87`) and shows a factual **"This problem came up N times"** notice with clickable past call dates — **without diagnosing or prescribing**.
@@ -128,7 +128,7 @@ In `/dashboard/history`, **EmbeddingGemma 2** powers two privacy-friendly featur
 | **Problem similarity** | `task: sentence similarity \| query: <problem text>` |
 
 - Documents use `title: none` so English medicine brand names do not dilute cross-lingual symptom matching, while keeping the medicine name inside the body text.
-- Deleted calls are automatically pruned from `yaadse-db.vectors.json`, keeping local vector cache size tight.
+- Deleted calls cascade cleanly to `call_vectors` via foreign key constraint (`ON DELETE CASCADE`).
 
 </details>
 

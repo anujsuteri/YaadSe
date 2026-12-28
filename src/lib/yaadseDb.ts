@@ -1,7 +1,7 @@
 import { validateIndiaPhone } from '@/data/schedule';
 import { ApiRequestError, apiRequestJson } from './apiClient';
 
-export const LOCAL_OWNER_ID = 'local-owner';
+export const DEFAULT_OWNER_ID = 'default-family';
 
 export interface ElderRecord {
   id: string;
@@ -90,6 +90,8 @@ export interface CallDbRecord {
 
 export interface ServerStatusResponse {
   ok: boolean;
+  databaseConfigured?: boolean;
+  databaseMissing?: string[];
   sarvamKeyConfigured: boolean;
   samvaadKeyConfigured?: boolean;
   samvaadKeySource?: 'dedicated' | 'fallback' | 'none';
@@ -108,6 +110,7 @@ export interface ServerStatusResponse {
   testNumberGuardActive: boolean;
   allowedTestPhoneConfigured: boolean;
   cronEnabled: boolean;
+  cronSecretConfigured?: boolean;
   vapidConfigured: boolean;
   vapidPublicKey: string | null;
   vapidMisconfigured?: boolean;
@@ -364,7 +367,7 @@ export async function searchCallsSemantic(query: string): Promise<SemanticSearch
       method: 'POST',
       body: JSON.stringify({ query }),
     },
-    'Could not reach local call search.'
+    'Could not reach call search.'
   );
 }
 
@@ -490,7 +493,7 @@ export async function triggerStartCall(params: {
           is_test_data: params.isTestData === true,
         }),
       },
-      'Could not reach the local YaadSe server. Make sure npm run dev is running.'
+      'Could not reach the YaadSe server. Please try again in a moment.'
     );
     return {
       ok: data.ok === true,
@@ -518,7 +521,7 @@ export async function triggerTestPush(): Promise<{ ok: boolean; sent: number; er
     const data = await apiRequestJson<{ ok?: boolean; sent?: number }>(
       '/api/push/test',
       { method: 'POST' },
-      'Could not reach the local YaadSe server.'
+      'Could not reach the YaadSe server.'
     );
     return {
       ok: data.ok === true,

@@ -1,7 +1,6 @@
 /**
- * Supabase-ready mock data types and defaults for /dashboard/family.
- * Field names use snake_case to mirror future Postgres tables cleanly.
- * All records below are Sample data (UI state only, no backend connected).
+ * Types and defaults for /dashboard/family.
+ * Field names use snake_case to mirror database tables cleanly.
  */
 
 export type MemberNotificationStatus = 'enabled' | 'pending' | 'blocked';

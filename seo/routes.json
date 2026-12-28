@@ -139,6 +139,31 @@
       "path": "/dashboard/family",
       "title": "Family & Alerts — YaadSe",
       "description": "Private YaadSe family contacts and device alert preferences."
+    },
+    {
+      "path": "/dashboard/profile",
+      "title": "Account & Profile — YaadSe",
+      "description": "Manage your YaadSe account details, language preference, password, and security settings."
+    },
+    {
+      "path": "/login",
+      "title": "Sign in — YaadSe",
+      "description": "Sign in to manage your family’s YaadSe medicine reminders and wellness check-ins."
+    },
+    {
+      "path": "/signup",
+      "title": "Create account — YaadSe",
+      "description": "Create a private YaadSe family account to schedule medicine reminder calls."
+    },
+    {
+      "path": "/forgot-password",
+      "title": "Reset password — YaadSe",
+      "description": "Request a password reset link for your YaadSe account."
+    },
+    {
+      "path": "/reset-password",
+      "title": "Choose a new password — YaadSe",
+      "description": "Set a new password for your YaadSe account."
     }
   ]
 }

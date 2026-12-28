@@ -208,8 +208,8 @@ export function MedicineScanBox({
 
       {!configured && status === 'idle' ? (
         <p className="text-[11px] text-[#5E5B54] bg-[#F3F1EB] rounded-lg px-2.5 py-1.5">
-          To enable live scanning, add <span className="font-medium text-[#141413]">SARVAM_API_KEY</span> to{' '}
-          <span className="font-medium text-[#141413]">server/.env</span>. You can always type the name below.
+          To enable live scanning, configure <span className="font-medium text-[#141413]">SARVAM_API_KEY</span> in{' '}
+          <span className="font-medium text-[#141413]">server Secrets</span>. You can always type the name below.
         </p>
       ) : null}
 

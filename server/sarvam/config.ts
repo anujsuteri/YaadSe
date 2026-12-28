@@ -1,10 +1,17 @@
 // Single source of truth for YaadSe server-side Sarvam & Samvaad configuration.
-// Reads secrets from server/.env or host environment variables (never VITE_*).
+// Reads secrets from environment Secrets / server/.env (never VITE_*).
 // Non-secret Samvaad workspace IDs (orgId, workspaceId, appId) can optionally be
-// saved in server/data/yaadse-db.json if environment fields are overwritten by autofill.
+// saved in the online app_config table and are cached in memory for low-latency lookups.
 
-import { readDb } from '../store.ts';
-import { getValidatedVapidKeys } from '../security.ts';
+import { getAppConfig, type SamvaadScopeOverride } from '../store.ts';
+import {
+  VAPID_PRIVATE_KEY_PATTERN,
+  VAPID_PUBLIC_KEY_PATTERN,
+  generateVapidKeyPair,
+  getValidatedVapidKeys,
+} from '../security.ts';
+import { getSupabaseConfig, isDatabaseConfigured } from '../supabase.ts';
+import { setAppConfig } from '../store.ts';
 import type { SamvaadVarsTarget } from './samvaad.ts';
 
 export function cleanEnv(name: string): string {
@@ -36,6 +43,90 @@ export function isUuid(value: string): boolean {
   return UUID_PATTERN.test(value.trim());
 }
 
+// Lightweight in-memory cache of the remote app_config `samvaad_scope` row.
+let cachedScopeOverride: SamvaadScopeOverride | null = null;
+let cachedScopeLoadedAt = 0;
+const SCOPE_CACHE_TTL_MS = 30_000;
+
+export function setCachedSamvaadScopeOverride(scope: SamvaadScopeOverride | null): void {
+  cachedScopeOverride = scope;
+  cachedScopeLoadedAt = Date.now();
+}
+
+export async function refreshSamvaadScopeCache(force = false): Promise<SamvaadScopeOverride | null> {
+  if (!isDatabaseConfigured()) return cachedScopeOverride;
+  if (!force && cachedScopeLoadedAt > 0 && Date.now() - cachedScopeLoadedAt < SCOPE_CACHE_TTL_MS) {
+    return cachedScopeOverride;
+  }
+  try {
+    const saved = await getAppConfig<SamvaadScopeOverride>('samvaad_scope');
+    cachedScopeOverride = saved && typeof saved === 'object' ? saved : null;
+    cachedScopeLoadedAt = Date.now();
+  } catch {
+    // Keep existing cached override if DB is temporarily unreachable or schema not yet applied.
+  }
+  return cachedScopeOverride;
+}
+
+// Optional DB-backed VAPID keys when env vars are completely unset (zero local disk files).
+let cachedDbVapidKeys: { publicKey: string; privateKey: string } | null = null;
+
+export async function resolveVapidKeys(): Promise<{
+  publicKey: string | null;
+  privateKey: string | null;
+  configured: boolean;
+  publicKeyMalformed: boolean;
+  privateKeyMalformed: boolean;
+}> {
+  const envKeys = getValidatedVapidKeys();
+  if (envKeys.configured || envKeys.publicKeyMalformed || envKeys.privateKeyMalformed) {
+    return envKeys;
+  }
+  if (cachedDbVapidKeys) {
+    return {
+      publicKey: cachedDbVapidKeys.publicKey,
+      privateKey: cachedDbVapidKeys.privateKey,
+      configured: true,
+      publicKeyMalformed: false,
+      privateKeyMalformed: false,
+    };
+  }
+  if (!isDatabaseConfigured()) {
+    return envKeys;
+  }
+  try {
+    const existing = await getAppConfig<{ publicKey?: unknown; privateKey?: unknown }>('vapid_keys');
+    const pub = typeof existing?.publicKey === 'string' ? existing.publicKey.trim() : '';
+    const priv = typeof existing?.privateKey === 'string' ? existing.privateKey.trim() : '';
+    if (VAPID_PUBLIC_KEY_PATTERN.test(pub) && VAPID_PRIVATE_KEY_PATTERN.test(priv)) {
+      cachedDbVapidKeys = { publicKey: pub, privateKey: priv };
+      return {
+        publicKey: pub,
+        privateKey: priv,
+        configured: true,
+        publicKeyMalformed: false,
+        privateKeyMalformed: false,
+      };
+    }
+    const generated = generateVapidKeyPair();
+    if (!generated) return envKeys;
+    await setAppConfig('vapid_keys', {
+      publicKey: generated.publicKey,
+      privateKey: generated.privateKey,
+    });
+    cachedDbVapidKeys = generated;
+    return {
+      publicKey: generated.publicKey,
+      privateKey: generated.privateKey,
+      configured: true,
+      publicKeyMalformed: false,
+      privateKeyMalformed: false,
+    };
+  } catch {
+    return envKeys;
+  }
+}
+
 export interface EffectiveSamvaadScope {
   orgId: string;
   workspaceId: string;
@@ -45,8 +136,7 @@ export interface EffectiveSamvaadScope {
 }
 
 export function getEffectiveSamvaadScope(): EffectiveSamvaadScope {
-  const db = readDb();
-  const saved = db.samvaad_scope;
+  const saved = cachedScopeOverride;
 
   const envOrgId = cleanEnv('SARVAM_ORG_ID');
   const envWorkspaceId = cleanEnv('SARVAM_WORKSPACE_ID');
@@ -190,6 +280,8 @@ export function loadSamvaadConfig():
 
 export interface ApiStatusSnapshot {
   ok: true;
+  databaseConfigured: boolean;
+  databaseMissing: string[];
   sarvamKeyConfigured: boolean;
   samvaadKeyConfigured: boolean;
   samvaadKeySource: 'dedicated' | 'fallback' | 'none';
@@ -210,21 +302,26 @@ export interface ApiStatusSnapshot {
   testNumberGuardActive: boolean;
   allowedTestPhoneConfigured: boolean;
   cronEnabled: boolean;
+  cronSecretConfigured: boolean;
   vapidConfigured: boolean;
   vapidPublicKey: string | null;
   vapidMisconfigured: boolean;
 }
 
-export function getApiStatusSnapshot(): ApiStatusSnapshot {
+export async function getApiStatusSnapshot(): Promise<ApiStatusSnapshot> {
+  await refreshSamvaadScopeCache();
+  const dbCfg = getSupabaseConfig();
   const samvaad = loadSamvaadConfig();
   const scope = getEffectiveSamvaadScope();
   const samvaadKeySource = getSamvaadApiKeySource();
-  const vapid = getValidatedVapidKeys();
+  const vapid = await resolveVapidKeys();
   const allowAllPhones = cleanEnv('ALLOW_ALL_PHONE_NUMBERS').toLowerCase() === 'true';
   const allowedTestPhoneSet = Boolean(cleanEnv('ALLOWED_TEST_PHONE_NUMBER'));
 
   return {
     ok: true,
+    databaseConfigured: dbCfg.configured,
+    databaseMissing: [...dbCfg.missing, ...dbCfg.invalid],
     sarvamKeyConfigured: Boolean(getSarvamApiKey()),
     samvaadKeyConfigured: samvaadKeySource !== 'none',
     samvaadKeySource,
@@ -233,7 +330,8 @@ export function getApiStatusSnapshot(): ApiStatusSnapshot {
     samvaadInvalid: samvaad.ok ? [] : samvaad.invalid,
     samvaadScope: {
       orgId: scope.orgId && !scope.orgId.startsWith('sk_') ? scope.orgId : null,
-      workspaceId: scope.workspaceId && !scope.workspaceId.startsWith('sk_') ? scope.workspaceId : null,
+      workspaceId:
+        scope.workspaceId && !scope.workspaceId.startsWith('sk_') ? scope.workspaceId : null,
       appId: scope.appId && !scope.appId.startsWith('sk_') ? scope.appId : null,
       appVersion: scope.appVersion,
       hasLocalOverride: scope.hasLocalOverride,
@@ -245,6 +343,7 @@ export function getApiStatusSnapshot(): ApiStatusSnapshot {
     testNumberGuardActive: !allowAllPhones,
     allowedTestPhoneConfigured: allowedTestPhoneSet,
     cronEnabled: cleanEnv('DISABLE_CRON').toLowerCase() !== 'true',
+    cronSecretConfigured: Boolean(cleanEnv('CRON_SECRET')),
     vapidConfigured: vapid.configured,
     vapidPublicKey: vapid.publicKey,
     vapidMisconfigured: vapid.publicKeyMalformed || vapid.privateKeyMalformed,

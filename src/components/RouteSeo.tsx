@@ -70,14 +70,20 @@ export function RouteSeo() {
 
   useEffect(() => {
     const normalized = pathname.length > 1 ? pathname.replace(/\/+$/, '') : '/';
-    const isDashboard = normalized === '/dashboard' || normalized.startsWith('/dashboard/');
+    const isAuthRoute =
+      normalized === '/login' ||
+      normalized === '/signup' ||
+      normalized === '/forgot-password' ||
+      normalized === '/reset-password';
+    const isDashboard =
+      normalized === '/dashboard' || normalized.startsWith('/dashboard/') || isAuthRoute;
 
     const publicRoute = PUBLIC_ROUTE_MAP.get(normalized);
     const dashboardRoute = DASHBOARD_ROUTE_MAP.get(normalized);
     const isNotFound = !isDashboard && !publicRoute;
 
     const title = isDashboard
-      ? dashboardRoute?.title || 'Dashboard — YaadSe'
+      ? dashboardRoute?.title || (isAuthRoute ? 'Account — YaadSe' : 'Dashboard — YaadSe')
       : isNotFound
         ? 'Page not found (404) — YaadSe'
         : publicRoute?.title || seoManifest.defaultTitle;

@@ -1,11 +1,18 @@
-import { Link, Outlet, useLocation } from 'react-router-dom';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { HugeiconsIcon } from '@hugeicons/react';
-import { ArrowLeft01Icon } from '@hugeicons/core-free-icons';
+import { ArrowLeft01Icon, Logout01Icon } from '@hugeicons/core-free-icons';
 import { FilledIcon, type FilledIconName } from './FilledIcon';
 import { YaadSeLogo } from '../YaadSeLogo';
 import { PWAInstallButton } from '../PWAInstallButton';
+import { useAuth } from '@/context/AuthContext';
 
-export type DashboardSectionId = 'today' | 'schedule' | 'history' | 'notifications' | 'family';
+export type DashboardSectionId =
+  | 'today'
+  | 'schedule'
+  | 'history'
+  | 'notifications'
+  | 'family'
+  | 'profile';
 
 interface DashboardNavProps {
   activeSection: DashboardSectionId;
@@ -24,6 +31,7 @@ const NAV_ENTRIES: {
   { id: 'history', label: 'History', mobileLabel: 'History', to: '/dashboard/history', icon: 'history' },
   { id: 'notifications', label: 'Notifications', mobileLabel: 'Alerts', to: '/dashboard/notifications', icon: 'bell' },
   { id: 'family', label: 'Family', mobileLabel: 'Family', to: '/dashboard/family', icon: 'family' },
+  { id: 'profile', label: 'Profile', mobileLabel: 'Profile', to: '/dashboard/profile', icon: 'user' },
 ];
 
 // Each sidebar row is 38px tall with a 4px vertical gap = 42px pitch.
@@ -34,21 +42,29 @@ function getSectionFromPath(pathname: string): DashboardSectionId {
   if (pathname.startsWith('/dashboard/history')) return 'history';
   if (pathname.startsWith('/dashboard/notifications')) return 'notifications';
   if (pathname.startsWith('/dashboard/family')) return 'family';
+  if (pathname.startsWith('/dashboard/profile')) return 'profile';
   return 'today';
 }
 
 export function DashboardNav({ activeSection, onSelectSection }: DashboardNavProps) {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
   const activeIndex = Math.max(
     0,
     NAV_ENTRIES.findIndex((entry) => entry.id === activeSection)
   );
+
+  const handleSignOut = async () => {
+    await logout();
+    navigate('/', { replace: true });
+  };
 
   return (
     <>
       {/* Persistent Desktop Sidebar — pure GPU transform indicator, zero layout thrash */}
       <aside
         aria-label="Dashboard navigation"
-        className="hidden lg:flex lg:flex-col lg:justify-between lg:w-48 lg:shrink-0 lg:sticky lg:top-0 lg:h-screen bg-[#ECE9E1]/80 border-r border-[#141413]/9 px-3 py-4 shadow-[inset_-1px_0_0_rgba(255,255,255,0.45)]"
+        className="hidden lg:flex lg:flex-col lg:justify-between lg:w-52 lg:shrink-0 lg:sticky lg:top-0 lg:h-screen bg-[#ECE9E1]/80 border-r border-[#141413]/9 px-3 py-4 shadow-[inset_-1px_0_0_rgba(255,255,255,0.45)]"
       >
         <div>
           <Link
@@ -91,7 +107,24 @@ export function DashboardNav({ activeSection, onSelectSection }: DashboardNavPro
         </div>
 
         <div className="pt-3 border-t border-[#141413]/8 flex flex-col gap-1.5">
+          {user ? (
+            <Link
+              to="/dashboard/profile"
+              className="px-2.5 py-2 rounded-lg hover:bg-[#E2DED4]/75 transition-colors block min-w-0"
+            >
+              <p className="text-[12.5px] font-medium text-[#141413] truncate">{user.fullName}</p>
+              <p className="text-[11px] text-[#5E5B54] truncate">{user.email}</p>
+            </Link>
+          ) : null}
           <PWAInstallButton variant="sidebar" />
+          <button
+            type="button"
+            onClick={handleSignOut}
+            className="h-9 px-2.5 rounded-lg inline-flex items-center gap-1.5 text-[12px] font-medium text-[#5E5B54] hover:text-[#141413] hover:bg-[#E2DED4]/75 transition-colors w-full whitespace-nowrap cursor-pointer"
+          >
+            <HugeiconsIcon icon={Logout01Icon} size={13} strokeWidth={2} aria-hidden="true" />
+            <span>Sign out</span>
+          </button>
           <Link
             to="/"
             className="yaadse-arrow-back h-9 px-2.5 rounded-lg inline-flex items-center gap-1.5 text-[12px] font-medium text-[#5E5B54] hover:text-[#141413] hover:bg-[#E2DED4]/75 transition-colors w-full whitespace-nowrap"
@@ -108,12 +141,12 @@ export function DashboardNav({ activeSection, onSelectSection }: DashboardNavPro
         </div>
       </aside>
 
-      {/* Floating Glassmorphic Pill Mobile Bottom Navigation — dark ink when active/tapped, no inner tab bg */}
+      {/* Floating Glassmorphic Mobile Bottom Navigation */}
       <nav
         aria-label="Mobile dashboard navigation"
-        className="lg:hidden fixed inset-x-2.5 bottom-[calc(0.6rem+env(safe-area-inset-bottom))] z-40 pointer-events-none flex justify-center"
+        className="lg:hidden fixed inset-x-2 bottom-[calc(0.6rem+env(safe-area-inset-bottom))] z-40 pointer-events-none flex justify-center"
       >
-        <div className="pointer-events-auto w-full max-w-[392px] rounded-full bg-[#F3F1EB]/75 backdrop-blur-xl backdrop-saturate-150 border border-white/65 ring-1 ring-[#141413]/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.9),0_10px_28px_-10px_rgba(20,20,19,0.24)] px-1.5 py-1 grid grid-cols-5 gap-0.5">
+        <div className="pointer-events-auto w-full max-w-[420px] rounded-full bg-[#F3F1EB]/80 backdrop-blur-xl backdrop-saturate-150 border border-white/65 ring-1 ring-[#141413]/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.9),0_10px_28px_-10px_rgba(20,20,19,0.24)] px-1.5 py-1 grid grid-cols-6 gap-0.5">
           {NAV_ENTRIES.map((entry) => {
             const isActive = activeSection === entry.id;
             return (
@@ -131,7 +164,7 @@ export function DashboardNav({ activeSection, onSelectSection }: DashboardNavPro
               >
                 <FilledIcon
                   name={entry.icon}
-                  size={16.5}
+                  size={16}
                   className={isActive ? 'text-[#141413]' : 'text-[#6A665E]/75'}
                 />
                 <span className="text-[10px] leading-none whitespace-nowrap">

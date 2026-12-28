@@ -37,6 +37,13 @@ import { PrivacyPage } from './pages/PrivacyPage';
 import { TermsPage } from './pages/TermsPage';
 import { LanguagesPage } from './pages/LanguagesPage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { LoginPage } from './pages/LoginPage';
+import { SignupPage } from './pages/SignupPage';
+import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
+import { ResetPasswordPage } from './pages/ResetPasswordPage';
+import { ProfilePage } from './pages/ProfilePage';
+import { AuthProvider } from './context/AuthContext';
+import { RequireAuth } from './components/auth/RequireAuth';
 
 function ScrollToTop() {
   const { pathname, hash } = useLocation();
@@ -245,13 +252,24 @@ function AnimatedRoutes() {
       <Route path="/languages" element={<PageTransition key="/languages"><LanguagesPage /></PageTransition>} />
       <Route path="/privacy" element={<PageTransition key="/privacy"><PrivacyPage /></PageTransition>} />
       <Route path="/terms" element={<PageTransition key="/terms"><TermsPage /></PageTransition>} />
+      <Route path="/login" element={<PageTransition key="/login"><LoginPage /></PageTransition>} />
+      <Route path="/signup" element={<PageTransition key="/signup"><SignupPage /></PageTransition>} />
+      <Route path="/forgot-password" element={<PageTransition key="/forgot-password"><ForgotPasswordPage /></PageTransition>} />
+      <Route path="/reset-password" element={<PageTransition key="/reset-password"><ResetPasswordPage /></PageTransition>} />
       <Route path="/tos" element={<Navigate to="/terms" replace />} />
-      <Route element={<DashboardLayout />}>
+      <Route
+        element={
+          <RequireAuth>
+            <DashboardLayout />
+          </RequireAuth>
+        }
+      >
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/dashboard/schedule" element={<SchedulePage />} />
         <Route path="/dashboard/history" element={<HistoryPage />} />
         <Route path="/dashboard/notifications" element={<NotificationsPage />} />
         <Route path="/dashboard/family" element={<FamilyPage />} />
+        <Route path="/dashboard/profile" element={<ProfilePage />} />
       </Route>
       <Route path="*" element={<PageTransition key="/404"><NotFoundPage /></PageTransition>} />
     </Routes>
@@ -261,13 +279,15 @@ function AnimatedRoutes() {
 export default function App() {
   return (
     <MotionConfig reducedMotion="user">
-      <BrowserRouter>
-        <ScrollToTop />
-        <RouteSeo />
-        <AnimatedRoutes />
-        <OfflineIndicator />
-        <HapticsProvider />
-      </BrowserRouter>
+      <AuthProvider>
+        <BrowserRouter>
+          <ScrollToTop />
+          <RouteSeo />
+          <AnimatedRoutes />
+          <OfflineIndicator />
+          <HapticsProvider />
+        </BrowserRouter>
+      </AuthProvider>
     </MotionConfig>
   );
 }

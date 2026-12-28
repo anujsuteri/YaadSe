@@ -1,6 +1,6 @@
-// Local Sarvam Samvaad webhook handler.
-// - Verifies secret token (cloudflared tunnel) and/or Sarvam HMAC-SHA256 on RAW body bytes
-// - Duplicate-safe via webhook_event_key
+// Sarvam Samvaad webhook & Analytics reconciliation outcome processor (Supabase-backed).
+// - Verifies secret token and/or Sarvam HMAC-SHA256 on RAW body bytes
+// - Duplicate-safe via unique webhook_event_key constraint
 // - Prefers connectivity_status over completion_status so no_answer/busy always retry once (+15m)
 // - Fetches missing transcript via Sarvam Analytics API
 // - Runs Sarvam 105B summary + Sarvam Prism Decisions triage + mandatory emergency keyword backup
@@ -9,10 +9,20 @@
 // - Sends Web Push alerts for urgent, problem, and final no_answer
 
 import {
-  LOCAL_OWNER_ID,
+  DEFAULT_OWNER_ID,
+  createCallSlotAtomic,
+  findCallByProviderAttemptId,
+  findCallByProviderInteractionId,
+  findCallByWebhookEventKey,
+  getCallById,
+  getElderById,
+  insertHealthIssue,
+  isUuid,
+  listCalls,
   newId,
-  readDb,
-  updateDb,
+  pauseElder,
+  resolveOpenIssuesForElder,
+  updateCallById,
   type CallRecord,
 } from './store.ts';
 import { verifyIncomingWebhook } from './webhookVerify.ts';
@@ -31,6 +41,7 @@ import { fetchSarvamInteractionTranscript } from './sarvam/samvaad.ts';
 import { dispatchLocalPushAlerts } from './push.ts';
 import { ensureCallEmbeddings } from './sarvam/vectorStore.ts';
 import { trimWebhookPayload } from './security.ts';
+import { DatabaseNotConfiguredError, DatabaseOperationError } from './supabase.ts';
 
 const RETRY_DELAY_MINUTES = 15;
 
@@ -165,10 +176,21 @@ export async function handleSamvaadWebhook(params: {
     return { status: 400, body: { ok: false, error: 'Invalid JSON payload.' } };
   }
 
-  return processProviderCallOutcome({
-    payload,
-    verifyMode: verify.mode,
-  });
+  try {
+    return await processProviderCallOutcome({
+      payload,
+      verifyMode: verify.mode,
+    });
+  } catch (err) {
+    if (err instanceof DatabaseNotConfiguredError) {
+      return { status: 503, body: { ok: false, code: err.code, error: err.message } };
+    }
+    if (err instanceof DatabaseOperationError) {
+      return { status: err.status, body: { ok: false, code: err.code, error: err.message } };
+    }
+    console.error('[yaadse] Webhook processing error:', err instanceof Error ? err.message : err);
+    return { status: 500, body: { ok: false, error: 'Webhook processing failed.' } };
+  }
 }
 
 export async function processProviderCallOutcome(params: {
@@ -196,11 +218,8 @@ export async function processProviderCallOutcome(params: {
         : {}
   ) as Record<string, unknown>;
 
-  const yaadseCallId =
-    cleanStr(metadata.yaadse_call_id, 64) &&
-    /^[0-9a-f-]{36}$/i.test(String(metadata.yaadse_call_id))
-      ? String(metadata.yaadse_call_id)
-      : null;
+  const rawCallId = cleanStr(metadata.yaadse_call_id, 64);
+  const yaadseCallId = rawCallId && isUuid(rawCallId) ? rawCallId : null;
 
   const eventKey =
     params.eventKeyOverride ||
@@ -211,29 +230,31 @@ export async function processProviderCallOutcome(params: {
       'done'
     }`;
 
-  const db = readDb();
-
   // Duplicate safety check
-  const dup = db.calls.find((c) => c.webhook_event_key === eventKey);
+  const dup = await findCallByWebhookEventKey(eventKey);
   if (dup) {
     return { status: 200, body: { ok: true, duplicate: true, call_id: dup.id } };
   }
 
   // Locate existing call created by start-call / cron
-  const existingCall: CallRecord | undefined =
-    params.existingCallOverride ??
-    (yaadseCallId ? db.calls.find((c) => c.id === yaadseCallId) : undefined) ??
-    (attemptId ? db.calls.find((c) => c.provider_attempt_id === attemptId) : undefined) ??
-    (interactionId ? db.calls.find((c) => c.provider_interaction_id === interactionId) : undefined);
+  let existingCall: CallRecord | undefined = params.existingCallOverride;
+  if (!existingCall && yaadseCallId) {
+    existingCall = (await getCallById(yaadseCallId)) ?? undefined;
+  }
+  if (!existingCall && attemptId) {
+    existingCall = (await findCallByProviderAttemptId(attemptId)) ?? undefined;
+  }
+  if (!existingCall && interactionId) {
+    existingCall = (await findCallByProviderInteractionId(interactionId)) ?? undefined;
+  }
 
+  const rawMetaElderId = cleanStr(metadata.elder_id, 64);
   const elderUuid =
-    existingCall?.elder_uuid ??
-    (cleanStr(metadata.elder_id, 64) && /^[0-9a-f-]{36}$/i.test(String(metadata.elder_id))
-      ? String(metadata.elder_id)
-      : null);
+    existingCall?.elder_uuid ?? (rawMetaElderId && isUuid(rawMetaElderId) ? rawMetaElderId : null);
 
-  const elder = elderUuid ? db.elders.find((e) => e.id === elderUuid) : undefined;
+  const elder = elderUuid ? await getElderById(elderUuid) : null;
   const elderDisplayName = elder?.display_name || elder?.full_name || 'your parent';
+  const ownerId = existingCall?.owner_id || elder?.owner_id || DEFAULT_OWNER_ID;
 
   // Prefer connectivity_status so no_answer/busy always retry once even if completion_status="failed"
   const rawStatus =
@@ -277,7 +298,9 @@ export async function processProviderCallOutcome(params: {
 
   const durationSecondsRaw = payload.duration_seconds ?? payload.duration;
   const durationSeconds =
-    typeof durationSecondsRaw === 'number' && Number.isFinite(durationSecondsRaw) && durationSecondsRaw >= 0
+    typeof durationSecondsRaw === 'number' &&
+    Number.isFinite(durationSecondsRaw) &&
+    durationSecondsRaw >= 0
       ? Math.round(durationSecondsRaw)
       : null;
 
@@ -364,7 +387,6 @@ export async function processProviderCallOutcome(params: {
     (urgentKeywordHit ? `Urgent phrase mentioned in transcript ("${urgentKeywordHit}").` : null);
   const finalMedicineTaken: MedicineTakenValue = medicineTaken ?? 'unclear';
 
-  // Run Sarvam Prism Decisions triage on connected/completed calls
   const isMissedAttempt =
     mappedStatus === 'no_answer' || mappedStatus === 'busy' || mappedStatus === 'failed';
   const prismResult = isMissedAttempt
@@ -402,129 +424,130 @@ export async function processProviderCallOutcome(params: {
     : null;
 
   const nowIso = new Date().toISOString();
-  let savedCallId = existingCall?.id ?? newId();
+  let savedCall: CallRecord | null = null;
 
-  updateDb((draft) => {
-    const existing = existingCall ? draft.calls.find((c) => c.id === existingCall.id) : undefined;
-    if (existing) {
-      existing.webhook_event_key = eventKey;
-      if (attemptId) existing.provider_attempt_id = attemptId;
-      if (interactionId) existing.provider_interaction_id = interactionId;
-      existing.call_status = mappedStatus;
-      existing.connectivity_status = rawStatus;
-      existing.transcript = transcript || '';
-      existing.duration_seconds = durationSeconds;
-      existing.medicine_taken = finalMedicineTaken;
-      existing.summary = summary;
-      existing.mood = mood;
-      existing.food = food;
-      existing.problem = finalProblem;
-      existing.urgent = finalUrgent;
-      existing.urgent_keyword_hit = urgentKeywordHit;
-      existing.triage_level = triage.triage_level;
-      existing.triage_confidence = triage.triage_confidence;
-      existing.triage_probabilities = triage.triage_probabilities;
-      existing.triage_source = triage.triage_source;
-      existing.stop_requested = finalStopRequested;
-      existing.review_status = reviewStatus;
-      existing.outputs_source = outputsSource;
-      existing.raw_model_error = rawModelError;
-      existing.retry_scheduled_at = retryScheduledAt;
-      existing.raw_webhook_payload = trimWebhookPayload(payload);
-      existing.updated_at = nowIso;
-      savedCallId = existing.id;
-    } else {
-      const record: CallRecord = {
-        id: savedCallId,
-        owner_id: LOCAL_OWNER_ID,
-        elder_id: elderUuid ?? 'unknown',
-        elder_uuid: elderUuid,
-        medicine_id: null,
-        call_time_id: null,
-        medicine_name: cleanStr(metadata.medicine_name, 120) ?? 'Reminder call',
-        medicine_note: null,
-        transcript: transcript || '',
-        language:
-          normalizeSupportedLanguageCode(cleanStr(metadata.preferred_language, 30)) ?? 'hi-IN',
-        called_at: nowIso,
-        dose_date: null,
-        scheduled_time_hhmm: null,
-        duration_seconds: durationSeconds,
-        attempts: 1,
-        attempt_number: 1,
-        is_retry: false,
-        retry_of_call_id: null,
-        retry_scheduled_at: retryScheduledAt,
-        call_status: mappedStatus,
-        connectivity_status: rawStatus,
-        provider_attempt_id: attemptId,
-        provider_interaction_id: interactionId,
-        webhook_event_key: eventKey,
-        medicine_taken: finalMedicineTaken,
-        summary,
-        mood,
-        food,
-        problem: finalProblem,
-        urgent: finalUrgent,
-        urgent_keyword_hit: urgentKeywordHit,
-        triage_level: triage.triage_level,
-        triage_confidence: triage.triage_confidence,
-        triage_probabilities: triage.triage_probabilities,
-        triage_source: triage.triage_source,
-        stop_requested: finalStopRequested,
-        review_status: reviewStatus,
-        outputs_source: outputsSource,
-        raw_model_error: rawModelError,
-        last_problem_sent: null,
-        push_sent_at: null,
-        raw_webhook_payload: trimWebhookPayload(payload),
-        is_test_data: false,
-        created_at: nowIso,
-        updated_at: nowIso,
-      };
-      draft.calls.unshift(record);
-    }
+  if (existingCall) {
+    savedCall = await updateCallById(existingCall.id, {
+      webhook_event_key: eventKey,
+      ...(attemptId ? { provider_attempt_id: attemptId } : {}),
+      ...(interactionId ? { provider_interaction_id: interactionId } : {}),
+      call_status: mappedStatus,
+      connectivity_status: rawStatus,
+      transcript: transcript || '',
+      duration_seconds: durationSeconds,
+      medicine_taken: finalMedicineTaken,
+      summary,
+      mood,
+      food,
+      problem: finalProblem,
+      urgent: finalUrgent,
+      urgent_keyword_hit: urgentKeywordHit,
+      triage_level: triage.triage_level,
+      triage_confidence: triage.triage_confidence,
+      triage_probabilities: triage.triage_probabilities,
+      triage_source: triage.triage_source,
+      stop_requested: finalStopRequested,
+      review_status: reviewStatus,
+      outputs_source: outputsSource,
+      raw_model_error: rawModelError,
+      retry_scheduled_at: retryScheduledAt,
+      raw_webhook_payload: trimWebhookPayload(payload),
+      updated_at: nowIso,
+    });
+  } else {
+    const record: CallRecord = {
+      id: newId(),
+      owner_id: ownerId,
+      elder_id: elderUuid ?? 'unknown',
+      elder_uuid: elderUuid,
+      medicine_id: null,
+      call_time_id: null,
+      medicine_name: cleanStr(metadata.medicine_name, 120) ?? 'Reminder call',
+      medicine_note: null,
+      transcript: transcript || '',
+      language:
+        normalizeSupportedLanguageCode(cleanStr(metadata.preferred_language, 30)) ?? 'hi-IN',
+      called_at: nowIso,
+      dose_date: null,
+      scheduled_time_hhmm: null,
+      duration_seconds: durationSeconds,
+      attempts: 1,
+      attempt_number: 1,
+      is_retry: false,
+      retry_of_call_id: null,
+      retry_scheduled_at: retryScheduledAt,
+      call_status: mappedStatus,
+      connectivity_status: rawStatus,
+      provider_attempt_id: attemptId,
+      provider_interaction_id: interactionId,
+      webhook_event_key: eventKey,
+      medicine_taken: finalMedicineTaken,
+      summary,
+      mood,
+      food,
+      problem: finalProblem,
+      urgent: finalUrgent,
+      urgent_keyword_hit: urgentKeywordHit,
+      triage_level: triage.triage_level,
+      triage_confidence: triage.triage_confidence,
+      triage_probabilities: triage.triage_probabilities,
+      triage_source: triage.triage_source,
+      stop_requested: finalStopRequested,
+      review_status: reviewStatus,
+      outputs_source: outputsSource,
+      raw_model_error: rawModelError,
+      last_problem_sent: null,
+      push_sent_at: null,
+      raw_webhook_payload: trimWebhookPayload(payload),
+      is_test_data: false,
+      created_at: nowIso,
+      updated_at: nowIso,
+    };
 
-    // Stop-requested rule: immediately pause future calls for this elder
-    if (finalStopRequested && elderUuid) {
-      const targetElder = draft.elders.find((e) => e.id === elderUuid);
-      if (targetElder) {
-        targetElder.calls_paused = true;
-        targetElder.paused_reason = stopKeywordHit
-          ? `Elder asked to stop calls ("${stopKeywordHit}").`
-          : 'Elder asked to stop future calls during check-in.';
-        targetElder.paused_at = nowIso;
-        targetElder.updated_at = nowIso;
-      }
+    const inserted = await createCallSlotAtomic(record);
+    if (inserted.duplicate) {
+      return { status: 200, body: { ok: true, duplicate: true, call_id: null } };
     }
+    savedCall = inserted.call;
+  }
 
-    // Follow-up health problem memory
-    if (problemResolved && elderUuid) {
-      for (const issue of draft.health_issues) {
-        if (issue.elder_id === elderUuid && issue.status === 'open') {
-          issue.status = 'resolved';
-          issue.resolved_at = nowIso;
-          issue.resolved_call_id = savedCallId;
-          issue.resolution_note = 'Elder confirmed feeling better on follow-up call.';
-        }
-      }
-    }
-    if (finalProblem && elderUuid) {
-      draft.health_issues.unshift({
-        id: newId(),
-        owner_id: LOCAL_OWNER_ID,
-        elder_id: elderUuid,
-        source_call_id: savedCallId,
-        resolved_call_id: null,
-        summary: finalProblem,
-        severity: finalUrgent ? 'urgent' : 'problem',
-        status: 'open',
-        reported_at: nowIso,
-        resolved_at: null,
-        resolution_note: null,
-      });
-    }
-  });
+  const savedCallId = savedCall?.id ?? existingCall?.id ?? newId();
+
+  // Stop-requested rule: immediately pause future calls for this elder
+  if (finalStopRequested && elderUuid) {
+    await pauseElder(
+      elderUuid,
+      stopKeywordHit
+        ? `Elder asked to stop calls ("${stopKeywordHit}").`
+        : 'Elder asked to stop future calls during check-in.',
+      nowIso
+    );
+  }
+
+  // Follow-up health problem memory
+  if (problemResolved && elderUuid) {
+    await resolveOpenIssuesForElder(
+      elderUuid,
+      savedCallId,
+      'Elder confirmed feeling better on follow-up call.',
+      nowIso
+    );
+  }
+  if (finalProblem && elderUuid) {
+    await insertHealthIssue({
+      id: newId(),
+      owner_id: ownerId,
+      elder_id: elderUuid,
+      source_call_id: isUuid(savedCallId) ? savedCallId : null,
+      resolved_call_id: null,
+      summary: finalProblem,
+      severity: finalUrgent ? 'urgent' : 'problem',
+      status: 'open',
+      reported_at: nowIso,
+      resolved_at: null,
+      resolution_note: null,
+    });
+  }
 
   // Web Push alerts for urgent, problem, and final no_answer
   const isFinalNoAnswer =
@@ -549,6 +572,7 @@ export async function processProviderCallOutcome(params: {
 
     pushResult = await dispatchLocalPushAlerts({
       elderId: elderUuid,
+      ownerId,
       payload: {
         title,
         body,
@@ -560,21 +584,20 @@ export async function processProviderCallOutcome(params: {
     });
 
     if (pushResult.sent > 0) {
-      updateDb((draft) => {
-        const c = draft.calls.find((row) => row.id === savedCallId);
-        if (c) c.push_sent_at = new Date().toISOString();
-      });
+      await updateCallById(savedCallId, { push_sent_at: new Date().toISOString() });
     }
   }
 
-  // Index call & problem vectors locally for History semantic search & recurrence detection
-  const afterSaveCalls = readDb().calls;
-  const savedCallSnapshot = afterSaveCalls.find((c) => c.id === savedCallId);
-  if (savedCallSnapshot) {
-    void ensureCallEmbeddings([
-      savedCallSnapshot,
-      ...afterSaveCalls.filter((c) => c.id !== savedCallId).slice(0, 40),
-    ]).catch(() => undefined);
+  // Index call & problem vectors online for History semantic search & recurrence detection
+  if (savedCall) {
+    void listCalls({ ownerId, limit: 40 })
+      .then((res) =>
+        ensureCallEmbeddings([
+          savedCall!,
+          ...res.calls.filter((c) => c.id !== savedCall!.id),
+        ])
+      )
+      .catch(() => undefined);
   }
 
   return {

@@ -1,7 +1,6 @@
 /**
- * Supabase-ready mock data types and call history rows for /dashboard/history.
- * Field names use snake_case to mirror future Postgres table rows cleanly.
- * All records below are Sample data.
+ * Types and call history interfaces for /dashboard/history.
+ * Field names use snake_case to mirror database table rows cleanly.
  */
 
 export type HistoryDoseStatus = 'taken' | 'not_taken' | 'no_answer';

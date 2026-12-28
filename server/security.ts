@@ -1,16 +1,14 @@
 // Server-side validation, rate limiting, and secret-hygiene helpers for YaadSe.
-// Zero external dependencies; designed for safe, bounded memory usage at 1,000+ users.
+// Zero local filesystem writes; designed for safe, bounded memory usage at 1,000+ users.
 
 import type { NextFunction, Request, Response } from 'express';
 import crypto from 'node:crypto';
-import fs from 'node:fs';
 import net from 'node:net';
-import path from 'node:path';
 
 // 65-byte uncompressed P-256 public key in unpadded base64url starts with 0x04 -> 'B'
-const VAPID_PUBLIC_KEY_PATTERN = /^B[A-Za-z0-9_-]{85,87}$/;
+export const VAPID_PUBLIC_KEY_PATTERN = /^B[A-Za-z0-9_-]{85,87}$/;
 // 32-byte P-256 private scalar in unpadded base64url is 43 chars (42-44 tolerance)
-const VAPID_PRIVATE_KEY_PATTERN = /^[A-Za-z0-9_-]{42,44}$/;
+export const VAPID_PRIVATE_KEY_PATTERN = /^[A-Za-z0-9_-]{42,44}$/;
 
 // Strict 24-hour clock format (00:00 through 23:59)
 const TIME_HHMM_PATTERN = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
@@ -28,36 +26,7 @@ export interface ValidatedVapidKeys {
   privateKeyMalformed: boolean;
 }
 
-let cachedAutoVapid: { publicKey: string; privateKey: string } | null = null;
-
-function getAutoVapidFilePath(): string {
-  const configuredDb = process.env.DATA_FILE?.trim();
-  const dataDir = configuredDb
-    ? path.dirname(path.resolve(configuredDb))
-    : path.resolve(process.cwd(), 'server', 'data');
-  return path.join(dataDir, 'vapid-keys.json');
-}
-
-function getOrCreateAutoVapidKeys(): { publicKey: string; privateKey: string } | null {
-  if (cachedAutoVapid) return cachedAutoVapid;
-  const filePath = getAutoVapidFilePath();
-  try {
-    if (fs.existsSync(filePath)) {
-      const parsed = JSON.parse(fs.readFileSync(filePath, 'utf8')) as {
-        publicKey?: unknown;
-        privateKey?: unknown;
-      };
-      const pub = typeof parsed.publicKey === 'string' ? parsed.publicKey.trim() : '';
-      const priv = typeof parsed.privateKey === 'string' ? parsed.privateKey.trim() : '';
-      if (VAPID_PUBLIC_KEY_PATTERN.test(pub) && VAPID_PRIVATE_KEY_PATTERN.test(priv)) {
-        cachedAutoVapid = { publicKey: pub, privateKey: priv };
-        return cachedAutoVapid;
-      }
-    }
-  } catch {
-    // Regenerate below if corrupted/unreadable
-  }
-
+export function generateVapidKeyPair(): { publicKey: string; privateKey: string } | null {
   try {
     const ecdh = crypto.createECDH('prime256v1');
     ecdh.generateKeys();
@@ -73,33 +42,18 @@ function getOrCreateAutoVapidKeys(): { publicKey: string; privateKey: string } |
       .replace(/\+/g, '-')
       .replace(/\//g, '_')
       .replace(/=+$/g, '');
-
     if (!VAPID_PUBLIC_KEY_PATTERN.test(publicKey) || !VAPID_PRIVATE_KEY_PATTERN.test(privateKey)) {
       return null;
     }
-
-    fs.mkdirSync(path.dirname(filePath), { recursive: true });
-    const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
-    fs.writeFileSync(tmpPath, JSON.stringify({ publicKey, privateKey }, null, 2), {
-      encoding: 'utf8',
-      mode: 0o600,
-    });
-    fs.renameSync(tmpPath, filePath);
-    cachedAutoVapid = { publicKey, privateKey };
-    return cachedAutoVapid;
+    return { publicKey, privateKey };
   } catch {
     return null;
   }
 }
 
-let loggedVapidFallbackWarning = false;
-
 /**
- * Strictly validates VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY before exposing the
- * public key via /api/status or signing Web Push JWTs. When env vars are absent,
- * partial, or contain invalid placeholder values, falls back cleanly to an
- * auto-generated P-256 keypair stored in gitignored server/data/vapid-keys.json
- * so browser push alerts work out of the box.
+ * Strictly validates VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY from environment variables.
+ * Never falls back to local disk files.
  */
 export function getValidatedVapidKeys(): ValidatedVapidKeys {
   const rawPub = cleanRawEnv('VAPID_PUBLIC_KEY');
@@ -118,24 +72,6 @@ export function getValidatedVapidKeys(): ValidatedVapidKeys {
     };
   }
 
-  const envHadInvalidValue = rawPub.length > 0 || rawPriv.length > 0;
-  const autoKeys = getOrCreateAutoVapidKeys();
-  if (autoKeys) {
-    if (envHadInvalidValue && !loggedVapidFallbackWarning) {
-      loggedVapidFallbackWarning = true;
-      console.warn(
-        '[YaadSe] Configured push alert keys were incomplete or invalid; using auto-generated local P-256 keys from server/data/vapid-keys.json.'
-      );
-    }
-    return {
-      publicKey: autoKeys.publicKey,
-      privateKey: autoKeys.privateKey,
-      configured: true,
-      publicKeyMalformed: false,
-      privateKeyMalformed: false,
-    };
-  }
-
   return {
     publicKey: null,
     privateKey: null,
@@ -143,6 +79,30 @@ export function getValidatedVapidKeys(): ValidatedVapidKeys {
     publicKeyMalformed: rawPub.length > 0 && !publicValid,
     privateKeyMalformed: rawPriv.length > 0 && !privateValid,
   };
+}
+
+export function verifyCronSecretHeader(req: Request): { ok: boolean; status: number; reason?: string } {
+  const expected = cleanRawEnv('CRON_SECRET');
+  if (!expected) {
+    return {
+      ok: false,
+      status: 503,
+      reason: 'CRON_SECRET is not configured in server Secrets.',
+    };
+  }
+  const auth = typeof req.headers.authorization === 'string' ? req.headers.authorization.trim() : '';
+  const bearer = auth.toLowerCase().startsWith('bearer ') ? auth.slice(7).trim() : '';
+  const custom = typeof req.headers['x-cron-secret'] === 'string' ? req.headers['x-cron-secret'].trim() : '';
+  const provided = bearer || custom;
+  if (!provided) {
+    return { ok: false, status: 401, reason: 'Missing cron authorization secret.' };
+  }
+  const a = Buffer.from(provided, 'utf8');
+  const b = Buffer.from(expected, 'utf8');
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+    return { ok: false, status: 401, reason: 'Invalid cron authorization secret.' };
+  }
+  return { ok: true, status: 200 };
 }
 
 export function isValidTimeHHMM(value: string): boolean {
@@ -180,7 +140,9 @@ function isPrivateOrReservedIpv6(ip: string): boolean {
  * Validates that a Web Push subscription endpoint uses HTTPS and does not
  * point to loopback, private, link-local, or cloud-metadata hosts.
  */
-export function validatePushEndpointUrl(endpoint: string): { ok: true; url: URL } | { ok: false; reason: string } {
+export function validatePushEndpointUrl(
+  endpoint: string
+): { ok: true; url: URL } | { ok: false; reason: string } {
   const trimmed = endpoint.trim();
   if (!trimmed || trimmed.length > 2048) {
     return { ok: false, reason: 'Push endpoint URL is missing or too long.' };
@@ -226,7 +188,7 @@ export function validatePushEndpointUrl(endpoint: string): { ok: true; url: URL 
 }
 
 /**
- * Caps stored webhook payloads so repeated large payloads cannot bloat the JSON database.
+ * Caps stored webhook payloads so oversized payloads cannot bloat database storage.
  */
 export function trimWebhookPayload(
   payload: Record<string, unknown>,
@@ -297,7 +259,6 @@ export function createRateLimiter(options: RateLimiterOptions) {
         buckets.delete(key);
       }
     }
-    // If still above cap under distributed spike, evict oldest inserted keys
     if (buckets.size > maxEntries) {
       const dropCount = buckets.size - maxEntries;
       let dropped = 0;

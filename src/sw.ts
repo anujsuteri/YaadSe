@@ -84,14 +84,8 @@ registerRoute(
   })
 );
 
-// Safe read-only dashboard API GET endpoints — NetworkFirst with offline cache fallback
+// Safe public read-only API GET endpoints — private user records are never cached in the service worker.
 const CACHEABLE_API_PATHS = [
-  '/api/status',
-  '/api/elder',
-  '/api/medicines',
-  '/api/calls',
-  '/api/health-issues',
-  '/api/family',
   '/api/sarvam/agent-voice',
 ];
 

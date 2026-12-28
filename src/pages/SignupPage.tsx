@@ -1,0 +1,269 @@
+import { useState, type FormEvent } from 'react';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { HugeiconsIcon } from '@hugeicons/react';
+import { ViewIcon, ViewOffIcon, CheckmarkCircle02Icon } from '@hugeicons/core-free-icons';
+import { AuthShell } from '@/components/auth/AuthShell';
+import { useAuth } from '@/context/AuthContext';
+import { getSafeRedirectPath } from '@/lib/authToken';
+import { haptic } from '@/lib/haptics';
+
+const MIN_PASSWORD_LENGTH = 8;
+
+export function SignupPage() {
+  const { signup, isAuthenticated, loading } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const redirectTo = getSafeRedirectPath(
+    (location.state as { from?: string } | null)?.from,
+    '/dashboard'
+  );
+
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [verificationMsg, setVerificationMsg] = useState('');
+
+  if (!loading && isAuthenticated) {
+    return <Navigate to={redirectTo} replace />;
+  }
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setErrorMsg('');
+
+    const cleanName = fullName.trim();
+    const cleanEmail = email.trim().toLowerCase();
+
+    if (cleanName.length < 2) {
+      setErrorMsg('Please enter your full name.');
+      haptic.error();
+      return;
+    }
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail)) {
+      setErrorMsg('Please enter a valid email address.');
+      haptic.error();
+      return;
+    }
+    if (password.length < MIN_PASSWORD_LENGTH) {
+      setErrorMsg(`Password must be at least ${MIN_PASSWORD_LENGTH} characters long.`);
+      haptic.error();
+      return;
+    }
+    if (password !== confirmPassword) {
+      setErrorMsg('Passwords do not match.');
+      haptic.error();
+      return;
+    }
+    if (!acceptedTerms) {
+      setErrorMsg('Please agree to the Terms of Service and Privacy Policy.');
+      haptic.error();
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const result = await signup({
+        fullName: cleanName,
+        email: cleanEmail,
+        password,
+        acceptedTerms,
+      });
+      haptic.success();
+      if (result.needsEmailVerification) {
+        setVerificationMsg(
+          result.message || 'Check your email inbox to confirm your address before signing in.'
+        );
+      } else {
+        navigate(redirectTo, { replace: true });
+      }
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Could not create your account right now.');
+      haptic.error();
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (verificationMsg) {
+    return (
+      <AuthShell
+        title="Check your email"
+        subtitle="One quick confirmation before you start scheduling calls."
+        footer={
+          <Link
+            to="/login"
+            className="font-medium text-[#141413] underline underline-offset-4 hover:opacity-75 transition-opacity"
+          >
+            Go to sign in
+          </Link>
+        }
+      >
+        <div
+          role="status"
+          className="rounded-2xl border border-[#2F6F4E]/22 bg-[#E7F4EC] p-5 text-[13.5px] leading-relaxed text-[#1D4F35] flex items-start gap-3"
+        >
+          <HugeiconsIcon
+            icon={CheckmarkCircle02Icon}
+            size={20}
+            strokeWidth={1.8}
+            className="shrink-0 mt-0.5"
+            aria-hidden="true"
+          />
+          <div>
+            <p className="font-medium text-[#163D29]">Verification link sent</p>
+            <p className="mt-1">{verificationMsg}</p>
+            <p className="mt-2 text-[12.5px] text-[#1D4F35]/80">
+              Sent to <span className="font-medium">{email.trim().toLowerCase()}</span>.
+            </p>
+          </div>
+        </div>
+      </AuthShell>
+    );
+  }
+
+  return (
+    <AuthShell
+      title="Create your family account"
+      subtitle="Set up calm medicine reminder calls and wellness check-ins in minutes."
+      footer={
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span>Already have an account?</span>
+          <Link
+            to="/login"
+            state={{ from: redirectTo }}
+            className="font-medium text-[#141413] underline underline-offset-4 hover:opacity-75 transition-opacity"
+          >
+            Sign in
+          </Link>
+        </div>
+      }
+    >
+      {errorMsg ? (
+        <div
+          role="alert"
+          className="mb-4 rounded-xl border border-[#B4342D]/25 bg-[#FBEBE9] px-4 py-3 text-[13px] text-[#8E241E]"
+        >
+          {errorMsg}
+        </div>
+      ) : null}
+
+      <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+        <div>
+          <label htmlFor="signup-name" className="block text-[12.5px] font-medium text-[#141413] mb-1.5">
+            Full name
+          </label>
+          <input
+            id="signup-name"
+            type="text"
+            autoComplete="name"
+            required
+            value={fullName}
+            onChange={(e) => setFullName(e.target.value)}
+            placeholder="e.g., Lalit Suteri"
+            className="yaadse-input w-full h-11 rounded-xl border border-[#141413]/14 bg-[#FBFBF9] px-3.5 text-[14px] text-[#141413] placeholder:text-[#8E8A81]"
+          />
+        </div>
+
+        <div>
+          <label htmlFor="signup-email" className="block text-[12.5px] font-medium text-[#141413] mb-1.5">
+            Email address
+          </label>
+          <input
+            id="signup-email"
+            type="email"
+            autoComplete="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="you@example.com"
+            className="yaadse-input w-full h-11 rounded-xl border border-[#141413]/14 bg-[#FBFBF9] px-3.5 text-[14px] text-[#141413] placeholder:text-[#8E8A81]"
+          />
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label htmlFor="signup-password" className="block text-[12.5px] font-medium text-[#141413] mb-1.5">
+              Password
+            </label>
+            <div className="relative">
+              <input
+                id="signup-password"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="new-password"
+                required
+                minLength={MIN_PASSWORD_LENGTH}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Min 8 characters"
+                className="yaadse-input w-full h-11 rounded-xl border border-[#141413]/14 bg-[#FBFBF9] pl-3.5 pr-10 text-[14px] text-[#141413] placeholder:text-[#8E8A81]"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg inline-flex items-center justify-center text-[#5E5B54] hover:text-[#141413] hover:bg-[#ECE9E1] transition-colors cursor-pointer"
+              >
+                <HugeiconsIcon
+                  icon={showPassword ? ViewOffIcon : ViewIcon}
+                  size={15}
+                  strokeWidth={1.8}
+                  aria-hidden="true"
+                />
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label htmlFor="signup-confirm" className="block text-[12.5px] font-medium text-[#141413] mb-1.5">
+              Confirm password
+            </label>
+            <input
+              id="signup-confirm"
+              type={showPassword ? 'text' : 'password'}
+              autoComplete="new-password"
+              required
+              minLength={MIN_PASSWORD_LENGTH}
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              placeholder="Re-enter password"
+              className="yaadse-input w-full h-11 rounded-xl border border-[#141413]/14 bg-[#FBFBF9] px-3.5 text-[14px] text-[#141413] placeholder:text-[#8E8A81]"
+            />
+          </div>
+        </div>
+
+        <label className="flex items-start gap-2.5 pt-1 text-[12.5px] leading-relaxed text-[#5E5B54] cursor-pointer">
+          <input
+            type="checkbox"
+            checked={acceptedTerms}
+            onChange={(e) => setAcceptedTerms(e.target.checked)}
+            className="mt-0.5 h-4 w-4 rounded border-[#141413]/30 accent-[#141413] shrink-0"
+          />
+          <span>
+            I agree to the{' '}
+            <Link to="/terms" className="text-[#141413] underline underline-offset-4">
+              Terms of Service
+            </Link>{' '}
+            and{' '}
+            <Link to="/privacy" className="text-[#141413] underline underline-offset-4">
+              Privacy Policy
+            </Link>
+            .
+          </span>
+        </label>
+
+        <button
+          type="submit"
+          disabled={submitting}
+          className="yaadse-btn-dark w-full h-11 rounded-full text-[13.5px] font-medium inline-flex items-center justify-center disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+        >
+          {submitting ? 'Creating account…' : 'Create account'}
+        </button>
+      </form>
+    </AuthShell>
+  );
+}

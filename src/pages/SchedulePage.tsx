@@ -289,7 +289,7 @@ export function SchedulePage() {
       setSaveMessage(
         saved.call_times.includes(currentIstNow)
           ? `Saved ${saved.medicine_name} — scheduled for right now (${formatTime12Hour(currentIstNow)} IST), dialing shortly.`
-          : `Saved ${saved.medicine_name} locally.`
+          : `Saved ${saved.medicine_name}.`
       );
       haptic.success();
       closeMedForm();
@@ -353,7 +353,7 @@ export function SchedulePage() {
       setElderPhone(formatPhoneDisplay(saved.phone_e164));
       setSaveStatus('success');
       setSaveMessage(
-        `Saved ${saved.full_name} locally (${saved.consent_given ? 'consent recorded' : 'consent required before calls'}).`
+        `Saved ${saved.full_name} (${saved.consent_given ? 'consent recorded' : 'consent required before calls'}).`
       );
       haptic.success();
     } catch (err) {
@@ -1001,7 +1001,7 @@ export function SchedulePage() {
                   </AnimatePresence>
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
                     <p className="text-[13px] font-medium text-[#141413] tabular-nums">
-                      {summaryLabel} · Saved locally on this server
+                      {summaryLabel} · Saved securely online
                     </p>
                     <div className="flex flex-wrap items-center gap-2">
                       {elder || medicines.length > 0 ? (
