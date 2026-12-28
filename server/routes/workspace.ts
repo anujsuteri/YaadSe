@@ -11,6 +11,7 @@ import {
 import { normalizeSupportedLanguageCode } from '../sarvam/languages.ts';
 import { dispatchLocalPushAlerts } from '../push.ts';
 import { isValidTimeHHMM, validatePushEndpointUrl } from '../security.ts';
+import { triggerDueCallsCheckSoon } from '../cron.ts';
 
 export function createWorkspaceRouter(): Router {
   const router = Router();
@@ -102,6 +103,9 @@ export function createWorkspaceRouter(): Router {
       return record;
     });
 
+    if (saved.consent_given && !saved.calls_paused) {
+      triggerDueCallsCheckSoon();
+    }
     res.json({ ok: true, elder: saved });
   });
 
@@ -120,6 +124,7 @@ export function createWorkspaceRouter(): Router {
       res.status(404).json({ ok: false, error: 'Elder record not found.' });
       return;
     }
+    triggerDueCallsCheckSoon();
     res.json({ ok: true, elder: updated });
   });
 
@@ -204,6 +209,7 @@ export function createWorkspaceRouter(): Router {
       res.status(400).json({ ok: false, error: 'Save the elder profile before adding medicines.' });
       return;
     }
+    triggerDueCallsCheckSoon();
     res.status(201).json({ ok: true, medicine: created });
   });
 
@@ -258,6 +264,7 @@ export function createWorkspaceRouter(): Router {
       res.status(404).json({ ok: false, error: 'Medicine not found.' });
       return;
     }
+    triggerDueCallsCheckSoon();
     res.json({ ok: true, medicine: updated });
   });
 

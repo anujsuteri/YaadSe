@@ -122,6 +122,7 @@
   "rewrites": [
     { "source": "/features", "destination": "/features/index.html" },
     { "source": "/how-it-works", "destination": "/how-it-works/index.html" },
+    { "source": "/languages", "destination": "/languages/index.html" },
     { "source": "/demo", "destination": "/demo/index.html" },
     { "source": "/privacy", "destination": "/privacy/index.html" },
     { "source": "/terms", "destination": "/terms/index.html" },

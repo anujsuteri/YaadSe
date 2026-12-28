@@ -307,7 +307,7 @@ export function FeaturesPage() {
                   </span>
                 </div>
                 <Link
-                  to="/#languages"
+                  to="/languages"
                   className="yaadse-arrow-link yaadse-underline text-[12px] font-medium text-[#141413] whitespace-nowrap shrink-0 inline-flex items-center gap-1"
                 >
                   <span>Try greetings</span>

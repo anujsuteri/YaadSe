@@ -77,6 +77,7 @@
     { "path": "/", "url": "https://yaadse.vercel.app/" },
     { "path": "/how-it-works", "url": "https://yaadse.vercel.app/how-it-works" },
     { "path": "/features", "url": "https://yaadse.vercel.app/features" },
+    { "path": "/languages", "url": "https://yaadse.vercel.app/languages" },
     { "path": "/demo", "url": "https://yaadse.vercel.app/demo", "video": "https://yaadse.vercel.app/assets/yaadse-demo.mp4" },
     { "path": "/privacy", "url": "https://yaadse.vercel.app/privacy" },
     { "path": "/terms", "url": "https://yaadse.vercel.app/terms" }

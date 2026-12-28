@@ -91,9 +91,11 @@ export function DashboardPage() {
   const bellRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setErrorMsg('');
+  const loadData = useCallback(async (options?: { silent?: boolean; sync?: boolean }) => {
+    if (!options?.silent) {
+      setLoading(true);
+      setErrorMsg('');
+    }
     try {
       const primary = await fetchPrimaryElder();
       setElder(primary);
@@ -105,22 +107,45 @@ export function DashboardPage() {
       }
       const [medRows, callRows, issueRows] = await Promise.all([
         fetchMedicinesWithTimes(),
-        fetchCalls(60),
+        fetchCalls(60, { sync: Boolean(options?.sync) }),
         fetchOpenHealthIssues(),
       ]);
       setMedicines(medRows);
       setCalls(callRows);
       setOpenIssues(issueRows);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Could not load dashboard data.');
+      if (!options?.silent) {
+        setErrorMsg(err instanceof Error ? err.message : 'Could not load dashboard data.');
+      }
     } finally {
-      setLoading(false);
+      if (!options?.silent) {
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
     void loadData();
   }, [loadData]);
+
+  const hasActiveCall = useMemo(
+    () =>
+      calls.some(
+        (c) =>
+          c.call_status === 'dialing' ||
+          c.call_status === 'connected' ||
+          c.call_status === 'queued'
+      ),
+    [calls]
+  );
+
+  useEffect(() => {
+    if (!hasActiveCall) return;
+    const timer = window.setInterval(() => {
+      void loadData({ silent: true, sync: true });
+    }, 6000);
+    return () => window.clearInterval(timer);
+  }, [hasActiveCall, loadData]);
 
   useEffect(() => {
     if (!notifOpen) return;
@@ -158,11 +183,12 @@ export function DashboardPage() {
       for (const hhmm of med.call_times) {
         const matchCall = calls.find(
           (c) =>
+            !c.is_test_data &&
             (c.dose_date === istToday.doseDate ||
               new Date(c.called_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }) ===
                 istToday.doseDate) &&
             (c.medicine_id === med.id || c.medicine_name === med.medicine_name) &&
-            (!c.scheduled_time_hhmm || c.scheduled_time_hhmm === hhmm)
+            c.scheduled_time_hhmm === hhmm
         );
         let status: TodayDoseStatus = 'upcoming';
         if (matchCall) {
@@ -702,7 +728,13 @@ export function DashboardPage() {
                             : openIssues[0]
                               ? openIssues[0].summary
                               : latestCall
-                                ? `From latest check-in (${latestCall.called_at_label}): ${latestCall.mood}. Food: ${latestCall.food}.`
+                                ? latestCall.call_status === 'dialing' ||
+                                  latestCall.call_status === 'queued' ||
+                                  latestCall.call_status === 'failed' ||
+                                  latestCall.call_status === 'no_answer' ||
+                                  latestCall.call_status === 'busy'
+                                  ? `Latest attempt (${latestCall.called_at_label}): ${latestCall.summary ?? latestCall.call_status}`
+                                  : `From latest check-in (${latestCall.called_at_label}): ${latestCall.mood}. Food: ${latestCall.food}.`
                                 : `No call summary recorded yet for ${elder.display_name}.`}
                       </p>
                       <p className="mt-1 text-[12px] text-[#5E5B54]">
@@ -864,6 +896,31 @@ export function DashboardPage() {
 
                     {latestCall ? (
                       <div className="flex flex-col gap-3">
+                        {latestCall.call_status === 'failed' ||
+                        latestCall.call_status === 'queued' ||
+                        latestCall.call_status === 'dialing' ? (
+                          <div
+                            className={`rounded-xl px-3 py-2.5 text-[12px] border ${
+                              latestCall.call_status === 'failed'
+                                ? 'bg-[#FF7850]/16 border-[#FF7850]/65 text-[#141413]'
+                                : 'bg-[#FFFFFF]/80 border-[#141413]/12 text-[#141413]'
+                            }`}
+                          >
+                            <p className="font-medium">
+                              {latestCall.summary ??
+                                (latestCall.call_status === 'dialing'
+                                  ? 'Dialing now via Samvaad…'
+                                  : latestCall.call_status === 'queued'
+                                    ? 'Queued — waiting for the active call line to finish.'
+                                    : 'Call attempt failed before connecting.')}
+                            </p>
+                            {latestCall.raw_model_error ? (
+                              <p className="mt-1 text-[11px] text-[#5E5B54]">
+                                {latestCall.raw_model_error}
+                              </p>
+                            ) : null}
+                          </div>
+                        ) : null}
                         <dl className="rounded-xl yaadse-card p-3.5 divide-y divide-[#141413]/7 text-[12.5px]">
                           <div className="py-2 first:pt-0">
                             <dt className="text-[11px] font-medium text-[#5E5B54]">Medicine</dt>

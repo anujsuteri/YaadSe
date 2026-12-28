@@ -1,6 +1,10 @@
 import { Router } from 'express';
 import { readDb } from '../store.ts';
-import { initiateYaadSeCall } from '../dispatch.ts';
+import { getDueCallSlotForNow, initiateYaadSeCall, runDueCallsTick } from '../dispatch.ts';
+import { MIN_AGE_FOR_POLL_MS, reconcileStaleDialingCalls } from '../reconcile.ts';
+import { loadSamvaadConfig } from '../sarvam/config.ts';
+import { samvaadAppsJson } from '../sarvam/client.ts';
+import { listSamvaadInteractions } from '../sarvam/samvaad.ts';
 import { summarizeTranscriptWithSarvam105B } from '../sarvam/sarvam105b.ts';
 import { classifyCallWithPrism } from '../sarvam/prism.ts';
 import { combineTriageWithKeywordBackup } from '../sarvam/languages.ts';
@@ -9,10 +13,39 @@ import {
   semanticSearchCalls,
 } from '../sarvam/vectorStore.ts';
 
+function redactSensitive(obj: unknown): unknown {
+  if (!obj || typeof obj !== 'object') return obj;
+  if (Array.isArray(obj)) return obj.map(redactSensitive);
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(obj as Record<string, unknown>)) {
+    if (/phone|number|key|secret|token|auth/i.test(k)) {
+      out[k] = typeof v === 'string' && v.length > 4 ? `***${v.slice(-4)}` : '[redacted]';
+    } else {
+      out[k] = redactSensitive(v);
+    }
+  }
+  return out;
+}
+
 export function createCallsRouter(): Router {
   const router = Router();
 
-  router.get('/calls', (req, res) => {
+  router.get('/calls', async (req, res) => {
+    const syncRequested = req.query.sync === 'true';
+    const preDb = readDb();
+    const nowMs = Date.now();
+    const hasStaleDialing = preDb.calls.some((c) => {
+      if (c.call_status !== 'dialing' && c.call_status !== 'connected') return false;
+      const refMs = Date.parse(c.called_at || c.updated_at || c.created_at);
+      return !Number.isFinite(refMs) || nowMs - refMs >= MIN_AGE_FOR_POLL_MS;
+    });
+
+    if (syncRequested && hasStaleDialing) {
+      await reconcileStaleDialingCalls({ force: true }).catch(() => undefined);
+    } else if (hasStaleDialing) {
+      void reconcileStaleDialingCalls().catch(() => undefined);
+    }
+
     const db = readDb();
     const rawLimit = Number(req.query.limit ?? 100);
     const rawOffset = Number(req.query.offset ?? 0);
@@ -24,6 +57,68 @@ export function createCallsRouter(): Router {
     const sorted = [...db.calls].sort((a, b) => b.called_at.localeCompare(a.called_at));
     const calls = sorted.slice(offset, offset + limit);
     res.json({ ok: true, calls, total: sorted.length, limit, offset });
+  });
+
+  router.post('/calls/reconcile', async (req, res) => {
+    const reconcile = await reconcileStaleDialingCalls({ force: true });
+    const drain = req.body && typeof req.body === 'object' && (req.body as Record<string, unknown>).drain === true;
+    const tick = drain ? await runDueCallsTick() : null;
+    res.json({ ok: true, reconcile, tick });
+  });
+
+  router.get('/calls/diagnostics', async (_req, res) => {
+    const cfg = loadSamvaadConfig();
+    const db = readDb();
+    const now = new Date();
+
+    const interactionsRes = await listSamvaadInteractions({ limit: 10, includeTranscript: false });
+
+    let deployments: unknown = null;
+    if (cfg.ok) {
+      const depRes = await samvaadAppsJson<unknown>({
+        path: `/api/app-authoring/v1/orgs/${encodeURIComponent(cfg.config.orgId)}/workspaces/${encodeURIComponent(
+          cfg.config.workspaceId
+        )}/deployments`,
+        method: 'GET',
+        apiKey: cfg.config.apiKey,
+        timeoutMs: 8000,
+      });
+      deployments = depRes.ok ? redactSensitive(depRes.data) : { error: depRes.error, status: depRes.status };
+    }
+
+    const activeCallTimes = db.call_times
+      .filter((ct) => ct.is_active)
+      .map((ct) => ({
+        id: ct.id,
+        time_hhmm: ct.time_hhmm,
+        due_now: getDueCallSlotForNow(ct, now),
+      }));
+
+    res.json({
+      ok: true,
+      serverUtc: now.toISOString(),
+      configOk: cfg.ok,
+      configSummary: cfg.ok
+        ? {
+            orgId: cfg.config.orgId,
+            workspaceId: cfg.config.workspaceId,
+            appId: cfg.config.appId,
+            appVersion: cfg.config.appVersion,
+            hasConnectionId: Boolean(cfg.config.connectionId),
+            agentPhoneSuffix: cfg.config.agentPhoneNumber.slice(-4),
+            webhookId: cfg.config.webhookId,
+            webhookUrlConfigured: Boolean(cfg.config.webhookUrl),
+            varsTarget: cfg.config.varsTarget,
+            maxConcurrent: cfg.config.maxConcurrent,
+            allowAllPhones: cfg.config.allowAllPhones,
+          }
+        : cfg.reason,
+      activeCallTimes,
+      interactions: interactionsRes.ok
+        ? { ok: true, count: interactionsRes.interactions.length, items: redactSensitive(interactionsRes.interactions) }
+        : interactionsRes,
+      deployments,
+    });
   });
 
   // Sarvam Token Factory (EmbeddingGemma 2) semantic search over local call history vectors

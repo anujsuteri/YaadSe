@@ -69,6 +69,7 @@ export interface CallSummaryRow {
   stop_requested?: boolean;
   call_status?: string;
   review_status?: 'ready' | 'needs_review';
+  raw_model_error?: string | null;
   transcript?: string | null;
   is_test_data?: boolean;
 }

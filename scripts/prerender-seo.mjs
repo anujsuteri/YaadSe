@@ -67,7 +67,7 @@ function buildPublicNoscript(route) {
         <h1>${escapeHtml(route.heading)}</h1>
         <p>${escapeHtml(route.noscriptSummary)}</p>${bullets}
         <nav aria-label="Primary pages">
-          <a href="/">Home</a> | <a href="/how-it-works">How it works</a> | <a href="/features">Features</a> | <a href="/demo">Demo video</a> | <a href="/privacy">Privacy Policy</a> | <a href="/terms">Terms of Service</a>
+          <a href="/">Home</a> | <a href="/how-it-works">How it works</a> | <a href="/features">Features</a> | <a href="/languages">Languages</a> | <a href="/demo">Demo video</a> | <a href="/privacy">Privacy Policy</a> | <a href="/terms">Terms of Service</a>
         </nav>
         <p>YaadSe is not a substitute for medical advice or emergency services.</p>
       </main>`;

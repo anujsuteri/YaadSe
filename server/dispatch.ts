@@ -24,10 +24,12 @@ import {
   placeSamvaadOutboundCall,
 } from './sarvam/samvaad.ts';
 import { isValidTimeHHMM } from './security.ts';
+import { MAX_DIALING_AGE_MS, reconcileStaleDialingCalls } from './reconcile.ts';
 
 // Tracks call IDs whose outbound HTTP request is currently in-flight so concurrent
 // requests cannot overshoot config.maxConcurrent before DB status flips to 'dialing'.
 const inFlightCallIds = new Set<string>();
+let activeTickPromise: Promise<CronTickSummary> | null = null;
 
 export interface StartCallInput {
   elder: ElderRecord;
@@ -70,12 +72,15 @@ export function getLatestOpenProblem(elderId: string): string {
   return open[0]?.summary ?? '';
 }
 
-export function countActiveDialingCalls(): number {
+export function countActiveDialingCalls(nowMs: number = Date.now()): number {
   const db = readDb();
   const dbActiveIds = new Set<string>();
   for (const c of db.calls) {
     if (c.call_status === 'dialing' || c.call_status === 'connected') {
-      dbActiveIds.add(c.id);
+      const refMs = Date.parse(c.called_at || c.updated_at || c.created_at);
+      if (!Number.isFinite(refMs) || nowMs - refMs < MAX_DIALING_AGE_MS) {
+        dbActiveIds.add(c.id);
+      }
     }
   }
   for (const id of inFlightCallIds) {
@@ -222,14 +227,18 @@ export async function initiateYaadSeCall(input: StartCallInput): Promise<StartCa
     return { ok: false, status: 'failed', call_id: null, reason: 'Failed to allocate call id.' };
   }
 
-  // 6. Atomically check concurrency cap and reserve an in-flight slot
-  const activeCount = countActiveDialingCalls();
+  // 6. Reconcile finished calls first if concurrency looks full, then reserve slot
+  let activeCount = countActiveDialingCalls();
+  if (activeCount >= config.maxConcurrent && !inFlightCallIds.has(callId)) {
+    await reconcileStaleDialingCalls().catch(() => undefined);
+    activeCount = countActiveDialingCalls();
+  }
   if (inFlightCallIds.has(callId) || activeCount >= config.maxConcurrent) {
     return {
       ok: true,
       status: 'queued',
       call_id: callId,
-      reason: `Concurrency full (${activeCount}/${config.maxConcurrent}); call queued for next cron tick.`,
+      reason: `Concurrency full (${activeCount}/${config.maxConcurrent}); call queued until active call finishes.`,
     };
   }
   inFlightCallIds.add(callId);
@@ -323,7 +332,56 @@ export interface CronTickSummary {
   errors: number;
 }
 
+function parseTimeHHMMToMinutes(hhmm: string): number {
+  const [h, m] = hhmm.split(':').map(Number);
+  return h * 60 + m;
+}
+
+export function getDueCallSlotForNow(
+  ct: { time_hhmm: string; created_at: string },
+  now: Date
+): { doseDate: string; scheduledTimeHHMM: string } | null {
+  if (!isValidTimeHHMM(ct.time_hhmm)) return null;
+  const current = getIstDateAndTime(now);
+  const nowMinutes = parseTimeHHMMToMinutes(current.timeHHMM);
+  const slotMinutes = parseTimeHHMMToMinutes(ct.time_hhmm);
+
+  let diffMinutes = nowMinutes - slotMinutes;
+  let slotDoseDate = current.doseDate;
+  if (diffMinutes < 0) {
+    diffMinutes += 1440;
+    const yesterday = new Date(now.getTime() - 86_400_000);
+    slotDoseDate = getIstDateAndTime(yesterday).doseDate;
+  }
+
+  if (diffMinutes === 0) {
+    return { doseDate: slotDoseDate, scheduledTimeHHMM: ct.time_hhmm };
+  }
+
+  // Catch-up grace window (1-3 min after slot) only if slot was created before that minute ended
+  if (diffMinutes >= 1 && diffMinutes <= 3) {
+    const slotEndMs = Date.parse(`${slotDoseDate}T${ct.time_hhmm}:59.999+05:30`);
+    const createdMs = Date.parse(ct.created_at);
+    if (!Number.isFinite(createdMs) || !Number.isFinite(slotEndMs) || createdMs <= slotEndMs) {
+      return { doseDate: slotDoseDate, scheduledTimeHHMM: ct.time_hhmm };
+    }
+  }
+
+  return null;
+}
+
 export async function runDueCallsTick(now: Date = new Date()): Promise<CronTickSummary> {
+  if (activeTickPromise) return activeTickPromise;
+  activeTickPromise = executeDueCallsTick(now).finally(() => {
+    activeTickPromise = null;
+  });
+  return activeTickPromise;
+}
+
+async function executeDueCallsTick(now: Date): Promise<CronTickSummary> {
+  // 0. Sync stale 'dialing'/'connected' calls via Sarvam Analytics before draining queue
+  await reconcileStaleDialingCalls({ now }).catch(() => undefined);
+
   const { doseDate, timeHHMM } = getIstDateAndTime(now);
   const summary: CronTickSummary = {
     ist_date: doseDate,
@@ -341,9 +399,33 @@ export async function runDueCallsTick(now: Date = new Date()): Promise<CronTickS
   const cfgCheck = loadSamvaadConfig();
   const drainBatchLimit = cfgCheck.ok ? Math.max(cfgCheck.config.maxConcurrent * 2, 25) : 25;
 
-  // 1. Drain previously queued calls (oldest first, stops immediately when full or rate-limited)
+  // 1. Expire stale queued calls (> 5m old), then drain active queued calls (oldest first)
+  const nowMs = now.getTime();
+  const staleQueuedIds = snapshot.calls
+    .filter((c) => {
+      if (c.call_status !== 'queued') return false;
+      const createdMs = Date.parse(c.created_at || c.called_at);
+      return Number.isFinite(createdMs) && nowMs - createdMs >= MAX_DIALING_AGE_MS;
+    })
+    .map((c) => c.id);
+
+  if (staleQueuedIds.length > 0) {
+    const expiredAt = now.toISOString();
+    updateDb((draft) => {
+      for (const row of draft.calls) {
+        if (staleQueuedIds.includes(row.id) && row.call_status === 'queued') {
+          row.call_status = 'failed';
+          row.summary = 'Queued call expired before dialing line became available.';
+          row.raw_model_error = 'Expired after waiting 5 minutes in queue.';
+          row.updated_at = expiredAt;
+        }
+      }
+    });
+  }
+
+  const staleSet = new Set(staleQueuedIds);
   const queued = snapshot.calls
-    .filter((c) => c.call_status === 'queued')
+    .filter((c) => c.call_status === 'queued' && !staleSet.has(c.id))
     .sort((a, b) => a.created_at.localeCompare(b.created_at))
     .slice(0, drainBatchLimit);
 
@@ -426,14 +508,15 @@ export async function runDueCallsTick(now: Date = new Date()): Promise<CronTickS
     else summary.errors++;
   }
 
-  // 3. Start active call_times matching current IST minute ("HH:MM")
+  // 3. Start active call_times matching current IST minute ("HH:MM") or recent missed tick
   const currentDb = readDb();
   const currentEldersById = new Map(currentDb.elders.map((e) => [e.id, e]));
   const currentMedsById = new Map(currentDb.medicines.map((m) => [m.id, m]));
-  const dueTimes = currentDb.call_times.filter(
-    (ct) => ct.is_active && isValidTimeHHMM(ct.time_hhmm) && ct.time_hhmm === timeHHMM
-  );
-  for (const ct of dueTimes) {
+  for (const ct of currentDb.call_times) {
+    if (!ct.is_active) continue;
+    const dueSlot = getDueCallSlotForNow(ct, now);
+    if (!dueSlot) continue;
+
     const elder = currentEldersById.get(ct.elder_id) ?? eldersById.get(ct.elder_id);
     const med = currentMedsById.get(ct.medicine_id) ?? medsById.get(ct.medicine_id);
     if (!elder || !med || !med.is_active) {
@@ -446,8 +529,8 @@ export async function runDueCallsTick(now: Date = new Date()): Promise<CronTickS
       callTimeId: ct.id,
       medicineName: med.medicine_name,
       medicineNote: med.note ?? '',
-      doseDate,
-      scheduledTimeHHMM: ct.time_hhmm,
+      doseDate: dueSlot.doseDate,
+      scheduledTimeHHMM: dueSlot.scheduledTimeHHMM,
       attemptNumber: 1,
     });
     if (outcome.status === 'duplicate_slot' || outcome.status.startsWith('skipped_')) {

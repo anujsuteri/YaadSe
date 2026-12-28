@@ -1,7 +1,8 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { LayoutGroup, motion, AnimatePresence } from 'motion/react';
 import { HugeiconsIcon } from '@hugeicons/react';
-import { VolumeHighIcon } from '@hugeicons/core-free-icons';
+import { ArrowRight01Icon, VolumeHighIcon } from '@hugeicons/core-free-icons';
 import { LANGUAGES } from '../data/content';
 import { ScrollReveal, YAADSE_EASE } from './Reveal';
 
@@ -112,6 +113,22 @@ export function LanguagesSection() {
                 </p>
               </motion.div>
             </AnimatePresence>
+          </div>
+
+          <div className="mt-5 flex justify-center">
+            <Link
+              to="/languages"
+              className="yaadse-arrow-link yaadse-underline inline-flex items-center gap-1.5 text-[12.5px] font-medium text-[#141413]"
+            >
+              <span>Explore all 12 Indian languages &amp; voice greetings</span>
+              <HugeiconsIcon
+                icon={ArrowRight01Icon}
+                size={13}
+                strokeWidth={2}
+                aria-hidden="true"
+                className="yaadse-arrow"
+              />
+            </Link>
           </div>
         </ScrollReveal>
       </div>

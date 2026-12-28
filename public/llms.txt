@@ -29,6 +29,7 @@ YaadSe is a gentle reminder and family check-in service. It is NOT a medical dev
 - [Home](https://yaadse.vercel.app/): Overview, interactive sample call preview, weekly dashboard preview, languages, and FAQ.
 - [How it works](https://yaadse.vercel.app/how-it-works): Step-by-step walkthrough of scheduling, calling, retries, and summaries.
 - [Features](https://yaadse.vercel.app/features): Detailed capabilities for voice reminders, wellness check-ins, and family alerts.
+- [Languages](https://yaadse.vercel.app/languages): Explore all 12 Indian languages, native scripts, respectful elder honorifics, and spoken call greetings.
 - [Demo video](https://yaadse.vercel.app/demo): Walkthrough video of a morning medicine reminder call and family update.
 - [Privacy Policy](https://yaadse.vercel.app/privacy): Data collection, elder consent, retention, and privacy practices.
 - [Terms of Service](https://yaadse.vercel.app/terms): Usage terms, eligibility, call consent, and medical disclaimer.

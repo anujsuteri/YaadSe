@@ -212,6 +212,7 @@ export function createHotContext() {
     const KNOWN_PRERENDERED_ROUTES = new Set([
       '/features',
       '/how-it-works',
+      '/languages',
       '/demo',
       '/privacy',
       '/terms',

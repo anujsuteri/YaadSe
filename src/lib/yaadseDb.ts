@@ -335,8 +335,12 @@ export async function clearSchedule(options?: {
   };
 }
 
-export async function fetchCalls(limit = 60): Promise<CallDbRecord[]> {
-  const data = await apiRequestJson<{ ok: true; calls: CallDbRecord[] }>('/api/calls');
+export async function fetchCalls(
+  limit = 60,
+  options?: { sync?: boolean }
+): Promise<CallDbRecord[]> {
+  const qs = options?.sync ? '?sync=true' : '';
+  const data = await apiRequestJson<{ ok: true; calls: CallDbRecord[] }>(`/api/calls${qs}`);
   return (data.calls ?? []).slice(0, limit);
 }
 

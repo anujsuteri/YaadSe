@@ -74,14 +74,57 @@ function parseMedicineTaken(v: unknown): MedicineTakenValue | null {
   return null;
 }
 
-function mapCallStatus(raw: string): 'connected' | 'no_answer' | 'busy' | 'failed' | 'completed' {
+export function isProviderStatusInProgress(raw: string): boolean {
   const s = raw.trim().toLowerCase();
-  if (s.includes('no_answer') || s.includes('no-answer') || s.includes('unanswered')) {
+  if (!s) return true;
+  return (
+    s === 'dialing' ||
+    s === 'ringing' ||
+    s === 'initiated' ||
+    s === 'queued' ||
+    s === 'pending' ||
+    s === 'in_progress' ||
+    s === 'in-progress' ||
+    s === 'ongoing' ||
+    s === 'active' ||
+    s === 'started'
+  );
+}
+
+export function mapCallStatus(raw: string): 'connected' | 'no_answer' | 'busy' | 'failed' | 'completed' {
+  const s = raw.trim().toLowerCase();
+  if (
+    s.includes('no_answer') ||
+    s.includes('no-answer') ||
+    s.includes('unanswered') ||
+    s.includes('did_not_answer') ||
+    s.includes('not_answered') ||
+    s.includes('ring_timeout') ||
+    s.includes('timeout')
+  ) {
     return 'no_answer';
   }
   if (s.includes('busy')) return 'busy';
-  if (s.includes('fail') || s.includes('error') || s.includes('rejected')) return 'failed';
-  if (s.includes('partial') || s.includes('connect') || s.includes('complete') || s.includes('ended')) {
+  if (
+    s.includes('not_connected') ||
+    s.includes('not-connected') ||
+    s.includes('fail') ||
+    s.includes('error') ||
+    s.includes('rejected') ||
+    s.includes('cancel') ||
+    s.includes('unreachable') ||
+    s.includes('invalid')
+  ) {
+    return 'failed';
+  }
+  if (
+    s.includes('partial') ||
+    s.includes('connect') ||
+    s.includes('complete') ||
+    s.includes('ended') ||
+    s.includes('finish') ||
+    s.includes('success')
+  ) {
     return 'completed';
   }
   return 'completed';
@@ -122,6 +165,20 @@ export async function handleSamvaadWebhook(params: {
     return { status: 400, body: { ok: false, error: 'Invalid JSON payload.' } };
   }
 
+  return processProviderCallOutcome({
+    payload,
+    verifyMode: verify.mode,
+  });
+}
+
+export async function processProviderCallOutcome(params: {
+  payload: Record<string, unknown>;
+  verifyMode: 'token' | 'hmac' | 'token+hmac' | 'analytics_poll';
+  existingCallOverride?: CallRecord;
+  eventKeyOverride?: string;
+}): Promise<{ status: number; body: Record<string, unknown> }> {
+  const { payload, verifyMode } = params;
+
   const attemptId =
     cleanStr(payload.attempt_id, 128) ||
     cleanStr((payload.attempt as Record<string, unknown> | undefined)?.id, 128);
@@ -145,12 +202,14 @@ export async function handleSamvaadWebhook(params: {
       ? String(metadata.yaadse_call_id)
       : null;
 
-  const eventKey = `${eventType}:${interactionId || attemptId || yaadseCallId || 'unknown'}:${
-    cleanStr(payload.connectivity_status, 40) ||
-    cleanStr(payload.completion_status, 40) ||
-    cleanStr(payload.status, 40) ||
-    'done'
-  }`;
+  const eventKey =
+    params.eventKeyOverride ||
+    `${eventType}:${interactionId || attemptId || yaadseCallId || 'unknown'}:${
+      cleanStr(payload.connectivity_status, 40) ||
+      cleanStr(payload.completion_status, 40) ||
+      cleanStr(payload.status, 40) ||
+      'done'
+    }`;
 
   const db = readDb();
 
@@ -162,6 +221,7 @@ export async function handleSamvaadWebhook(params: {
 
   // Locate existing call created by start-call / cron
   const existingCall: CallRecord | undefined =
+    params.existingCallOverride ??
     (yaadseCallId ? db.calls.find((c) => c.id === yaadseCallId) : undefined) ??
     (attemptId ? db.calls.find((c) => c.provider_attempt_id === attemptId) : undefined) ??
     (interactionId ? db.calls.find((c) => c.provider_interaction_id === interactionId) : undefined);
@@ -185,7 +245,10 @@ export async function handleSamvaadWebhook(params: {
   const mappedStatus = mapCallStatus(rawStatus);
 
   let transcript = normalizeTranscript(
-    payload.transcript ?? payload.messages ?? payload.conversation_transcript
+    payload.interaction_transcript ??
+      payload.transcript ??
+      payload.messages ??
+      payload.conversation_transcript
   );
   let transcriptSource: 'webhook' | 'analytics_api' | 'none' = transcript ? 'webhook' : 'none';
   let transcriptFetchError: string | null = null;
@@ -219,6 +282,7 @@ export async function handleSamvaadWebhook(params: {
       : null;
 
   const rawOutputs = (
+    payload.final_agent_variables ||
     payload.output_variables ||
     payload.extracted_variables ||
     payload.agent_variables ||
@@ -244,6 +308,12 @@ export async function handleSamvaadWebhook(params: {
 
   const outputsComplete = medicineTaken !== null && summary !== null && urgent !== null;
 
+  const failureReason =
+    cleanStr(payload.error_message, 260) ||
+    cleanStr(payload.failure_reason, 260) ||
+    cleanStr(payload.disconnect_reason, 260) ||
+    cleanStr(payload.reason, 260);
+
   if (mappedStatus === 'no_answer' || mappedStatus === 'busy' || mappedStatus === 'failed') {
     outputsSource = 'none';
     medicineTaken = 'unclear';
@@ -252,7 +322,10 @@ export async function handleSamvaadWebhook(params: {
         ? 'Call was not answered.'
         : mappedStatus === 'busy'
           ? 'Phone line was busy.'
-          : 'Call attempt failed to connect.';
+          : failureReason
+            ? `Call failed: ${failureReason}`
+            : 'Call attempt failed to connect.';
+    rawModelError = mappedStatus === 'failed' ? failureReason : null;
     urgent = false;
   } else if (outputsComplete) {
     outputsSource = 'samvaad_outputs';
@@ -508,7 +581,7 @@ export async function handleSamvaadWebhook(params: {
     status: 200,
     body: {
       ok: true,
-      verify_mode: verify.mode,
+      verify_mode: verifyMode,
       call_id: savedCallId,
       call_status: mappedStatus,
       outputs_source: outputsSource,

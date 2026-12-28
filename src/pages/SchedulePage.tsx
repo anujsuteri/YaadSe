@@ -36,6 +36,7 @@ import {
   fetchMedicinesWithTimes,
   fetchPrimaryElder,
   formatPhoneDisplay,
+  getIstTodayParts,
   saveMedicineWithTimes,
   upsertElder,
   type ElderRecord,
@@ -90,6 +91,14 @@ export function SchedulePage() {
 
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
   const [saveMessage, setSaveMessage] = useState<string>('');
+  const [istTimeHHMM, setIstTimeHHMM] = useState<string>(() => getIstTodayParts().timeHHMM);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setIstTimeHHMM(getIstTodayParts().timeHHMM);
+    }, 10_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const loadSchedule = useCallback(async () => {
     setLoading(true);
@@ -274,8 +283,14 @@ export function SchedulePage() {
         }
         return [...prev, mapped];
       });
+      const currentIstNow = getIstTodayParts().timeHHMM;
+      setIstTimeHHMM(currentIstNow);
       setSaveStatus('success');
-      setSaveMessage(`Saved ${saved.medicine_name} locally.`);
+      setSaveMessage(
+        saved.call_times.includes(currentIstNow)
+          ? `Saved ${saved.medicine_name} — scheduled for right now (${formatTime12Hour(currentIstNow)} IST), dialing shortly.`
+          : `Saved ${saved.medicine_name} locally.`
+      );
       haptic.success();
       closeMedForm();
     } catch (err) {
@@ -478,8 +493,8 @@ export function SchedulePage() {
                       <p key={totalCalls} className="soft-pop text-[15.5px] sm:text-[19px] font-normal text-[#141413] tabular-nums">
                         {summaryLabel}
                       </p>
-                      <p className="text-[11.5px] sm:text-[12px] text-[#5E5B54] truncate">
-                        {elderName.trim() || 'Elder'} · {language} · IST · {medicines.length}{' '}
+                      <p className="text-[11.5px] sm:text-[12px] text-[#5E5B54] truncate tabular-nums">
+                        {elderName.trim() || 'Elder'} · {language} · IST now {formatTime12Hour(istTimeHHMM)} ({istTimeHHMM}) · {medicines.length}{' '}
                         {medicines.length === 1 ? 'medicine' : 'medicines'}
                       </p>
                     </div>
@@ -755,7 +770,12 @@ export function SchedulePage() {
                     </div>
 
                     <div className="flex flex-col gap-1.5">
-                      <span className="text-[12px] font-medium text-[#141413]">Call times (IST)</span>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[12px] font-medium text-[#141413]">Call times (IST)</span>
+                        <span className="text-[11px] text-[#5E5B54] tabular-nums">
+                          Current IST: {formatTime12Hour(istTimeHHMM)} ({istTimeHHMM})
+                        </span>
+                      </div>
                       <div className="flex flex-col gap-2">
                         {medForm.call_times.map((timeValue, index) => (
                           <motion.div

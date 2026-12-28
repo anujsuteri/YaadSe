@@ -58,6 +58,22 @@
       ]
     },
     {
+      "path": "/languages",
+      "title": "12 Indian Languages & Cultural Greetings — YaadSe",
+      "description": "Listen to and preview YaadSe voice greetings in 12 Indian languages — Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada, Malayalam, Punjabi, Odia, Assamese, and Indian English.",
+      "breadcrumb": "Languages",
+      "ogType": "website",
+      "changefreq": "monthly",
+      "priority": "0.9",
+      "heading": "Every mother tongue. Every doorstep respected.",
+      "noscriptSummary": "YaadSe places medicine reminder calls in 12 Indian languages using respectful elder honorifics, authentic local meal cues, and calm spoken pacing across mobile phones and landlines.",
+      "noscriptBullets": [
+        "12 Indian languages: Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada, Malayalam, Punjabi, Odia, Assamese, and Indian English.",
+        "Three-part Indian call etiquette covering warm greetings, medicine and meal cues, and family wellness checks.",
+        "Familiar household honorifics including Amma, Appa, Maa, Baba, Aai, Baa, Beeji, Bou, and Dadi."
+      ]
+    },
+    {
       "path": "/demo",
       "title": "Demo Video — YaadSe",
       "description": "Watch a walkthrough of YaadSe placing a morning medicine reminder call, asking how your parent feels, and updating the family dashboard.",

@@ -41,6 +41,7 @@ export function Navbar({ onOpenReminder }: NavbarProps) {
     if (label === 'Features') return { to: '/features', isRoute: true };
     if (label === 'How it works') return { to: '/how-it-works', isRoute: true };
     if (label === 'Demo') return { to: '/demo', isRoute: true };
+    if (label === 'Languages') return { to: '/languages', isRoute: true };
     return { to: isHome ? href : `/${href}`, isRoute: !isHome };
   };
 
@@ -64,6 +65,7 @@ export function Navbar({ onOpenReminder }: NavbarProps) {
                 (item.label === 'Features' && pathname === '/features') ||
                 (item.label === 'How it works' && pathname === '/how-it-works') ||
                 (item.label === 'Demo' && pathname === '/demo') ||
+                (item.label === 'Languages' && pathname === '/languages') ||
                 (item.label === 'Dashboard' && pathname.startsWith('/dashboard'));
               const className = `relative text-[12.5px] transition-colors whitespace-nowrap shrink-0 py-1.5 ${
                 active

@@ -305,6 +305,8 @@ export async function listSamvaadInteractions(params?: {
   limit?: number;
   includeTranscript?: boolean;
   appIdOverride?: string | null;
+  startDatetime?: string;
+  endDatetime?: string;
 }): Promise<{ ok: true; interactions: Record<string, unknown>[] } | { ok: false; status: number; error: string }> {
   const apiKey = getSamvaadApiKey();
   const scope = getEffectiveSamvaadScope();
@@ -319,12 +321,18 @@ export async function listSamvaadInteractions(params?: {
     };
   }
 
+  const now = new Date();
+  const startDt = params?.startDatetime || new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();
+  const endDt = params?.endDatetime || new Date(now.getTime() + 5 * 60 * 1000).toISOString();
+
   const qs = new URLSearchParams();
+  qs.set('start_datetime', startDt);
+  qs.set('end_datetime', endDt);
   if (params?.includeTranscript) qs.set('include_transcript', 'true');
   if (params?.limit && Number.isInteger(params.limit) && params.limit > 0) {
     qs.set('limit', String(Math.min(params.limit, 100)));
   }
-  const suffix = qs.toString() ? `?${qs.toString()}` : '';
+  const suffix = `?${qs.toString()}`;
 
   const res = await samvaadAppsJson<{
     interactions?: unknown[];

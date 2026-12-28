@@ -108,6 +108,19 @@ export function mapCallRecordToLatestSummary(row: CallRecordRow | CallDbRecord):
       : row.medicine_taken === 'no'
         ? 'Not taken'
         : 'Unclear';
+  const rawModelError = 'raw_model_error' in row ? row.raw_model_error ?? null : null;
+  const statusSummaryFallback =
+    callStatus === 'queued'
+      ? 'Queued — waiting for the active call line to finish.'
+      : callStatus === 'dialing'
+        ? 'Dialing now via Samvaad…'
+        : callStatus === 'no_answer'
+          ? 'Call was not answered.'
+          : callStatus === 'busy'
+            ? 'Phone line was busy.'
+            : callStatus === 'failed'
+              ? rawModelError || 'Call attempt failed before connecting.'
+              : null;
   return {
     id: row.id,
     elder_id: row.elder_id,
@@ -118,7 +131,7 @@ export function mapCallRecordToLatestSummary(row: CallRecordRow | CallDbRecord):
     mood: row.mood ?? 'Not mentioned',
     food: row.food ?? 'Not mentioned',
     problem: row.problem,
-    summary: row.summary,
+    summary: row.summary ?? statusSummaryFallback,
     urgent: row.urgent,
     triage_level: triageLevel,
     triage_confidence: triageConfidence,
@@ -126,6 +139,7 @@ export function mapCallRecordToLatestSummary(row: CallRecordRow | CallDbRecord):
     stop_requested: stopRequested,
     call_status: callStatus,
     review_status: row.review_status,
+    raw_model_error: rawModelError,
     transcript: row.transcript,
     is_test_data: row.is_test_data,
   };

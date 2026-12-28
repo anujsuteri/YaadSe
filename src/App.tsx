@@ -35,6 +35,7 @@ import { HowItWorksPage } from './pages/HowItWorksPage';
 import { DemoPage } from './pages/DemoPage';
 import { PrivacyPage } from './pages/PrivacyPage';
 import { TermsPage } from './pages/TermsPage';
+import { LanguagesPage } from './pages/LanguagesPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 
 function ScrollToTop() {
@@ -241,6 +242,7 @@ function AnimatedRoutes() {
       <Route path="/features" element={<PageTransition key="/features"><FeaturesPage /></PageTransition>} />
       <Route path="/how-it-works" element={<PageTransition key="/how-it-works"><HowItWorksPage /></PageTransition>} />
       <Route path="/demo" element={<PageTransition key="/demo"><DemoPage /></PageTransition>} />
+      <Route path="/languages" element={<PageTransition key="/languages"><LanguagesPage /></PageTransition>} />
       <Route path="/privacy" element={<PageTransition key="/privacy"><PrivacyPage /></PageTransition>} />
       <Route path="/terms" element={<PageTransition key="/terms"><TermsPage /></PageTransition>} />
       <Route path="/tos" element={<Navigate to="/terms" replace />} />
