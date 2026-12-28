@@ -5,10 +5,10 @@ import { Sticker } from './Sticker';
 import { ParallaxFloat, ScrollReveal } from './Reveal';
 
 interface CtaSectionProps {
-  onOpenReminder: () => void;
+  onOpenDemo: () => void;
 }
 
-export function CtaSection({ onOpenReminder }: CtaSectionProps) {
+export function CtaSection({ onOpenDemo }: CtaSectionProps) {
   return (
     <section
       aria-labelledby="cta-heading"
@@ -57,7 +57,7 @@ export function CtaSection({ onOpenReminder }: CtaSectionProps) {
                 type="button"
                 whileHover={{ y: -1 }}
                 whileTap={{ scale: 0.97 }}
-                onClick={onOpenReminder}
+                onClick={onOpenDemo}
                 className="group min-h-[38px] px-5 rounded-full yaadse-btn-dark text-[12.5px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
                 <HugeiconsIcon
@@ -67,7 +67,7 @@ export function CtaSection({ onOpenReminder }: CtaSectionProps) {
                   aria-hidden="true"
                   className="transition-transform duration-180 group-hover:-rotate-12 group-hover:scale-110"
                 />
-                <span>Set a reminder</span>
+                <span>Get demo</span>
               </motion.button>
             </div>
           </div>

@@ -189,6 +189,44 @@ export interface SamvaadConfig {
   allowAllPhones: boolean;
 }
 
+function isPublicHttpsUrl(raw: string): boolean {
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== 'https:') return false;
+    const host = parsed.hostname.toLowerCase();
+    return host !== 'localhost' && host !== '127.0.0.1' && host !== '0.0.0.0';
+  } catch {
+    return false;
+  }
+}
+
+export function appendWebhookToken(url: string, token: string): string {
+  const cleanUrl = url.trim();
+  const cleanToken = token.trim();
+  if (!cleanUrl || !cleanToken) return cleanUrl;
+  try {
+    const parsed = new URL(cleanUrl);
+    if (!parsed.searchParams.has('token')) {
+      parsed.searchParams.set('token', cleanToken);
+    }
+    return parsed.toString();
+  } catch {
+    if (cleanUrl.includes('token=')) return cleanUrl;
+    const sep = cleanUrl.includes('?') ? '&' : '?';
+    return `${cleanUrl}${sep}token=${encodeURIComponent(cleanToken)}`;
+  }
+}
+
+export function resolveFallbackWebhookUrl(): string | null {
+  const rawOrigin = cleanEnv('APP_URL') || cleanEnv('PUBLIC_APP_URL');
+  if (!rawOrigin || !isPublicHttpsUrl(rawOrigin)) return null;
+  try {
+    return `${new URL(rawOrigin).origin}/api/webhooks/samvaad`;
+  } catch {
+    return null;
+  }
+}
+
 export function loadSamvaadConfig():
   | { ok: true; config: SamvaadConfig }
   | { ok: false; missing: string[]; invalid: string[]; reason: string } {
@@ -199,11 +237,14 @@ export function loadSamvaadConfig():
   const agentPhoneNumber = cleanEnv('SARVAM_AGENT_PHONE_NUMBER').replace(/\s+/g, '');
   const webhookId = cleanEnv('SARVAM_WEBHOOK_ID') || null;
 
-  let webhookUrl = cleanEnv('SARVAM_WEBHOOK_URL') || null;
+  const explicitWebhookUrl = cleanEnv('SARVAM_WEBHOOK_URL');
+  let webhookUrl: string | null =
+    explicitWebhookUrl && isPublicHttpsUrl(explicitWebhookUrl)
+      ? explicitWebhookUrl
+      : resolveFallbackWebhookUrl();
   const webhookSecretToken = cleanEnv('WEBHOOK_SECRET_TOKEN');
-  if (!webhookId && webhookUrl && webhookSecretToken && !webhookUrl.includes('token=')) {
-    const sep = webhookUrl.includes('?') ? '&' : '?';
-    webhookUrl = `${webhookUrl}${sep}token=${encodeURIComponent(webhookSecretToken)}`;
+  if (webhookUrl && webhookSecretToken) {
+    webhookUrl = appendWebhookToken(webhookUrl, webhookSecretToken);
   }
 
   const varsTargetRaw = cleanEnv('SARVAM_VARS_TARGET') || 'metadata_only';

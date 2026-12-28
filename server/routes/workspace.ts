@@ -18,8 +18,11 @@ import {
   upsertPrimaryElder,
   upsertPushSubscription,
   deactivatePushSubscription,
+  getAppConfig,
+  setAppConfig,
 } from '../store.ts';
 import { normalizeSupportedLanguageCode } from '../sarvam/languages.ts';
+import { DEFAULT_V4_SPEAKER, isValidBulbulV4Speaker } from '../sarvam/tts.ts';
 import { dispatchLocalPushAlerts } from '../push.ts';
 import { isValidTimeHHMM, validatePushEndpointUrl } from '../security.ts';
 import { triggerDueCallsCheckSoon } from '../cron.ts';
@@ -512,6 +515,54 @@ export function createWorkspaceRouter(): Router {
     } catch (err) {
       if (handleRouteDbError(res, err)) return;
       res.status(500).json({ ok: false, error: 'Could not send test push notification.' });
+    }
+  });
+
+  // ---------------------------------------------------------------------------
+  // Voice preference (saved per family owner for demos, previews, and call metadata)
+  // ---------------------------------------------------------------------------
+  router.get('/voice-preference', async (req: AuthenticatedRequest, res) => {
+    const ownerId = req.authUser!.id;
+    try {
+      const saved = await getAppConfig<{ speaker?: string; updated_at?: string }>(
+        `voice_pref:${ownerId}`
+      );
+      const speaker =
+        saved && typeof saved.speaker === 'string' && isValidBulbulV4Speaker(saved.speaker)
+          ? saved.speaker
+          : null;
+      res.json({
+        ok: true,
+        speaker,
+        defaultSpeaker: DEFAULT_V4_SPEAKER,
+        updatedAt: saved?.updated_at ?? null,
+      });
+    } catch (err) {
+      if (handleRouteDbError(res, err)) return;
+      res.status(500).json({ ok: false, error: 'Could not load voice preference.' });
+    }
+  });
+
+  router.put('/voice-preference', async (req: AuthenticatedRequest, res) => {
+    const ownerId = req.authUser!.id;
+    const rawSpeaker = typeof req.body?.speaker === 'string' ? req.body.speaker.trim() : '';
+    if (!rawSpeaker || !isValidBulbulV4Speaker(rawSpeaker)) {
+      res.status(400).json({
+        ok: false,
+        error: 'Please choose a valid voice speaker.',
+      });
+      return;
+    }
+    try {
+      const updatedAt = new Date().toISOString();
+      await setAppConfig(`voice_pref:${ownerId}`, {
+        speaker: rawSpeaker,
+        updated_at: updatedAt,
+      });
+      res.json({ ok: true, speaker: rawSpeaker, updatedAt });
+    } catch (err) {
+      if (handleRouteDbError(res, err)) return;
+      res.status(500).json({ ok: false, error: 'Could not save voice preference.' });
     }
   });
 

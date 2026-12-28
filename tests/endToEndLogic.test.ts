@@ -225,7 +225,7 @@ await test('Samvaad outbound payload matches documented schema with metadata_onl
       connectionId: 'conn-123',
       agentPhoneNumber: '+918000000000',
       webhookId: 'wh-123',
-      webhookUrl: 'https://example.trycloudflare.com/api/webhooks/samvaad',
+      webhookUrl: null,
       varsTarget: 'metadata_only',
     },
     toPhoneE164: '+919999988888',

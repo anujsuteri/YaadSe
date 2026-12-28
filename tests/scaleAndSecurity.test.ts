@@ -18,10 +18,12 @@ import {
   type ElderRecord,
 } from '../server/store.ts';
 import {
+  classifyServiceRoleKey,
   DatabaseNotConfiguredError,
   getSupabaseClient,
   getSupabaseConfig,
   resetSupabaseClientCache,
+  toDatabaseError,
 } from '../server/supabase.ts';
 import { parsePrismTriageResponse } from '../server/sarvam/languages.ts';
 import {
@@ -32,6 +34,8 @@ import {
 import { normalizeL2 } from '../server/sarvam/embeddings.ts';
 import { handleSamvaadWebhook } from '../server/webhookHandler.ts';
 import { getDueCallSlotForNow, initiateYaadSeCall } from '../server/dispatch.ts';
+import { appendWebhookToken } from '../server/sarvam/config.ts';
+import { buildSamvaadOutboundPayload } from '../server/sarvam/samvaad.ts';
 
 let passed = 0;
 let failed = 0;
@@ -190,6 +194,58 @@ await test('Database config fails honestly with 503 DatabaseNotConfiguredError w
     const insecure = getSupabaseConfig();
     assert.equal(insecure.configured, false);
     assert.ok(insecure.invalid.some((e) => /HTTPS/i.test(e)));
+  } finally {
+    if (prevUrl === undefined) delete process.env.SUPABASE_URL;
+    else process.env.SUPABASE_URL = prevUrl;
+    if (prevKey === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    else process.env.SUPABASE_SERVICE_ROLE_KEY = prevKey;
+    resetSupabaseClientCache();
+  }
+});
+
+await test('Database key guard rejects publishable/anon keys, accepts secret/service_role keys, and maps 42501 to 503', () => {
+  const prevUrl = process.env.SUPABASE_URL;
+  const prevKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const makeJwt = (role: string) => {
+    const h = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
+    const p = Buffer.from(JSON.stringify({ role, ref: 'test' })).toString('base64url');
+    return `${h}.${p}.signaturepart0123456789`;
+  };
+  try {
+    process.env.SUPABASE_URL = 'https://example.supabase.co';
+
+    assert.equal(classifyServiceRoleKey('sb_publishable_abcdefghijklmnopqrstuvwxyz'), 'publishable');
+    assert.equal(classifyServiceRoleKey('sb_secret_abcdefghijklmnopqrstuvwxyz'), 'secret');
+    assert.equal(classifyServiceRoleKey(makeJwt('anon')), 'anon');
+    assert.equal(classifyServiceRoleKey(makeJwt('service_role')), 'service_role');
+
+    process.env.SUPABASE_SERVICE_ROLE_KEY = 'sb_publishable_abcdefghijklmnopqrstuvwxyz';
+    let cfg = getSupabaseConfig();
+    assert.equal(cfg.configured, false);
+    assert.equal(cfg.keyType, 'publishable');
+    assert.throws(() => getSupabaseClient(), /publishable/i);
+
+    process.env.SUPABASE_SERVICE_ROLE_KEY = makeJwt('anon');
+    cfg = getSupabaseConfig();
+    assert.equal(cfg.configured, false);
+    assert.equal(cfg.keyType, 'anon');
+
+    process.env.SUPABASE_SERVICE_ROLE_KEY = 'sb_secret_abcdefghijklmnopqrstuvwxyz';
+    cfg = getSupabaseConfig();
+    assert.equal(cfg.configured, true);
+    assert.equal(cfg.keyType, 'secret');
+
+    process.env.SUPABASE_SERVICE_ROLE_KEY = makeJwt('service_role');
+    cfg = getSupabaseConfig();
+    assert.equal(cfg.configured, true);
+    assert.equal(cfg.keyType, 'service_role');
+
+    const rlsErr = toDatabaseError(
+      { code: '42501', message: 'new row violates row-level security policy for table "elders"' },
+      'creating elder profile'
+    );
+    assert.equal(rlsErr.status, 503);
+    assert.equal(rlsErr.code, 'database_permission_denied');
   } finally {
     if (prevUrl === undefined) delete process.env.SUPABASE_URL;
     else process.env.SUPABASE_URL = prevUrl;
@@ -466,6 +522,36 @@ await test('Webhook rejects unauthenticated requests with 401', async () => {
     timestampHeader: null,
   });
   assert.equal(unauth.status, 401);
+});
+
+await test('Samvaad outbound payload prefers HTTPS webhook url over webhook_id and preserves secret token', () => {
+  const tokenized = appendWebhookToken('https://example.com/api/webhooks/samvaad', 'my-token');
+  assert.equal(tokenized, 'https://example.com/api/webhooks/samvaad?token=my-token');
+  assert.equal(appendWebhookToken(tokenized, 'other'), tokenized);
+
+  const payload = buildSamvaadOutboundPayload({
+    config: {
+      appId: 'app-1',
+      appVersion: 1,
+      connectionId: 'conn-1',
+      agentPhoneNumber: '+918000000000',
+      webhookId: 'wh_123',
+      webhookUrl: tokenized,
+      varsTarget: 'metadata_only',
+    },
+    toPhoneE164: '+919876543210',
+    vars: {
+      elder_name: 'Amma',
+      child_name: 'Arjun',
+      medicine_name: 'Amlodipine',
+      medicine_note: 'After breakfast',
+      preferred_language: 'Hindi',
+      last_problem: '',
+    },
+    metadata: { call_id: 'c1' },
+  });
+  assert.equal(payload.webhook_config?.url, tokenized);
+  assert.equal(payload.webhook_config?.webhook_id, undefined);
 });
 
 console.log(`\nSummary: ${passed} passed, ${failed} failed`);

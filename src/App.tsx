@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { BrowserRouter, Link, Route, Routes, Navigate, useLocation } from 'react-router-dom';
 import { MotionConfig, motion } from 'motion/react';
 import { HugeiconsIcon } from '@hugeicons/react';
@@ -19,31 +19,74 @@ import { LanguagesSection } from './components/LanguagesSection';
 import { FaqAccordion } from './components/FaqAccordion';
 import { CtaSection } from './components/CtaSection';
 import { Footer } from './components/Footer';
-import { ReminderModal } from './components/ReminderModal';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { HapticsProvider } from './components/HapticsProvider';
 import { RouteSeo } from './components/RouteSeo';
 import { PageTransition, ParallaxFloat, ScrollReveal, YAADSE_EASE } from './components/Reveal';
-import { DashboardLayout } from './components/dashboard/DashboardNav';
-import { DashboardPage } from './pages/DashboardPage';
-import { SchedulePage } from './pages/SchedulePage';
-import { HistoryPage } from './pages/HistoryPage';
-import { NotificationsPage } from './pages/NotificationsPage';
-import { FamilyPage } from './pages/FamilyPage';
-import { FeaturesPage } from './pages/FeaturesPage';
-import { HowItWorksPage } from './pages/HowItWorksPage';
-import { DemoPage } from './pages/DemoPage';
-import { PrivacyPage } from './pages/PrivacyPage';
-import { TermsPage } from './pages/TermsPage';
-import { LanguagesPage } from './pages/LanguagesPage';
-import { NotFoundPage } from './pages/NotFoundPage';
-import { LoginPage } from './pages/LoginPage';
-import { SignupPage } from './pages/SignupPage';
-import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
-import { ResetPasswordPage } from './pages/ResetPasswordPage';
-import { ProfilePage } from './pages/ProfilePage';
 import { AuthProvider } from './context/AuthContext';
 import { RequireAuth } from './components/auth/RequireAuth';
+
+const LiveDemoModal = lazy(() =>
+  import('./components/LiveDemoModal').then((m) => ({ default: m.LiveDemoModal }))
+);
+const DashboardLayout = lazy(() =>
+  import('./components/dashboard/DashboardNav').then((m) => ({ default: m.DashboardLayout }))
+);
+const DashboardPage = lazy(() =>
+  import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage }))
+);
+const SchedulePage = lazy(() =>
+  import('./pages/SchedulePage').then((m) => ({ default: m.SchedulePage }))
+);
+const HistoryPage = lazy(() =>
+  import('./pages/HistoryPage').then((m) => ({ default: m.HistoryPage }))
+);
+const NotificationsPage = lazy(() =>
+  import('./pages/NotificationsPage').then((m) => ({ default: m.NotificationsPage }))
+);
+const FamilyPage = lazy(() =>
+  import('./pages/FamilyPage').then((m) => ({ default: m.FamilyPage }))
+);
+const ProfilePage = lazy(() =>
+  import('./pages/ProfilePage').then((m) => ({ default: m.ProfilePage }))
+);
+const FeaturesPage = lazy(() =>
+  import('./pages/FeaturesPage').then((m) => ({ default: m.FeaturesPage }))
+);
+const HowItWorksPage = lazy(() =>
+  import('./pages/HowItWorksPage').then((m) => ({ default: m.HowItWorksPage }))
+);
+const DemoPage = lazy(() =>
+  import('./pages/DemoPage').then((m) => ({ default: m.DemoPage }))
+);
+const LanguagesPage = lazy(() =>
+  import('./pages/LanguagesPage').then((m) => ({ default: m.LanguagesPage }))
+);
+const PrivacyPage = lazy(() =>
+  import('./pages/PrivacyPage').then((m) => ({ default: m.PrivacyPage }))
+);
+const TermsPage = lazy(() =>
+  import('./pages/TermsPage').then((m) => ({ default: m.TermsPage }))
+);
+const LoginPage = lazy(() =>
+  import('./pages/LoginPage').then((m) => ({ default: m.LoginPage }))
+);
+const SignupPage = lazy(() =>
+  import('./pages/SignupPage').then((m) => ({ default: m.SignupPage }))
+);
+const ForgotPasswordPage = lazy(() =>
+  import('./pages/ForgotPasswordPage').then((m) => ({ default: m.ForgotPasswordPage }))
+);
+const ResetPasswordPage = lazy(() =>
+  import('./pages/ResetPasswordPage').then((m) => ({ default: m.ResetPasswordPage }))
+);
+const NotFoundPage = lazy(() =>
+  import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage }))
+);
+
+function RouteFallback() {
+  return <div className="min-h-screen bg-[#F3F1EB]" aria-hidden="true" />;
+}
 
 function ScrollToTop() {
   const { pathname, hash } = useLocation();
@@ -66,7 +109,7 @@ function SupportedBySarvam() {
   const [imgError, setImgError] = useState(false);
 
   return (
-    <ScrollReveal y={8} delay={0.08} className="max-w-5xl mx-auto px-4 sm:px-6">
+    <ScrollReveal y={8} delay={0.04} className="max-w-5xl mx-auto px-4 sm:px-6">
       <div className="pt-5 pb-1 sm:pt-6 sm:pb-2 flex flex-wrap items-center justify-center gap-x-2 gap-y-1.5">
         <span className="text-[10.5px] sm:text-[11px] font-normal tracking-[0.015em] text-[#5E5B54]">
           Supported by
@@ -90,10 +133,10 @@ function SupportedBySarvam() {
 }
 
 function HomePage() {
-  const [reminderOpen, setReminderOpen] = useState(false);
+  const [liveDemoOpen, setLiveDemoOpen] = useState(false);
 
-  const openReminder = () => setReminderOpen(true);
-  const closeReminder = () => setReminderOpen(false);
+  const openLiveDemo = () => setLiveDemoOpen(true);
+  const closeLiveDemo = () => setLiveDemoOpen(false);
 
   return (
     <div id="top" className="min-h-screen bg-[#F3F1EB] text-[#141413]">
@@ -104,7 +147,7 @@ function HomePage() {
         Skip to content
       </a>
 
-      <Navbar onOpenReminder={openReminder} />
+      <Navbar hideReminderCta />
 
       <main id="main-content">
         <section
@@ -152,60 +195,67 @@ function HomePage() {
 
               <motion.h1
                 id="hero-heading"
-                initial={{ opacity: 0, y: 14 }}
+                initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.56, ease: YAADSE_EASE }}
+                transition={{ duration: 0.28, ease: YAADSE_EASE }}
                 className="text-[28px] sm:text-[44px] lg:text-[52px] font-normal leading-[1.06] tracking-[-0.032em] text-[#141413]"
               >
                 Every dose remembered. Every call that matters.
               </motion.h1>
 
               <motion.p
-                initial={{ opacity: 0, y: 12 }}
+                initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.54, delay: 0.08, ease: YAADSE_EASE }}
+                transition={{ duration: 0.26, delay: 0.04, ease: YAADSE_EASE }}
                 className="mt-2.5 sm:mt-3 text-[13px] sm:text-[14.5px] text-[#5E5B54] max-w-md mx-auto leading-relaxed"
               >
                 YaadSe tells you when your parents need to hear from you. It reminds them about medicines, checks how they feel, and lets you know when and why to call.
               </motion.p>
 
               <motion.div
-                initial={{ opacity: 0, y: 10 }}
+                initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.48, delay: 0.16, ease: YAADSE_EASE }}
+                transition={{ duration: 0.24, delay: 0.08, ease: YAADSE_EASE }}
                 className="mt-4 sm:mt-5 flex flex-wrap items-center justify-center gap-2 sm:gap-2.5"
               >
                 <motion.button
                   type="button"
                   whileHover={{ y: -1 }}
                   whileTap={{ scale: 0.97 }}
-                  onClick={openReminder}
-                  className="min-h-[36px] sm:min-h-[38px] px-4 sm:px-5 rounded-full yaadse-btn-dark text-[12px] sm:text-[12.5px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                  onClick={openLiveDemo}
+                  className="min-h-[38px] sm:min-h-[40px] px-5 sm:px-6 rounded-full yaadse-btn-dark text-[12.5px] sm:text-[13px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
                 >
-                  <HugeiconsIcon icon={Call02Icon} size={13} strokeWidth={2} aria-hidden="true" />
-                  <span>Set a reminder</span>
+                  <HugeiconsIcon icon={Call02Icon} size={14} strokeWidth={2} aria-hidden="true" />
+                  <span>Get demo</span>
                 </motion.button>
+              </motion.div>
+
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: 0.24, delay: 0.1, ease: YAADSE_EASE }}
+                className="mt-2.5 flex justify-center"
+              >
                 <Link
                   to="/demo"
-                  className="group min-h-[36px] sm:min-h-[38px] px-3.5 sm:px-4 rounded-full yaadse-btn-soft text-[12px] sm:text-[12.5px] font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+                  className="group inline-flex items-center gap-1 text-[12px] text-[#5E5B54] hover:text-[#141413] transition-colors whitespace-nowrap"
                 >
                   <HugeiconsIcon
                     icon={PlayIcon}
-                    size={13}
+                    size={11}
                     strokeWidth={2}
                     aria-hidden="true"
-                    className="transition-transform duration-180 group-hover:scale-110 group-hover:translate-x-0.5"
                   />
-                  <span>Watch demo</span>
+                  <span className="underline underline-offset-4">Watch video walkthrough</span>
                 </Link>
               </motion.div>
             </div>
 
             <motion.div
               id="call-demo"
-              initial={{ opacity: 0, y: 20, scale: 0.985 }}
+              initial={{ opacity: 0, y: 12, scale: 0.99 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              transition={{ duration: 0.65, delay: 0.2, ease: YAADSE_EASE }}
+              transition={{ duration: 0.32, delay: 0.08, ease: YAADSE_EASE }}
               className="relative mt-6 sm:mt-10 scroll-mt-20 ref-hero-gradient rounded-2xl sm:rounded-[26px] px-2.5 py-4 sm:px-8 sm:py-10 lg:py-12 border border-[#141413]/10 overflow-hidden"
             >
               {/* Translucent fluted glass texture overlay */}
@@ -232,47 +282,53 @@ function HomePage() {
         <DashboardPreview />
         <LanguagesSection />
         <FaqAccordion />
-        <CtaSection onOpenReminder={openReminder} />
+        <CtaSection onOpenDemo={openLiveDemo} />
       </main>
 
       <Footer />
 
-      <ReminderModal open={reminderOpen} onClose={closeReminder} />
+      {liveDemoOpen ? (
+        <Suspense fallback={null}>
+          <LiveDemoModal open={liveDemoOpen} onClose={closeLiveDemo} />
+        </Suspense>
+      ) : null}
     </div>
   );
 }
 
 function AnimatedRoutes() {
   return (
-    <Routes>
-      <Route path="/" element={<HomePage />} />
-      <Route path="/features" element={<PageTransition key="/features"><FeaturesPage /></PageTransition>} />
-      <Route path="/how-it-works" element={<PageTransition key="/how-it-works"><HowItWorksPage /></PageTransition>} />
-      <Route path="/demo" element={<PageTransition key="/demo"><DemoPage /></PageTransition>} />
-      <Route path="/languages" element={<PageTransition key="/languages"><LanguagesPage /></PageTransition>} />
-      <Route path="/privacy" element={<PageTransition key="/privacy"><PrivacyPage /></PageTransition>} />
-      <Route path="/terms" element={<PageTransition key="/terms"><TermsPage /></PageTransition>} />
-      <Route path="/login" element={<PageTransition key="/login"><LoginPage /></PageTransition>} />
-      <Route path="/signup" element={<PageTransition key="/signup"><SignupPage /></PageTransition>} />
-      <Route path="/forgot-password" element={<PageTransition key="/forgot-password"><ForgotPasswordPage /></PageTransition>} />
-      <Route path="/reset-password" element={<PageTransition key="/reset-password"><ResetPasswordPage /></PageTransition>} />
-      <Route path="/tos" element={<Navigate to="/terms" replace />} />
-      <Route
-        element={
-          <RequireAuth>
-            <DashboardLayout />
-          </RequireAuth>
-        }
-      >
-        <Route path="/dashboard" element={<DashboardPage />} />
-        <Route path="/dashboard/schedule" element={<SchedulePage />} />
-        <Route path="/dashboard/history" element={<HistoryPage />} />
-        <Route path="/dashboard/notifications" element={<NotificationsPage />} />
-        <Route path="/dashboard/family" element={<FamilyPage />} />
-        <Route path="/dashboard/profile" element={<ProfilePage />} />
-      </Route>
-      <Route path="*" element={<PageTransition key="/404"><NotFoundPage /></PageTransition>} />
-    </Routes>
+    <Suspense fallback={<RouteFallback />}>
+      <Routes>
+        <Route path="/" element={<HomePage />} />
+        <Route path="/features" element={<PageTransition key="/features"><FeaturesPage /></PageTransition>} />
+        <Route path="/how-it-works" element={<PageTransition key="/how-it-works"><HowItWorksPage /></PageTransition>} />
+        <Route path="/demo" element={<PageTransition key="/demo"><DemoPage /></PageTransition>} />
+        <Route path="/languages" element={<PageTransition key="/languages"><LanguagesPage /></PageTransition>} />
+        <Route path="/privacy" element={<PageTransition key="/privacy"><PrivacyPage /></PageTransition>} />
+        <Route path="/terms" element={<PageTransition key="/terms"><TermsPage /></PageTransition>} />
+        <Route path="/login" element={<PageTransition key="/login"><LoginPage /></PageTransition>} />
+        <Route path="/signup" element={<PageTransition key="/signup"><SignupPage /></PageTransition>} />
+        <Route path="/forgot-password" element={<PageTransition key="/forgot-password"><ForgotPasswordPage /></PageTransition>} />
+        <Route path="/reset-password" element={<PageTransition key="/reset-password"><ResetPasswordPage /></PageTransition>} />
+        <Route path="/tos" element={<Navigate to="/terms" replace />} />
+        <Route
+          element={
+            <RequireAuth>
+              <DashboardLayout />
+            </RequireAuth>
+          }
+        >
+          <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/dashboard/schedule" element={<SchedulePage />} />
+          <Route path="/dashboard/history" element={<HistoryPage />} />
+          <Route path="/dashboard/notifications" element={<NotificationsPage />} />
+          <Route path="/dashboard/family" element={<FamilyPage />} />
+          <Route path="/dashboard/profile" element={<ProfilePage />} />
+        </Route>
+        <Route path="*" element={<PageTransition key="/404"><NotFoundPage /></PageTransition>} />
+      </Routes>
+    </Suspense>
   );
 }
 

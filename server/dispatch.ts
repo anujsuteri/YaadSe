@@ -14,6 +14,7 @@ import {
   countActiveDialingCallsDb,
   createCallSlotAtomic,
   expireStaleQueuedCalls,
+  getAppConfig,
   getEldersByIds,
   getIstDateAndTime,
   getIstWindowHHMMs,
@@ -34,6 +35,7 @@ import {
   loadSamvaadConfig,
   placeSamvaadOutboundCall,
 } from './sarvam/samvaad.ts';
+import { DEFAULT_V4_SPEAKER, isValidBulbulV4Speaker } from './sarvam/tts.ts';
 import { isValidTimeHHMM } from './security.ts';
 import { isDatabaseConfigured } from './supabase.ts';
 import { MAX_DIALING_AGE_MS, reconcileStaleDialingCalls } from './reconcile.ts';
@@ -225,6 +227,21 @@ export async function initiateYaadSeCall(input: StartCallInput): Promise<StartCa
   inFlightCallIds.add(callId);
 
   try {
+    const ownerId = elder.owner_id || DEFAULT_OWNER_ID;
+    const savedVoicePref = await getAppConfig<{ speaker?: string }>(`voice_pref:${ownerId}`).catch(
+      () => null
+    );
+    const savedSpeaker =
+      savedVoicePref && typeof savedVoicePref.speaker === 'string'
+        ? savedVoicePref.speaker.trim()
+        : '';
+    const envSpeaker = (process.env.SARVAM_TTS_SPEAKER || '').trim();
+    const preferredVoice = isValidBulbulV4Speaker(savedSpeaker)
+      ? savedSpeaker
+      : isValidBulbulV4Speaker(envSpeaker)
+        ? envSpeaker
+        : DEFAULT_V4_SPEAKER;
+
     // 7. Trigger instant outbound call via Samvaad
     const callResult = await placeSamvaadOutboundCall({
       config,
@@ -243,6 +260,7 @@ export async function initiateYaadSeCall(input: StartCallInput): Promise<StartCa
         dose_date: input.doseDate ?? null,
         call_time_id: input.callTimeId ?? null,
         attempt_number: attemptNumber,
+        preferred_voice: preferredVoice,
         is_test_data: Boolean(input.isTestData),
       },
     });

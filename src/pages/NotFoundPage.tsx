@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import {
-  ArrowLeft01Icon,
   ArrowRight01Icon,
   Call02Icon,
   Home01Icon,
@@ -199,17 +198,10 @@ export function NotFoundPage() {
               >
                 <Link
                   to="/"
-                  className="yaadse-arrow-back min-h-[38px] px-5 rounded-full yaadse-btn-dark text-[12.5px] font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+                  className="min-h-[38px] px-5 rounded-full yaadse-btn-dark text-[12.5px] font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
                 >
-                  <HugeiconsIcon
-                    icon={ArrowLeft01Icon}
-                    size={13}
-                    strokeWidth={2}
-                    aria-hidden="true"
-                    className="yaadse-arrow-back-icon"
-                  />
                   <HugeiconsIcon icon={Home01Icon} size={13} strokeWidth={1.9} aria-hidden="true" />
-                  <span>Back to home</span>
+                  <span>Go home</span>
                 </Link>
 
                 <Link

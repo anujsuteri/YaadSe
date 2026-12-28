@@ -3,7 +3,12 @@
 
 import type { NextFunction, Request, Response } from 'express';
 import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
-import { getSupabaseClient, getSupabaseConfig, DatabaseNotConfiguredError } from './supabase.ts';
+import {
+  DatabaseNotConfiguredError,
+  getDatabaseConfigErrorMessage,
+  getSupabaseClient,
+  getSupabaseConfig,
+} from './supabase.ts';
 
 export interface AuthUserProfile {
   id: string;
@@ -43,9 +48,7 @@ export function getAuthAnonKey(): string {
 export function createEphemeralAuthClient(): SupabaseClient {
   const cfg = getSupabaseConfig();
   if (!cfg.configured) {
-    throw new DatabaseNotConfiguredError(
-      'Authentication service is not configured yet. Add the required credentials in server Secrets.'
-    );
+    throw new DatabaseNotConfiguredError(getDatabaseConfigErrorMessage(cfg));
   }
   const key = getAuthAnonKey();
   return createClient(cfg.url, key, {
@@ -235,11 +238,12 @@ export async function requireAuth(
   res: Response,
   next: NextFunction
 ): Promise<void> {
-  if (!getSupabaseConfig().configured) {
+  const cfg = getSupabaseConfig();
+  if (!cfg.configured) {
     res.status(503).json({
       ok: false,
       code: 'database_not_configured',
-      error: 'Authentication service is not configured yet.',
+      error: getDatabaseConfigErrorMessage(cfg),
     });
     return;
   }

@@ -11,9 +11,11 @@
 //   GET  /api/scheduling/v1/orgs/{org_id}/workspaces/{workspace_id}/webhooks
 
 import {
+  appendWebhookToken,
   getEffectiveSamvaadScope,
   getSamvaadApiKey,
   loadSamvaadConfig,
+  resolveFallbackWebhookUrl,
   type SamvaadConfig,
 } from './config.ts';
 import { samvaadAppsJson } from './client.ts';
@@ -108,17 +110,19 @@ export function buildSamvaadOutboundPayload(params: {
     user_config: userConfig,
   };
 
-  if (config.webhookId) {
+  if (config.webhookUrl) {
+    // Sarvam's live Instant Outbound schema currently requires webhook_config.url whenever
+    // webhook_config is provided, so prefer the resolved HTTPS URL over webhook_id-only.
     payload.webhook_config = {
-      webhook_id: config.webhookId,
+      url: config.webhookUrl,
       metadata: {
         ...vars,
         ...metadata,
       },
     };
-  } else if (config.webhookUrl) {
+  } else if (config.webhookId) {
     payload.webhook_config = {
-      url: config.webhookUrl,
+      webhook_id: config.webhookId,
       metadata: {
         ...vars,
         ...metadata,
@@ -127,6 +131,17 @@ export function buildSamvaadOutboundPayload(params: {
   }
 
   return payload;
+}
+
+function extractWebhookHttpsUrl(record: Record<string, unknown> | undefined): string {
+  if (!record) return '';
+  for (const key of ['url', 'webhook_url', 'endpoint_url', 'callback_url', 'target_url']) {
+    const val = record[key];
+    if (typeof val === 'string' && val.trim().toLowerCase().startsWith('https://')) {
+      return val.trim();
+    }
+  }
+  return '';
 }
 
 export function checkTestNumberGuard(
@@ -176,47 +191,65 @@ export async function placeSamvaadOutboundCall(params: {
     timeoutMs: 15000,
   });
 
-  // Live Instant Outbound schema currently requires `webhook_config.url` even when `webhook_id` is sent.
-  // If Sarvam returns 422 requiring `webhook_config.url`, resolve the stored webhook's HTTPS url once.
-  if (
-    !res.ok &&
-    res.status === 422 &&
-    config.webhookId &&
-    !config.webhookUrl &&
-    /webhook_config\.url/i.test(res.error)
-  ) {
-    const whLookup = await listSamvaadWebhooks({
-      orgId: config.orgId,
-      workspaceId: config.workspaceId,
-      apiKey: config.apiKey,
-    });
-    if (whLookup.ok) {
-      const matched = whLookup.webhooks.find(
-        (w) => w.webhook_id === config.webhookId || w.id === config.webhookId
+  // Live Instant Outbound schema requires `webhook_config.url` whenever `webhook_config` is sent.
+  // If Sarvam returns 422 requiring `webhook_config.url`, resolve an HTTPS URL from:
+  // (1) configured webhookUrl, (2) stored webhook lookup, (3) APP_URL/PUBLIC_APP_URL,
+  // or retry once without webhook_config so the call can still proceed (Analytics reconciles outcome).
+  if (!res.ok && res.status === 422 && /webhook_config\.url/i.test(res.error)) {
+    let resolvedUrl = config.webhookUrl?.trim() || '';
+    const token = process.env.WEBHOOK_SECRET_TOKEN?.trim().replace(/^['"]|['"]$/g, '') || '';
+
+    if (!resolvedUrl && config.webhookId) {
+      const whLookup = await listSamvaadWebhooks({
+        orgId: config.orgId,
+        workspaceId: config.workspaceId,
+        apiKey: config.apiKey,
+      });
+      if (whLookup.ok) {
+        const matched = whLookup.webhooks.find(
+          (w) => w.webhook_id === config.webhookId || w.id === config.webhookId
+        );
+        resolvedUrl = extractWebhookHttpsUrl(matched);
+      }
+    }
+
+    if (!resolvedUrl) {
+      resolvedUrl = resolveFallbackWebhookUrl() || '';
+    }
+
+    if (resolvedUrl && token) {
+      resolvedUrl = appendWebhookToken(resolvedUrl, token);
+    }
+
+    if (resolvedUrl && resolvedUrl !== body.webhook_config?.url) {
+      body = buildSamvaadOutboundPayload({
+        config: { ...config, webhookId: null, webhookUrl: resolvedUrl },
+        toPhoneE164,
+        vars,
+        metadata,
+      });
+      res = await samvaadAppsJson<Record<string, unknown>>({
+        path: endpointPath,
+        method: 'POST',
+        body: body as unknown as Record<string, unknown>,
+        apiKey: config.apiKey,
+        timeoutMs: 15000,
+      });
+    } else if (body.webhook_config) {
+      const withoutWebhook: SamvaadOutboundPayload = {
+        app_config: body.app_config,
+        user_config: body.user_config,
+      };
+      console.warn(
+        '[yaadse] Samvaad rejected webhook_config.url; retrying outbound call without webhook_config (outcomes will sync via Analytics reconciliation). Set SARVAM_WEBHOOK_URL or APP_URL in Secrets for instant callbacks.'
       );
-      let resolvedUrl =
-        matched && typeof matched.url === 'string' && matched.url.trim()
-          ? matched.url.trim()
-          : '';
-      const token = process.env.WEBHOOK_SECRET_TOKEN?.trim().replace(/^['"]|['"]$/g, '');
-      if (resolvedUrl && token && !resolvedUrl.includes('token=')) {
-        resolvedUrl = `${resolvedUrl}${resolvedUrl.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}`;
-      }
-      if (resolvedUrl) {
-        body = buildSamvaadOutboundPayload({
-          config: { ...config, webhookId: null, webhookUrl: resolvedUrl },
-          toPhoneE164,
-          vars,
-          metadata,
-        });
-        res = await samvaadAppsJson<Record<string, unknown>>({
-          path: endpointPath,
-          method: 'POST',
-          body: body as unknown as Record<string, unknown>,
-          apiKey: config.apiKey,
-          timeoutMs: 15000,
-        });
-      }
+      res = await samvaadAppsJson<Record<string, unknown>>({
+        path: endpointPath,
+        method: 'POST',
+        body: withoutWebhook as unknown as Record<string, unknown>,
+        apiKey: config.apiKey,
+        timeoutMs: 15000,
+      });
     }
   }
 

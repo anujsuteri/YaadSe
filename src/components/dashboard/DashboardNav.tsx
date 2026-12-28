@@ -1,6 +1,6 @@
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { HugeiconsIcon } from '@hugeicons/react';
-import { ArrowLeft01Icon, Logout01Icon } from '@hugeicons/core-free-icons';
+import { Logout01Icon } from '@hugeicons/core-free-icons';
 import { FilledIcon, type FilledIconName } from './FilledIcon';
 import { YaadSeLogo } from '../YaadSeLogo';
 import { PWAInstallButton } from '../PWAInstallButton';
@@ -125,19 +125,6 @@ export function DashboardNav({ activeSection, onSelectSection }: DashboardNavPro
             <HugeiconsIcon icon={Logout01Icon} size={13} strokeWidth={2} aria-hidden="true" />
             <span>Sign out</span>
           </button>
-          <Link
-            to="/"
-            className="yaadse-arrow-back h-9 px-2.5 rounded-lg inline-flex items-center gap-1.5 text-[12px] font-medium text-[#5E5B54] hover:text-[#141413] hover:bg-[#E2DED4]/75 transition-colors w-full whitespace-nowrap"
-          >
-            <HugeiconsIcon
-              icon={ArrowLeft01Icon}
-              size={13}
-              strokeWidth={2}
-              aria-hidden="true"
-              className="yaadse-arrow-back-icon"
-            />
-            <span>Back to home</span>
-          </Link>
         </div>
       </aside>
 

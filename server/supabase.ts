@@ -33,15 +33,56 @@ export class DatabaseOperationError extends Error {
   }
 }
 
+export type ServiceRoleKeyKind =
+  | 'service_role'
+  | 'secret'
+  | 'anon'
+  | 'publishable'
+  | 'authenticated'
+  | 'unknown';
+
+/**
+ * Classifies the configured server key format/JWT role claim without logging or exposing the key.
+ */
+export function classifyServiceRoleKey(key: string): ServiceRoleKeyKind {
+  if (!key) return 'unknown';
+  if (key.startsWith('sb_publishable_')) return 'publishable';
+  if (key.startsWith('sb_secret_')) return 'secret';
+
+  const parts = key.split('.');
+  if (parts.length === 3 && parts[1]) {
+    try {
+      const normalized = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+      const padded = normalized + '='.repeat((4 - (normalized.length % 4)) % 4);
+      const parsed = JSON.parse(Buffer.from(padded, 'base64').toString('utf8')) as Record<
+        string,
+        unknown
+      >;
+      if (parsed.role === 'service_role') return 'service_role';
+      if (parsed.role === 'anon') return 'anon';
+      if (parsed.role === 'authenticated') return 'authenticated';
+    } catch {
+      return 'unknown';
+    }
+  }
+  return 'unknown';
+}
+
+export function isNonPrivilegedKeyKind(kind: ServiceRoleKeyKind): boolean {
+  return kind === 'anon' || kind === 'publishable' || kind === 'authenticated';
+}
+
 export function getSupabaseConfig(): {
   url: string;
   serviceRoleKey: string;
+  keyType: ServiceRoleKeyKind;
   configured: boolean;
   missing: string[];
   invalid: string[];
 } {
   const url = cleanEnv('SUPABASE_URL');
   const serviceRoleKey = cleanEnv('SUPABASE_SERVICE_ROLE_KEY');
+  const keyType = classifyServiceRoleKey(serviceRoleKey);
   const missing: string[] = [];
   const invalid: string[] = [];
 
@@ -63,15 +104,29 @@ export function getSupabaseConfig(): {
     missing.push('SUPABASE_SERVICE_ROLE_KEY');
   } else if (serviceRoleKey.length < 20) {
     invalid.push('SUPABASE_SERVICE_ROLE_KEY looks incomplete');
+  } else if (isNonPrivilegedKeyKind(keyType)) {
+    invalid.push(
+      `SUPABASE_SERVICE_ROLE_KEY is a ${keyType} key instead of a secret service_role key`
+    );
   }
 
   return {
     url,
     serviceRoleKey,
+    keyType,
     configured: missing.length === 0 && invalid.length === 0,
     missing,
     invalid,
   };
+}
+
+export function getDatabaseConfigErrorMessage(
+  cfg: ReturnType<typeof getSupabaseConfig> = getSupabaseConfig()
+): string {
+  if (isNonPrivilegedKeyKind(cfg.keyType)) {
+    return `Configured database key is a "${cfg.keyType}" key and lacks write permissions. Replace it in server Secrets with the secret service-role key.`;
+  }
+  return 'Online database is not configured yet. Add the required database credentials in server Secrets.';
 }
 
 export function isDatabaseConfigured(): boolean {
@@ -84,9 +139,7 @@ let cachedSignature = '';
 export function getSupabaseClient(): SupabaseClient {
   const cfg = getSupabaseConfig();
   if (!cfg.configured) {
-    throw new DatabaseNotConfiguredError(
-      'Online database is not configured yet. Add the required database credentials in server Secrets.'
-    );
+    throw new DatabaseNotConfiguredError(getDatabaseConfigErrorMessage(cfg));
   }
 
   const signature = `${cfg.url}|${cfg.serviceRoleKey.slice(0, 12)}|${cfg.serviceRoleKey.length}`;
@@ -142,6 +195,17 @@ export function toDatabaseError(err: unknown, context: string): DatabaseOperatio
     if (code === '23514') {
       return new DatabaseOperationError('One or more fields failed database validation.', 400, 'validation_error');
     }
+    if (code === '42501') {
+      const cfg = getSupabaseConfig();
+      console.error(
+        `[yaadse] DB RLS/privilege error (42501) during ${context} — configured key type: ${cfg.keyType}. Replace SUPABASE_SERVICE_ROLE_KEY with the secret service_role / sb_secret_ key.`
+      );
+      return new DatabaseOperationError(
+        'Database rejected this action because the server key lacks required permissions. Replace the database key in server Secrets with the secret service-role key.',
+        503,
+        'database_permission_denied'
+      );
+    }
     const rawMsg = 'message' in err ? String((err as { message?: unknown }).message) : '';
     if (/fetch failed|ENOTFOUND|ECONNREFUSED|timeout/i.test(rawMsg)) {
       return new DatabaseOperationError(
@@ -165,6 +229,17 @@ export async function checkDatabaseHealth(): Promise<{
 }> {
   const cfg = getSupabaseConfig();
   if (!cfg.configured) {
+    if (isNonPrivilegedKeyKind(cfg.keyType)) {
+      console.error(
+        `[yaadse] Invalid SUPABASE_SERVICE_ROLE_KEY detected: key type is "${cfg.keyType}". Replace it in Secrets with the secret service_role / sb_secret_ key.`
+      );
+      return {
+        configured: false,
+        reachable: false,
+        schemaReady: false,
+        error: `Configured database key is a "${cfg.keyType}" key and lacks write permissions. Replace it in server Secrets with the secret service-role key.`,
+      };
+    }
     return {
       configured: false,
       reachable: false,

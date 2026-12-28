@@ -10,10 +10,11 @@ import { YAADSE_EASE } from './Reveal';
 import { useAuth } from '@/context/AuthContext';
 
 interface NavbarProps {
-  onOpenReminder: () => void;
+  onOpenReminder?: () => void;
+  hideReminderCta?: boolean;
 }
 
-export function Navbar({ onOpenReminder }: NavbarProps) {
+export function Navbar({ onOpenReminder, hideReminderCta = false }: NavbarProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const { pathname } = useLocation();
   const { isAuthenticated } = useAuth();
@@ -106,22 +107,43 @@ export function Navbar({ onOpenReminder }: NavbarProps) {
 
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <PWAInstallButton variant="header" />
-          <Link
-            to={isAuthenticated ? '/dashboard/profile' : '/login'}
-            className="hidden sm:inline-flex items-center justify-center h-8 px-3 rounded-full text-[12px] font-medium text-[#55524C] hover:text-[#141413] hover:bg-[#E6E3DA]/70 transition-colors whitespace-nowrap shrink-0"
-          >
-            {isAuthenticated ? 'Profile' : 'Sign in'}
-          </Link>
-          <motion.button
-            type="button"
-            whileHover={{ y: -0.5 }}
-            whileTap={{ scale: 0.96 }}
-            transition={{ duration: 0.14 }}
-            onClick={onOpenReminder}
-            className="inline-flex items-center justify-center h-8 px-3 sm:px-3.5 rounded-full yaadse-btn-dark text-[11.5px] sm:text-[12px] font-medium whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            Set a reminder
-          </motion.button>
+          {hideReminderCta ? (
+            <>
+              {isAuthenticated ? (
+                <Link
+                  to="/dashboard/profile"
+                  className="hidden sm:inline-flex items-center justify-center h-8 px-3 rounded-full text-[12px] font-medium text-[#55524C] hover:text-[#141413] hover:bg-[#E6E3DA]/70 transition-colors whitespace-nowrap shrink-0"
+                >
+                  Profile
+                </Link>
+              ) : null}
+              <Link
+                to={isAuthenticated ? '/dashboard' : '/login'}
+                className="inline-flex items-center justify-center h-8 px-3 sm:px-3.5 rounded-full yaadse-btn-dark text-[11.5px] sm:text-[12px] font-medium whitespace-nowrap shrink-0"
+              >
+                {isAuthenticated ? 'Dashboard' : 'Sign in'}
+              </Link>
+            </>
+          ) : (
+            <>
+              <Link
+                to={isAuthenticated ? '/dashboard/profile' : '/login'}
+                className="hidden sm:inline-flex items-center justify-center h-8 px-3 rounded-full text-[12px] font-medium text-[#55524C] hover:text-[#141413] hover:bg-[#E6E3DA]/70 transition-colors whitespace-nowrap shrink-0"
+              >
+                {isAuthenticated ? 'Profile' : 'Sign in'}
+              </Link>
+              <motion.button
+                type="button"
+                whileHover={{ y: -0.5 }}
+                whileTap={{ scale: 0.96 }}
+                transition={{ duration: 0.14 }}
+                onClick={onOpenReminder}
+                className="inline-flex items-center justify-center h-8 px-3 sm:px-3.5 rounded-full yaadse-btn-dark text-[11.5px] sm:text-[12px] font-medium whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                Set a reminder
+              </motion.button>
+            </>
+          )}
 
           <motion.button
             ref={toggleRef}

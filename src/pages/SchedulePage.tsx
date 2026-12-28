@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
 import { HugeiconsIcon } from '@hugeicons/react';
 import {
-  ArrowLeft01Icon,
   PlusSignIcon,
   TranslateIcon,
 } from '@hugeicons/core-free-icons';
@@ -22,9 +20,13 @@ import { LanguagePickerCard } from '@/components/dashboard/LanguagePickerCard';
 import { SarvamStatusPanel } from '@/components/dashboard/SarvamStatusPanel';
 import {
   buildReminderPreviewText,
+  BULBUL_V4_VOICES,
   fetchAgentVoice,
+  fetchVoicePreference,
   getSavedTtsSpeaker,
+  hasSavedTtsSpeaker,
   saveTtsSpeaker,
+  saveVoicePreference,
   type AgentVoiceInfo,
 } from '@/lib/sarvamExtras';
 import { haptic } from '@/lib/haptics';
@@ -137,15 +139,25 @@ export function SchedulePage() {
   useEffect(() => {
     void loadSchedule();
     let cancelled = false;
-    void fetchAgentVoice().then((info) => {
-      if (cancelled || !info) return;
-      setAgentVoice(info);
-      // When the live Samvaad agent exposes its call voice (or env override is set),
-      // default previews to that exact voice so previews match real calls.
-      if (info.syncedFromAgent || info.source === 'env') {
-        setSpeaker(info.speaker);
+    const hadLocalSpeaker = hasSavedTtsSpeaker();
+    void Promise.all([fetchVoicePreference(), fetchAgentVoice()]).then(
+      ([serverSpeaker, agentInfo]) => {
+        if (cancelled) return;
+        if (agentInfo) setAgentVoice(agentInfo);
+        if (serverSpeaker) {
+          setSpeaker(serverSpeaker);
+          saveTtsSpeaker(serverSpeaker);
+          return;
+        }
+        if (
+          !hadLocalSpeaker &&
+          agentInfo &&
+          (agentInfo.syncedFromAgent || agentInfo.source === 'env')
+        ) {
+          setSpeaker(agentInfo.speaker);
+        }
       }
-    });
+    );
     return () => {
       cancelled = true;
     };
@@ -448,13 +460,6 @@ export function SchedulePage() {
         <header className="sticky top-0 z-30 bg-[#F3F1EB]/88 backdrop-blur-md border-b border-[#141413]/7">
           <div className="max-w-4xl mx-auto px-3 sm:px-6 h-13 sm:h-14 flex items-center justify-between gap-2.5 sm:gap-3">
             <div className="flex items-center gap-1 sm:gap-1.5 min-w-0">
-              <Link
-                to="/dashboard"
-                aria-label="Back to Today dashboard"
-                className="lg:hidden w-8.5 h-8.5 -ml-1.5 rounded-full inline-flex items-center justify-center text-[#141413] hover:bg-[#E6E3DA] transition-colors shrink-0"
-              >
-                <HugeiconsIcon icon={ArrowLeft01Icon} size={17} strokeWidth={2} aria-hidden="true" />
-              </Link>
               <div className="min-w-0">
                 <h1 className="text-[15.5px] sm:text-[17px] leading-tight text-[#141413] font-medium truncate">
                   Schedule
@@ -641,6 +646,19 @@ export function SchedulePage() {
                   onSpeakerChange={(nextSpeaker) => {
                     setSpeaker(nextSpeaker);
                     saveTtsSpeaker(nextSpeaker);
+                    const voiceLabel =
+                      BULBUL_V4_VOICES.find((v) => v.id === nextSpeaker)?.label || nextSpeaker;
+                    void saveVoicePreference(nextSpeaker).then((res) => {
+                      if (res.ok) {
+                        setSaveStatus('success');
+                        setSaveMessage(
+                          `Voice set to ${voiceLabel} for demos, previews, and outgoing call preference.`
+                        );
+                      } else {
+                        setSaveStatus('error');
+                        setSaveMessage(res.error);
+                      }
+                    });
                   }}
                   onSelectAndSave={handleSelectAndSaveLanguage}
                 />

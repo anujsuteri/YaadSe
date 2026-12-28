@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import {
-  ArrowLeft01Icon,
   CheckmarkBadge01Icon,
   RefreshIcon,
   Delete02Icon,
@@ -396,13 +395,6 @@ export function NotificationsPage() {
         <header className="sticky top-0 z-30 bg-[#F3F1EB]/90 backdrop-blur-md border-b border-[#141413]/7">
           <div className="max-w-3xl mx-auto px-3 sm:px-6 h-13 sm:h-14 flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 min-w-0">
-              <Link
-                to="/dashboard"
-                aria-label="Back to Today dashboard"
-                className="lg:hidden w-8 h-8 -ml-1 rounded-full inline-flex items-center justify-center text-[#141413] hover:bg-[#E6E3DA] shrink-0"
-              >
-                <HugeiconsIcon icon={ArrowLeft01Icon} size={17} strokeWidth={2} aria-hidden="true" />
-              </Link>
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <h1 className="text-[15.5px] sm:text-[17px] leading-tight text-[#141413] font-medium truncate">

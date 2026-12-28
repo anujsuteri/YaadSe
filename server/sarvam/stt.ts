@@ -4,6 +4,7 @@
 import { getSarvamApiKey } from './config.ts';
 import { sarvamCoreForm } from './client.ts';
 import { normalizeSupportedLanguageCode } from './languages.ts';
+import { getGeminiAudioClient } from '../gemini.ts';
 
 const ALLOWED_AUDIO_MIMES = new Set([
   'audio/webm',
@@ -38,15 +39,6 @@ export async function transcribeMedicineAudioBuffer(params: {
   | { ok: true; transcript: string; language_code: string | null; request_id: string | null }
   | { ok: false; status: number; error: string }
 > {
-  const apiKey = getSarvamApiKey();
-  if (!apiKey) {
-    return {
-      ok: false,
-      status: 503,
-      error: 'Voice input is not configured yet. Add SARVAM_API_KEY in Secrets or server/.env.',
-    };
-  }
-
   if (params.bytes.length === 0) {
     return { ok: false, status: 400, error: 'The recorded audio is empty. Please try again.' };
   }
@@ -54,7 +46,7 @@ export async function transcribeMedicineAudioBuffer(params: {
     return {
       ok: false,
       status: 400,
-      error: 'Unsupported audio format. Please record again or type the name.',
+      error: 'Unsupported audio format. Please record again or type it.',
     };
   }
 
@@ -64,6 +56,54 @@ export async function transcribeMedicineAudioBuffer(params: {
       ? params.filename
       : 'medicine.webm';
   const cleanMime = (params.mimeType || 'audio/webm').split(';')[0].trim();
+
+  const apiKey = getSarvamApiKey();
+  if (!apiKey) {
+    const audioAi = getGeminiAudioClient();
+    if (!audioAi) {
+      return {
+        ok: false,
+        status: 503,
+        error: 'Voice input is not configured yet. Add SARVAM_API_KEY in Secrets or server/.env.',
+      };
+    }
+
+    try {
+      const base64Audio = Buffer.from(params.bytes).toString('base64');
+      const interaction = await audioAi.interactions.create({
+        model: 'gemini-3.5-transcribe',
+        input: [
+          {
+            type: 'audio',
+            data: base64Audio,
+            mime_type: cleanMime === 'video/webm' ? 'audio/webm' : cleanMime,
+          },
+          {
+            type: 'text',
+            text: `Transcribe the spoken response accurately${languageCode ? ` (expected language: ${languageCode})` : ''}. Return only the spoken words without commentary.`,
+          },
+        ],
+        store: false,
+      });
+      const transcript = (interaction.output_text || '').replace(/\s+/g, ' ').trim().slice(0, 240);
+      if (!transcript) {
+        return {
+          ok: false,
+          status: 422,
+          error: 'Could not hear clearly. Please speak again or type your reply.',
+        };
+      }
+      return {
+        ok: true,
+        transcript,
+        language_code: languageCode,
+        request_id: interaction.id ?? null,
+      };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Transcription failed.';
+      return { ok: false, status: 502, error: message.slice(0, 220) };
+    }
+  }
 
   const outbound = new FormData();
   outbound.append('file', new Blob([Buffer.from(params.bytes)], { type: cleanMime }), safeName);

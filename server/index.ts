@@ -88,12 +88,12 @@ app.use('/api/calls/search', aiEndpointLimiter);
 app.use('/api/sarvam', aiEndpointLimiter);
 app.use('/api/push/test', pushTestLimiter);
 
-// 3. Modular API routers.
+// 3. Modular API routers (public/per-route-auth routers mounted before catch-all auth routers).
 app.use('/api/auth', createAuthRouter());
 app.use('/api', createSystemRouter());
+app.use('/api/sarvam', createSarvamRouter());
 app.use('/api', createWorkspaceRouter());
 app.use('/api', createCallsRouter());
-app.use('/api/sarvam', createSarvamRouter());
 
 // Unknown /api routes return clean JSON 404.
 app.use('/api', (_req, res) => {

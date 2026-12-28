@@ -6,6 +6,7 @@ import {
   BULBUL_V4_VOICES,
   buildReminderPreviewText,
   getBcp47ForLanguage,
+  getVoiceGender,
   type AgentVoiceInfo,
 } from '@/lib/sarvamExtras';
 import { VoicePreviewButton } from '@/components/dashboard/VoicePreviewButton';
@@ -63,6 +64,7 @@ export function LanguagePickerCard({
         id: activeAgentSpeaker,
         label: activeAgentSpeaker,
         hint: 'Live agent voice',
+        gender: getVoiceGender(activeAgentSpeaker),
       });
     }
     return base;
@@ -199,11 +201,11 @@ export function LanguagePickerCard({
       <p className="text-[11px] text-[#5E5B54] leading-snug">
         {agentVoice?.syncedFromAgent ? (
           <>
-            Synced with live Samvaad call voice (<strong>{activeAgentSpeaker}</strong>). To change the voice on actual phone calls, update it in Sarvam Indus (Settings → Speakers &amp; voice).
+            Saved for demos, previews, and outgoing call metadata. Live Samvaad phone calls currently use <strong>{activeAgentSpeaker}</strong>; to change the voice on actual phone calls, update it in Sarvam Indus (Settings → Speakers &amp; voice).
           </>
         ) : (
           <>
-            Live call voice comes from your Samvaad agent in Sarvam Indus (Settings → Speakers &amp; voice). Preview voices here; set <code className="font-mono text-[10.5px]">SARVAM_TTS_SPEAKER</code> to match your agent&apos;s speaker ID.
+            Saved for demos, previews, and outgoing call metadata. Live phone calls use your Samvaad agent&apos;s voice in Sarvam Indus (Settings → Speakers &amp; voice).
           </>
         )}
       </p>

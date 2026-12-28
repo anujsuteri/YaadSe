@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { LayoutGroup, motion, AnimatePresence } from 'motion/react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import {
@@ -6,8 +6,9 @@ import {
   TranslateIcon,
   HeartCheckIcon,
 } from '@hugeicons/core-free-icons';
-import { EvilBarChart } from '@/components/evilcharts/charts/recharts-bar-chart';
 import type { ChartConfig } from '@/components/evilcharts/ui/recharts-chart';
+
+const DashboardPreviewChart = lazy(() => import('./DashboardPreviewChart'));
 import {
   SAMPLE_DOSES,
   SAMPLE_WEEKLY_CHART,
@@ -329,65 +330,23 @@ export function DashboardPreview() {
 
               {/* Framed chart canvas */}
               <div className="rounded-xl bg-[#FFFFFF] border border-[#141413]/8 px-2.5 pt-4 pb-2 sm:px-4 sm:pt-5 sm:pb-3">
-                <EvilBarChart
-                  key={chartResetKey}
-                  data={chartData}
-                  config={LANDING_CHART_CONFIG}
-                  stackType="stacked"
-                  barRadius={4}
-                  barGap={0}
-                  barCategoryGap={28}
-                  animationType={chartResetKey === 0 ? 'left-to-right' : 'none'}
-                  defaultSelectedDataKey={selectedSeries}
-                  onSelectionChange={setSelectedSeries}
-                  className="h-[188px] sm:h-[240px] aspect-auto"
-                  chartProps={{
-                    barSize: 32,
-                    margin: { top: 8, right: 8, left: -24, bottom: 2 },
-                    onMouseMove: (state: unknown) => {
-                      const label =
-                        state && typeof state === 'object' && 'activeLabel' in state
-                          ? (state as { activeLabel?: unknown }).activeLabel
-                          : null;
-                      if (typeof label === 'string') {
-                        setActiveDay(label);
-                      }
-                    },
-                    onMouseLeave: () => setActiveDay(null),
-                  }}
+                <Suspense
+                  fallback={
+                    <div
+                      aria-hidden="true"
+                      className="h-[188px] sm:h-[240px] rounded-lg bg-[#F3F1EB]/70 animate-pulse"
+                    />
+                  }
                 >
-                  <EvilBarChart.Grid stroke="#ECE9E1" strokeDasharray="3 4" vertical={false} />
-                  <EvilBarChart.XAxis
-                    dataKey="day"
-                    tick={{ fill: '#5E5B54', fontSize: 11.5 }}
+                  <DashboardPreviewChart
+                    chartResetKey={chartResetKey}
+                    chartData={chartData}
+                    config={LANDING_CHART_CONFIG}
+                    selectedSeries={selectedSeries}
+                    onSelectionChange={setSelectedSeries}
+                    onHoverDay={setActiveDay}
                   />
-                  <EvilBarChart.YAxis
-                    allowDecimals={false}
-                    tick={{ fill: '#5E5B54', fontSize: 11.5 }}
-                  />
-                  <EvilBarChart.Tooltip roundness="xl" />
-                  <EvilBarChart.Bar
-                    dataKey="taken"
-                    isClickable
-                    enableHoverHighlight
-                    glowing={false}
-                    radius={4}
-                  />
-                  <EvilBarChart.Bar
-                    dataKey="notTaken"
-                    isClickable
-                    enableHoverHighlight
-                    glowing={false}
-                    radius={4}
-                  />
-                  <EvilBarChart.Bar
-                    dataKey="noAnswer"
-                    isClickable
-                    enableHoverHighlight
-                    glowing={false}
-                    radius={4}
-                  />
-                </EvilBarChart>
+                </Suspense>
               </div>
 
               {/* Quiet day inspector strip */}
