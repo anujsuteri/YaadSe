@@ -296,6 +296,37 @@ export function getSpeakerDisplayName(speakerId?: string): string {
   return raw.charAt(0).toUpperCase() + raw.slice(1);
 }
 
+const HINDI_SPEAKER_MAP: Record<string, string> = {
+  Kavya: 'काव्या',
+  Ishita: 'इशिता',
+  Simran: 'सिमरन',
+  Aayan: 'अयान',
+  Amit: 'अमित',
+  Kabir: 'कबीर',
+  Rahul: 'राहुल',
+  Sumit: 'सुमित',
+  Shubh: 'शुभ',
+};
+
+function getHindiElder(elderName: string): string {
+  const clean = elderName.trim() || 'Amma';
+  const map: Record<string, string> = {
+    amma: 'अम्मा',
+    maa: 'माँ',
+    ma: 'माँ',
+    mom: 'मम्मी',
+    mummy: 'मम्मी',
+    papa: 'पापा',
+    dad: 'पापा',
+    baba: 'बाबा',
+    dadi: 'दादी',
+    dada: 'दादा',
+    nani: 'नानी',
+    nana: 'नाना',
+  };
+  return map[clean.toLowerCase()] ?? clean;
+}
+
 const STOP_RE =
   /\b(stop calling|don'?t call|do not call|unsubscribe|band karo|mat call karo|call mat|ruk jao)\b|बंद करो|मत कॉल|कॉल मत|फ़ोन मत|फोन मत|परेशान मत/i;
 
@@ -311,11 +342,11 @@ const WHO_CALLING_RE =
 const NOT_EATEN_RE =
   /\b(haven'?t eaten|not eaten|no breakfast|didn'?t eat|eating|nashta nahi|khana nahi|chai pee|tea first)\b|नाश्ता नहीं|खाना नहीं|अभी चाय|खाया नहीं/i;
 
-const YES_RE =
-  /\b(yes|yeah|yep|took|taken|done|had it|already|just took|haan|han|ha|le li|liya|kha li|khaya|ho gaya)\b|हाँ|हां|ले ली|खा ली|लिया|हो गया|जी/i;
+const YES_MED_RE =
+  /\b(yes|yeah|yep|took|taken|done|had it|already|just took|haan|han|le li|liya|kha li|khaya)\b|हाँ.*(ले ली|खा ली|दवाई)|हां.*(ले ली|खा ली|दवाई)|ले ली|खा ली|लिया/i;
 
 const NO_RE =
-  /\b(no|not yet|haven'?t|forgot|later|soon|skip|skipped|nahi|nahin|na|abhi nahi|bhool)\b|नहीं|अभी नहीं|भूल|बाद में|नही/i;
+  /\b(no|not yet|haven'?t|forgot|later|soon|skip|skipped|nahi|nahin|abhi nahi|bhool)\b|नहीं|अभी नहीं|भूल|बाद में|नही/i;
 
 export function analyzeParentReply(rawText: string): DemoReplyIntent {
   const text = rawText.trim();
@@ -337,7 +368,7 @@ export function analyzeParentReply(rawText: string): DemoReplyIntent {
       followup: false,
       whoCalling: false,
       notEatenYet: false,
-      taken: YES_RE.test(text) ? 'yes' : NO_RE.test(text) ? 'no' : 'unclear',
+      taken: YES_MED_RE.test(text) ? 'yes' : NO_RE.test(text) ? 'no' : 'unclear',
       issueNote: text.slice(0, 120),
     };
   }
@@ -348,7 +379,7 @@ export function analyzeParentReply(rawText: string): DemoReplyIntent {
       followup: true,
       whoCalling: false,
       notEatenYet: false,
-      taken: YES_RE.test(text) ? 'yes' : NO_RE.test(text) ? 'no' : 'unclear',
+      taken: YES_MED_RE.test(text) ? 'yes' : NO_RE.test(text) ? 'no' : 'unclear',
       issueNote: text.slice(0, 120),
     };
   }
@@ -363,7 +394,7 @@ export function analyzeParentReply(rawText: string): DemoReplyIntent {
       issueNote: null,
     };
   }
-  if (WHO_CALLING_RE.test(text) && !YES_RE.test(text) && !NO_RE.test(text)) {
+  if (WHO_CALLING_RE.test(text) && !YES_MED_RE.test(text) && !NO_RE.test(text)) {
     return {
       stop: false,
       urgent: false,
@@ -374,7 +405,7 @@ export function analyzeParentReply(rawText: string): DemoReplyIntent {
       issueNote: null,
     };
   }
-  if (YES_RE.test(text)) {
+  if (YES_MED_RE.test(text)) {
     return {
       stop: false,
       urgent: false,
@@ -416,11 +447,12 @@ export function getGreetingLine(params: {
   voiceGender?: 'female' | 'male';
 }): string {
   const elder = params.elderName.trim() || 'Amma';
+  const hindiElder = getHindiElder(elder);
   const med = params.medicineName.trim() || 'Amlodipine 5 mg';
   const mealPhrase = naturalizeMealNote(params.note, params.language);
-  const caller = params.speakerName?.trim();
+  const caller = params.speakerName?.trim() || 'Kavya';
+  const hindiCaller = HINDI_SPEAKER_MAP[caller] ?? caller;
   const isFemale = (params.voiceGender ?? 'female') === 'female';
-  const callerHi = caller ? ` से ${caller}` : ' से';
   const isAfterMeal = /breakfast|lunch|dinner|food|नाश्ते|खाने|जेवण|खाओ|भोजन|உணவு/i.test(
     params.note
   );
@@ -428,12 +460,12 @@ export function getGreetingLine(params: {
   switch (params.language) {
     case 'Hindi': {
       if (mealPhrase && isAfterMeal) {
-        return `नमस्ते ${elder} जी, मैं${callerHi} बोल ${isFemale ? 'रही हूँ' : 'रहा हूँ'} यादसे से। सुबह का खाना हो गया आपका? ${mealPhrase} आपकी ${med} लेनी थी ना, तो बस याद दिलाने के लिए फ़ोन किया था।`;
+        return `नमस्ते ${hindiElder} जी! मैं ${hindiCaller} बोल ${isFemale ? 'रही हूँ' : 'रहा हूँ'} यादसे से। सुबह का नाश्ता हो गया आपका — ${mealPhrase} ${med} लेनी थी ना?`;
       }
       if (mealPhrase) {
-        return `नमस्ते ${elder} जी, मैं${callerHi} बोल ${isFemale ? 'रही हूँ' : 'रहा हूँ'} यादसे से। आपकी ${med} ${mealPhrase} लेने का समय हो गया है — ले ली आपने अभी?`;
+        return `नमस्ते ${hindiElder} जी, मैं ${hindiCaller} बोल ${isFemale ? 'रही हूँ' : 'रहा हूँ'} यादसे से। ${mealPhrase} आपकी ${med} लेने का समय हो गया है — ले ली आपने?`;
       }
-      return `नमस्ते ${elder} जी, मैं${callerHi} बोल ${isFemale ? 'रही हूँ' : 'रहा हूँ'} यादसे से। आपकी ${med} की दवाई लेने का समय हो गया है — ले ली आपने?`;
+      return `नमस्ते ${hindiElder} जी, मैं ${hindiCaller} बोल ${isFemale ? 'रही हूँ' : 'रहा हूँ'} यादसे से। आपकी ${med} की दवाई का समय हो गया है — ले ली आपने?`;
     }
     case 'Marathi':
       return `नमस्कार ${elder}, मी यादसे मधून ${isFemale ? 'बोलतेय' : 'बोलतोय'}. तुमच्या ${med} या औषधाची वेळ झाली आहे${mealPhrase ? ` — हे ${mealPhrase} घ्यायचे आहे` : ''}. तुम्ही औषध घेतले का?`;
@@ -456,7 +488,7 @@ export function getGreetingLine(params: {
     case 'Assamese':
       return `নমস্কাৰ ${elder}, মই ইয়াদছেৰ পৰা কৈছোঁ। আপোনাৰ ${med} দৰৱৰ সময় হৈছে${mealPhrase ? ` — এইটো ${mealPhrase} খাব লাগে` : ''}। খালে নেকি?`;
     default:
-      return `Good morning, ${elder}! This is ${caller || 'YaadSe'} calling. Have you eaten yet? Just calling to gently remind you about your ${med}${mealPhrase ? ` ${mealPhrase}` : ''}.`;
+      return `Good morning, ${elder}! This is ${caller} calling from YaadSe. Have you eaten yet? Just gently checking in about your ${med}${mealPhrase ? ` ${mealPhrase}` : ''}.`;
   }
 }
 
@@ -471,34 +503,35 @@ export function getWellnessFollowupLine(params: {
   voiceGender?: 'female' | 'male';
 }): string {
   const elder = params.elderName.trim() || 'Amma';
+  const hindiElder = getHindiElder(elder);
   const isHindi = params.language === 'Hindi';
   const isFemale = (params.voiceGender ?? 'female') === 'female';
   const mealPhrase = naturalizeMealNote(params.note || '', params.language);
 
   if (params.whoCalling) {
     return isHindi
-      ? `अरे ${elder} जी, मैं यादसे से बोल ${isFemale ? 'रही हूँ' : 'रहा हूँ'} — आपकी ${params.medicineName}${mealPhrase ? ` (${mealPhrase} वाली)` : ''} दवाई याद दिलाने के लिए फ़ोन किया था। आवाज़ साफ़ आ रही है ना?`
+      ? `अरे ${hindiElder} जी, मैं यादसे से बोल ${isFemale ? 'रही हूँ' : 'रहा हूँ'} — आपकी ${params.medicineName} दवाई याद दिलाने के लिए फ़ोन किया था। आवाज़ साफ़ आ रही है ना?`
       : `Hi ${elder}, this is YaadSe calling to gently remind you about your ${params.medicineName}${mealPhrase ? ` (${mealPhrase})` : ''}. Can you hear me clearly?`;
   }
 
   if (params.notEatenYet) {
     return isHindi
-      ? `अच्छा कोई बात नहीं ${elder} जी, आराम से पहले कुछ खा लीजिए, उसके बाद ही ${params.medicineName} लीजिएगा। आज तबीयत तो ठीक है ना?`
+      ? `अच्छा कोई बात नहीं ${hindiElder} जी, आराम से पहले कुछ खा लीजिए — उसके बाद ही ${params.medicineName} लीजिएगा। आज तबीयत तो ठीक है ना?`
       : `No rush at all, ${elder}. Please eat something first and then take your ${params.medicineName}${mealPhrase ? ` ${mealPhrase}` : ''}. How are you feeling today?`;
   }
 
   if (params.taken === 'yes') {
     return isHindi
-      ? `बहुत बढ़िया ${elder} जी! अच्छा किया। और बताइए, आज तबीयत कैसी लग रही है — रात को नींद ठीक आई थी?`
+      ? `बहुत बढ़िया ${hindiElder} जी! अच्छा किया। और बताइए, आज तबीयत कैसी है — रात को नींद ठीक आई थी?`
       : `Wonderful, ${elder}! Glad to hear that. How are you feeling today, and did you sleep well?`;
   }
   if (params.taken === 'no') {
     return isHindi
-      ? `कोई बात नहीं ${elder} जी${mealPhrase ? `, ${mealPhrase}` : ''}, थोड़ा पानी पीकर आराम से ${params.medicineName} ले लीजिएगा। वैसे आज आप कैसा महसूस कर रहे हैं?`
+      ? `कोई बात नहीं ${hindiElder} जी${mealPhrase ? `, ${mealPhrase}` : ''}, आराम से ${params.medicineName} ले लीजिएगा। वैसे आज आप कैसा महसूस कर रहे हैं?`
       : `No worries, ${elder}. Please take ${params.medicineName}${mealPhrase ? ` ${mealPhrase}` : ''} when you can. How are you feeling today?`;
   }
   return isHindi
-    ? `जी ${elder} जी, आज आपकी तबीयत ठीक है ना? और ${params.medicineName}${mealPhrase ? ` ${mealPhrase}` : ''} याद से ले लीजिएगा।`
+    ? `जी ${hindiElder} जी, आज तबीयत ठीक है ना आपकी? और ${params.medicineName}${mealPhrase ? ` ${mealPhrase}` : ''} याद से ले लीजिएगा।`
     : `Got it, ${elder}. Are you feeling alright today, and will you be able to take ${params.medicineName}${mealPhrase ? ` ${mealPhrase}` : ''}?`;
 }
 
@@ -509,26 +542,27 @@ export function getClosingLine(params: {
   voiceGender?: 'female' | 'male';
 }): string {
   const elder = params.elderName.trim() || 'Amma';
+  const hindiElder = getHindiElder(elder);
   const isHindi = params.language === 'Hindi';
   const isFemale = (params.voiceGender ?? 'female') === 'female';
 
   if (params.kind === 'stop') {
     return isHindi
-      ? `जी ${elder} जी, माफ़ कीजिएगा — मैं अभी से ये कॉल ${isFemale ? 'रोक रही हूँ' : 'रोक रहा हूँ'}। अपना ध्यान रखिए, नमस्ते।`
+      ? `जी ${hindiElder} जी, माफ़ कीजिएगा — मैं अभी से ये कॉल ${isFemale ? 'रोक रही हूँ' : 'रोक रहा हूँ'}। अपना ध्यान रखिए, नमस्ते।`
       : `Understood, ${elder}. I'll pause all reminder calls right away. Take good care.`;
   }
   if (params.kind === 'urgent') {
     return isHindi
-      ? `अरे ${elder} जी, आप बिल्कुल चिंता मत कीजिए, अभी आराम से बैठ जाइए। मैं तुरंत आपके परिवार को बता ${isFemale ? 'रही हूँ' : 'रहा हूँ'} ताकि वे अभी आपसे बात करें।`
+      ? `अरे ${hindiElder} जी, चिंता मत कीजिए, अभी आराम से बैठ जाइए। मैं तुरंत आपके परिवार को बता ${isFemale ? 'रही हूँ' : 'रहा हूँ'} ताकि वे अभी फ़ोन करें।`
       : `${elder}, please sit down and rest right away. I'm alerting your family immediately so they can call you now.`;
   }
   if (params.kind === 'followup') {
     return isHindi
-      ? `बताने के लिए शुक्रिया ${elder} जी। मैं आपके परिवार को ${isFemale ? 'बता दूँगी' : 'बता दूँगा'} कि वे आज आपसे बात कर लें। आप आराम कीजिए, नमस्ते।`
+      ? `बताने के लिए शुक्रिया ${hindiElder} जी। मैं आपके परिवार को ${isFemale ? 'बता दूँगी' : 'बता दूँगा'} कि वे आज आपसे बात कर लें। आराम कीजिए, नमस्ते।`
       : `Thank you for telling me, ${elder}. I'll let your family know so they can call you today. Take care.`;
   }
   return isHindi
-    ? `सुनकर बहुत अच्छा लगा ${elder} जी! आप अपना ध्यान रखिए और समय पर पानी पीते रहिएगा। नमस्ते!`
+    ? `सुनकर बहुत अच्छा लगा ${hindiElder} जी! अपना ध्यान रखिए और समय पर पानी पीते रहिएगा। नमस्ते!`
     : `So glad to hear that, ${elder}! Take good care and have a peaceful rest of your day.`;
 }
 
@@ -541,17 +575,17 @@ export function getQuickRepliesForStage(
     return [
       {
         id: 'med-yes',
-        label: isHindi ? 'हाँ, नाश्ता करके ले ली' : 'Yes, ate & took it',
+        label: isHindi ? 'हाँ, ले ली' : 'Yes, took it',
         spokenText: isHindi ? 'हाँ बेटा, नाश्ता कर लिया और दवाई भी ले ली।' : 'Yes, I had breakfast and took it just now.',
       },
       {
         id: 'med-eat-later',
-        label: isHindi ? 'अभी चाय पी है, नाश्ता बाकी है' : 'Just had tea, eating soon',
+        label: isHindi ? 'अभी नाश्ता बाकी है' : 'Eating soon',
         spokenText: isHindi ? 'अभी सिर्फ़ चाय पी है, नाश्ता करके दवाई लूँगी।' : 'I only had tea so far, I will eat breakfast and take it.',
       },
       {
         id: 'med-who',
-        label: isHindi ? 'हैलो? कौन बोल रहा है?' : 'Hello? Who is this?',
+        label: isHindi ? 'कौन बोल रहा है?' : 'Who is this?',
         spokenText: isHindi ? 'हैलो? कौन बोल रहा है जी?' : 'Hello? Who is calling please?',
       },
     ];
@@ -559,17 +593,17 @@ export function getQuickRepliesForStage(
   return [
     {
       id: 'well-fine',
-      label: isHindi ? 'सब ठीक है बेटा' : 'Feeling good today',
+      label: isHindi ? 'सब ठीक है' : 'Feeling good',
       spokenText: isHindi ? 'सब ठीक है बेटा, नींद भी अच्छी आई थी।' : 'Everything is good, and I slept well last night.',
     },
     {
       id: 'well-pain',
-      label: isHindi ? 'थोड़ा घुटनों में दर्द है' : 'Mild knee stiffness',
+      label: isHindi ? 'घुटनों में दर्द है' : 'Mild knee pain',
       spokenText: isHindi ? 'आज थोड़ा घुटनों में दर्द और थकान लग रही है।' : 'My knees feel a little stiff and tired today.',
     },
     {
       id: 'well-urgent',
-      label: isHindi ? 'चक्कर सा आ रहा है' : 'Feeling dizzy',
+      label: isHindi ? 'चक्कर आ रहा है' : 'Feeling dizzy',
       spokenText: isHindi ? 'सुबह से थोड़ा चक्कर आ रहा है।' : 'I have been feeling a bit dizzy.',
     },
   ];

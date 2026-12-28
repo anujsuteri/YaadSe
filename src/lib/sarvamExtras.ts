@@ -72,15 +72,15 @@ export interface BulbulVoiceOption {
 }
 
 export const BULBUL_V4_VOICES: readonly BulbulVoiceOption[] = [
-  { id: 'kavya_hi_conversational', label: 'Kavya', hint: 'Default · Warm & conversational', gender: 'female' },
-  { id: 'ishita_hi_devotional', label: 'Ishita', hint: 'Hindi · Calm & gentle', gender: 'female' },
-  { id: 'simran_en_customer', label: 'Simran', hint: 'English · Friendly', gender: 'female' },
-  { id: 'aayan_hi_conversational', label: 'Aayan', hint: 'Hindi · Conversational', gender: 'male' },
-  { id: 'amit_hi_conversational', label: 'Amit', hint: 'Hindi · Conversational', gender: 'male' },
-  { id: 'kabir_hi_conversational', label: 'Kabir', hint: 'Hindi · Conversational', gender: 'male' },
-  { id: 'rahul_hi_conversational', label: 'Rahul', hint: 'Hindi · Conversational', gender: 'male' },
-  { id: 'sumit_hi_conversational', label: 'Sumit', hint: 'Hindi · Conversational', gender: 'male' },
-  { id: 'shubh_enhi_ads', label: 'Shubh', hint: 'Crisp Hinglish · Ad style', gender: 'male' },
+  { id: 'kavya_hi_conversational', label: 'Kavya', hint: 'Female · Default, warm & conversational', gender: 'female' },
+  { id: 'ishita_hi_devotional', label: 'Ishita', hint: 'Female · Calm & gentle', gender: 'female' },
+  { id: 'simran_en_customer', label: 'Simran', hint: 'Female · Friendly English', gender: 'female' },
+  { id: 'aayan_hi_conversational', label: 'Aayan', hint: 'Male · Hindi conversational', gender: 'male' },
+  { id: 'amit_hi_conversational', label: 'Amit', hint: 'Male · Hindi conversational', gender: 'male' },
+  { id: 'kabir_hi_conversational', label: 'Kabir', hint: 'Male · Hindi conversational', gender: 'male' },
+  { id: 'rahul_hi_conversational', label: 'Rahul', hint: 'Male · Hindi conversational', gender: 'male' },
+  { id: 'sumit_hi_conversational', label: 'Sumit', hint: 'Male · Hindi conversational', gender: 'male' },
+  { id: 'shubh_enhi_ads', label: 'Shubh', hint: 'Male · Crisp Hinglish', gender: 'male' },
 ];
 
 export function getVoiceGender(speakerId: string): VoiceGender {
