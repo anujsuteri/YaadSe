@@ -78,6 +78,7 @@ export function createApiApp(): Express {
     message: 'Too many account requests from this network. Please wait a minute.',
   });
   app.use('/api/auth/login', authLimiter);
+  app.use('/api/auth/demo', authLimiter);
   app.use('/api/auth/signup', authLimiter);
   app.use('/api/auth/magic-link', authLimiter);
   app.use('/api/auth/resend-verification', authLimiter);

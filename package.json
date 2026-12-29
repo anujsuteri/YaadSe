@@ -9,10 +9,10 @@
     "start": "NODE_ENV=production node dist/server.mjs",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js api/_server.mjs",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "seed:demo": "tsx scripts/seed-demo.ts"
   },
   "dependencies": {
-    "@google/genai": "^2.4.0",
     "@hugeicons/core-free-icons": "^4.5.1",
     "@hugeicons/react": "^1.1.11",
     "@supabase/supabase-js": "^2.121.0",

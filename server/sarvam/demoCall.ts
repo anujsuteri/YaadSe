@@ -2,7 +2,6 @@
 // Greeting turns are built deterministically in <1ms + TTS (~0.8s, prefetched while ringing).
 // Reply turns use compact plain-tagged output (no slow JSON schema grammar) for <1.8s total turns.
 
-import { getGeminiClient } from '../gemini.ts';
 import { getSarvamApiKey } from './config.ts';
 import { sarvamCoreJson } from './client.ts';
 import {
@@ -38,7 +37,7 @@ export interface DemoTurnResult {
   audio_base64?: string;
   content_type?: string;
   audio_model?: string;
-  source: 'gemini' | 'sarvam' | 'fallback';
+  source: 'sarvam' | 'fallback';
 }
 
 export interface DemoSummaryResult {
@@ -673,20 +672,6 @@ function buildDeterministicFallbackTurn(params: {
   };
 }
 
-function parseJsonSafe<T>(raw: string): T | null {
-  try {
-    const trimmed = raw.trim();
-    const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
-    const jsonText = fenced?.[1] ? fenced[1].trim() : trimmed;
-    const start = jsonText.indexOf('{');
-    const end = jsonText.lastIndexOf('}');
-    if (start === -1 || end <= start) return null;
-    return JSON.parse(jsonText.slice(start, end + 1)) as T;
-  } catch {
-    return null;
-  }
-}
-
 export async function generateDemoTurn(params: {
   mode: 'greeting' | 'reply';
   elderName: string;
@@ -770,57 +755,29 @@ export async function generateDemoTurn(params: {
   const prompt = `Recent call:\n${transcriptLines || '(greeting just finished)'}\n${elder}: "${(params.parentText || '').trim()}"`;
 
   let parsed: ParsedTaggedTurn | null = null;
-  let source: 'gemini' | 'sarvam' | 'fallback' = 'fallback';
+  let source: 'sarvam' | 'fallback' = 'fallback';
 
-  const ai = getGeminiClient();
-  if (ai) {
-    try {
-      const interaction = await Promise.race([
-        ai.interactions.create({
-          model: 'gemini-3.5-flash-lite',
-          input: prompt,
-          system_instruction: systemInstruction,
-          generation_config: {
-            thinking_level: 'minimal',
-            max_output_tokens: 135,
-            temperature: 0.35,
-          },
-          store: false,
-        }),
-        new Promise<null>((resolve) => setTimeout(() => resolve(null), 6500)),
-      ]);
-      if (interaction?.output_text) {
-        parsed = parseTaggedTurn(interaction.output_text);
-        if (parsed?.replyText) source = 'gemini';
-      }
-    } catch {
-      parsed = null;
-    }
-  }
-
-  if (!parsed?.replyText) {
-    const sarvamKey = getSarvamApiKey();
-    if (sarvamKey) {
-      const res = await sarvamCoreJson<{ choices?: Array<{ message?: { content?: unknown } }> }>({
-        path: '/v2/chat/completions',
-        method: 'POST',
-        apiKey: sarvamKey,
-        timeoutMs: 4500,
-        body: {
-          model: SARVAM_MODEL_ID,
-          messages: [
-            { role: 'system', content: systemInstruction },
-            { role: 'user', content: prompt },
-          ],
-          temperature: 0.35,
-          max_tokens: 150,
-        },
-      });
-      const content = res.ok ? res.data?.choices?.[0]?.message?.content : null;
-      if (typeof content === 'string') {
-        parsed = parseTaggedTurn(content);
-        if (parsed?.replyText) source = 'sarvam';
-      }
+  const sarvamKey = getSarvamApiKey();
+  if (sarvamKey) {
+    const res = await sarvamCoreJson<{ choices?: Array<{ message?: { content?: unknown } }> }>({
+      path: '/v2/chat/completions',
+      method: 'POST',
+      apiKey: sarvamKey,
+      timeoutMs: 5500,
+      body: {
+        model: SARVAM_MODEL_ID,
+        messages: [
+          { role: 'system', content: systemInstruction },
+          { role: 'user', content: prompt },
+        ],
+        temperature: 0.35,
+        max_tokens: 150,
+      },
+    });
+    const content = res.ok ? res.data?.choices?.[0]?.message?.content : null;
+    if (typeof content === 'string') {
+      parsed = parseTaggedTurn(content);
+      if (parsed?.replyText) source = 'sarvam';
     }
   }
 
@@ -954,48 +911,5 @@ export async function summarizeDemoTranscript(params: {
     }
   }
 
-  const ai = getGeminiClient();
-  if (!ai) return null;
-
-  try {
-    const interaction = await ai.interactions.create({
-      model: 'gemini-3.5-flash-lite',
-      input: `Medicine: ${med}\nElder: ${elder}\nTranscript:\n${transcriptText}`,
-      system_instruction:
-        'Summarize this medicine reminder call in JSON with keys: doseOutcome ("taken"|"pending"|"unclear"|"paused"), triage ("normal"|"follow-up"|"urgent"), headline, detail, actionPrompt, mood, food, problem. Use ONLY stated facts.',
-      generation_config: { thinking_level: 'minimal', max_output_tokens: 220 },
-      response_format: {
-        type: 'text',
-        mime_type: 'application/json',
-      },
-      store: false,
-    });
-    const parsed = interaction.output_text
-      ? parseJsonSafe<{
-          doseOutcome?: DemoDoseOutcome;
-          triage?: DemoTriage;
-          headline?: string;
-          detail?: string;
-          actionPrompt?: string;
-          mood?: string;
-          food?: string;
-          problem?: string;
-        }>(interaction.output_text)
-      : null;
-
-    if (!parsed?.headline || !parsed?.detail) return null;
-    return {
-      ok: true,
-      doseOutcome: parsed.doseOutcome || params.currentOutcome,
-      triage: parsed.triage || params.currentTriage,
-      headline: parsed.headline,
-      detail: parsed.detail,
-      actionPrompt: parsed.actionPrompt || 'Next reminder runs on schedule.',
-      mood: parsed.mood?.trim() || null,
-      food: parsed.food?.trim() || null,
-      problem: parsed.problem?.trim() || null,
-    };
-  } catch {
-    return null;
-  }
+  return null;
 }

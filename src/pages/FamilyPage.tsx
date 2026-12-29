@@ -15,8 +15,8 @@ import { AnimatePresence, motion } from 'motion/react';
 import { ScrollReveal, SPRING_SNAPPY, YAADSE_EASE } from '@/components/Reveal';
 import {
   deleteFamilyMember,
+  fetchElders,
   fetchFamilyMembers,
-  fetchPrimaryElder,
   fetchServerStatus,
   formatPhoneDisplay,
   saveFamilyMember,
@@ -121,6 +121,8 @@ function AlertToggle({
 }
 
 export function FamilyPage() {
+  const [elders, setElders] = useState<ElderRecord[]>([]);
+  const [selectedElderId, setSelectedElderId] = useState<string | null>(null);
   const [elder, setElder] = useState<ElderRecord | null>(null);
   const [members, setMembers] = useState<FamilyMemberRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -139,35 +141,42 @@ export function FamilyPage() {
   const [formError, setFormError] = useState('');
   const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
 
-  const loadFamily = useCallback(async () => {
-    setLoading(true);
-    setErrorMsg('');
-    try {
-      const [primary, rows, status] = await Promise.all([
-        fetchPrimaryElder(),
-        fetchFamilyMembers(),
-        fetchServerStatus(),
-      ]);
-      setElder(primary);
-      setVapidPublicKey(status?.vapidConfigured ? status.vapidPublicKey : null);
-      setMembers(
-        rows.map((r) => ({
-          id: r.id,
-          elder_id: r.elder_id,
-          full_name: r.full_name,
-          relation: r.relation,
-          phone_raw: formatPhoneDisplay(r.phone_e164),
-          notification_status: r.notification_status,
-          problem_alerts_enabled: r.problem_alerts_enabled,
-          no_answer_alerts_enabled: r.no_answer_alerts_enabled,
-        }))
-      );
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Could not load family members.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const loadFamily = useCallback(
+    async (overrideElderId?: string | null) => {
+      setLoading(true);
+      setErrorMsg('');
+      try {
+        const [elderList, status] = await Promise.all([fetchElders(), fetchServerStatus()]);
+        setElders(elderList);
+        const preferred = overrideElderId ?? selectedElderId;
+        const active =
+          (preferred ? elderList.find((e) => e.id === preferred) : undefined) ??
+          elderList[0] ??
+          null;
+        setElder(active);
+        setSelectedElderId(active?.id ?? null);
+        setVapidPublicKey(status?.vapidConfigured ? status.vapidPublicKey : null);
+        const rows = active ? await fetchFamilyMembers(active.id) : [];
+        setMembers(
+          rows.map((r) => ({
+            id: r.id,
+            elder_id: r.elder_id,
+            full_name: r.full_name,
+            relation: r.relation,
+            phone_raw: formatPhoneDisplay(r.phone_e164),
+            notification_status: r.notification_status,
+            problem_alerts_enabled: r.problem_alerts_enabled,
+            no_answer_alerts_enabled: r.no_answer_alerts_enabled,
+          }))
+        );
+      } catch (err) {
+        setErrorMsg(err instanceof Error ? err.message : 'Could not load family members.');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [selectedElderId]
+  );
 
   useEffect(() => {
     void loadFamily();
@@ -231,6 +240,7 @@ export function FamilyPage() {
     try {
       const saved = await saveFamilyMember({
         id: editingId,
+        elderId: elder.id,
         fullName: memberForm.full_name,
         relation: memberForm.relation,
         phoneInput: normalizedPhone,
@@ -379,6 +389,35 @@ export function FamilyPage() {
           id="family-main"
           className="flex-1 max-w-4xl w-full mx-auto px-3 sm:px-6 pt-3.5 pb-[calc(5.25rem+env(safe-area-inset-bottom))] lg:pt-5 lg:pb-10 flex flex-col gap-3 sm:gap-3.5"
         >
+          {elders.length > 1 ? (
+            <div role="tablist" aria-label="Select parent" className="flex flex-wrap items-center gap-1.5">
+              {elders.map((item) => {
+                const active = item.id === elder?.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => {
+                      if (item.id === elder?.id) return;
+                      haptic.selection();
+                      setSelectedElderId(item.id);
+                      void loadFamily(item.id);
+                    }}
+                    className={`h-8 px-3.5 rounded-full text-[12px] font-medium transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[#141413] text-[#F3F1EB]'
+                        : 'bg-[#FFFFFF]/80 border border-[#141413]/12 text-[#141413] hover:bg-[#FFFFFF]'
+                    }`}
+                  >
+                    {item.display_name} · {item.preferred_language}
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
+
           {/* Real Web Push subscription card */}
           <ScrollReveal y={14}>
             <section className="ref-frame-gradient rounded-xl p-[3px]">

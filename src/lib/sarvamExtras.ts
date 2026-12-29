@@ -321,6 +321,12 @@ export async function requestTtsPreview(params: {
   text: string;
   language: string;
   speaker?: string;
+  model?: string;
+  emotion?: string;
+  pace?: number;
+  pitch?: number;
+  loudness?: number;
+  temperature?: number;
   signal?: AbortSignal;
 }): Promise<TtsPreviewResult> {
   try {
@@ -338,10 +344,16 @@ export async function requestTtsPreview(params: {
           text: params.text,
           language: params.language,
           ...(params.speaker ? { speaker: params.speaker } : {}),
+          ...(params.model ? { model: params.model } : {}),
+          ...(params.emotion ? { emotion: params.emotion } : {}),
+          ...(typeof params.pace === 'number' ? { pace: params.pace } : {}),
+          ...(typeof params.pitch === 'number' ? { pitch: params.pitch } : {}),
+          ...(typeof params.loudness === 'number' ? { loudness: params.loudness } : {}),
+          ...(typeof params.temperature === 'number' ? { temperature: params.temperature } : {}),
         }),
         signal: params.signal,
       },
-      'Could not reach the local server for voice preview. Make sure npm run dev is running.'
+      'Could not reach the server for voice preview.'
     );
 
     if (data.ok !== true || typeof data.audio_base64 !== 'string') {

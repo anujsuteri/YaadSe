@@ -28,8 +28,15 @@ function parseAuthCallbackHash(): {
 }
 
 export function LoginPage() {
-  const { login, sendMagicLink, resendVerification, exchangeSessionFromLink, isAuthenticated, loading } =
-    useAuth();
+  const {
+    login,
+    loginAsDemo,
+    sendMagicLink,
+    resendVerification,
+    exchangeSessionFromLink,
+    isAuthenticated,
+    loading,
+  } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
@@ -45,6 +52,7 @@ export function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [capsLockOn, setCapsLockOn] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [demoBusy, setDemoBusy] = useState(false);
   const [completingLink, setCompletingLink] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [needsVerificationEmail, setNeedsVerificationEmail] = useState<string | null>(null);
@@ -179,6 +187,22 @@ export function LoginPage() {
     }
   };
 
+  const handleDemoLogin = async () => {
+    setErrorMsg('');
+    setStatusNotice('');
+    setDemoBusy(true);
+    try {
+      await loginAsDemo();
+      haptic.success();
+      navigate(redirectTo, { replace: true });
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Could not open demo account right now.');
+      haptic.error();
+    } finally {
+      setDemoBusy(false);
+    }
+  };
+
   const preservedState = { from: redirectTo, email: email.trim().toLowerCase() || undefined };
 
   return (
@@ -237,6 +261,34 @@ export function LoginPage() {
           ) : null}
         </AuthNotice>
       ) : null}
+
+      {/* One-click Demo Account Access */}
+      <div className="mb-4 rounded-2xl border border-[#141413]/12 bg-[#FAF8F3] p-3.5">
+        <div className="flex flex-col gap-2.5">
+          <div>
+            <p className="text-[12.5px] font-medium text-[#141413]">
+              Have demo access?
+            </p>
+            <p className="mt-0.5 text-[11.5px] text-[#5E5B54] leading-snug">
+              Sign straight into the real demo account with full dashboard access and live outbound calling.
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={demoBusy || submitting || completingLink}
+            onClick={() => void handleDemoLogin()}
+            className="yaadse-btn-dark w-full h-9.5 rounded-full text-[12.5px] font-medium inline-flex items-center justify-center cursor-pointer disabled:opacity-60"
+          >
+            {demoBusy ? 'Signing into demo account…' : 'Continue as Demo User'}
+          </button>
+        </div>
+      </div>
+
+      <div className="relative mb-3.5 flex items-center gap-2.5">
+        <span className="h-px flex-1 bg-[#141413]/10" aria-hidden="true" />
+        <span className="text-[11px] text-[#5E5B54]">or sign in with email</span>
+        <span className="h-px flex-1 bg-[#141413]/10" aria-hidden="true" />
+      </div>
 
       {/* Method toggle: Password vs One-click Email Link */}
       <div

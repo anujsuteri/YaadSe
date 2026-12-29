@@ -24,11 +24,12 @@ import { haptic } from '@/lib/haptics';
 import { AnimatePresence, motion } from 'motion/react';
 import { ScrollReveal, SPRING_SNAPPY, YAADSE_EASE } from '@/components/Reveal';
 import { mapCallRecordToLatestSummary } from '@/lib/callsApi';
+import { useAuth } from '@/context/AuthContext';
 import {
   fetchCalls,
+  fetchElders,
   fetchMedicinesWithTimes,
   fetchOpenHealthIssues,
-  fetchPrimaryElder,
   formatPhoneDisplay,
   getIstTodayParts,
   resolveHealthIssue,
@@ -74,13 +75,16 @@ function buildWeeklyAdherence(calls: CallDbRecord[]): WeeklyAdherenceRow[] {
 }
 
 export function DashboardPage() {
+  const { user } = useAuth();
   const [notifOpen, setNotifOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
+  const [elders, setElders] = useState<ElderRecord[]>([]);
+  const [selectedElderId, setSelectedElderId] = useState<string | null>(null);
   const [elder, setElder] = useState<ElderRecord | null>(null);
   const [medicines, setMedicines] = useState<MedicineWithTimes[]>([]);
-  const [calls, setCalls] = useState<CallDbRecord[]>([]);
-  const [openIssues, setOpenIssues] = useState<HealthIssueRecord[]>([]);
+  const [allCalls, setAllCalls] = useState<CallDbRecord[]>([]);
+  const [allOpenIssues, setAllOpenIssues] = useState<HealthIssueRecord[]>([]);
 
   const [testCallBusy, setTestCallBusy] = useState(false);
   const [testCallMessage, setTestCallMessage] = useState<{ ok: boolean; text: string } | null>(null);
@@ -90,38 +94,59 @@ export function DashboardPage() {
   const bellRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
 
-  const loadData = useCallback(async (options?: { silent?: boolean; sync?: boolean }) => {
-    if (!options?.silent) {
-      setLoading(true);
-      setErrorMsg('');
-    }
-    try {
-      const primary = await fetchPrimaryElder();
-      setElder(primary);
-      if (!primary) {
-        setMedicines([]);
-        setCalls([]);
-        setOpenIssues([]);
-        return;
-      }
-      const [medRows, callRows, issueRows] = await Promise.all([
-        fetchMedicinesWithTimes(),
-        fetchCalls(60, { sync: Boolean(options?.sync) }),
-        fetchOpenHealthIssues(),
-      ]);
-      setMedicines(medRows);
-      setCalls(callRows);
-      setOpenIssues(issueRows);
-    } catch (err) {
+  const loadData = useCallback(
+    async (options?: { silent?: boolean; sync?: boolean; elderId?: string | null }) => {
       if (!options?.silent) {
-        setErrorMsg(err instanceof Error ? err.message : 'Could not load dashboard data.');
+        setLoading(true);
+        setErrorMsg('');
       }
-    } finally {
-      if (!options?.silent) {
-        setLoading(false);
+      try {
+        const list = await fetchElders();
+        setElders(list);
+        const preferredId = options?.elderId ?? selectedElderId;
+        const active =
+          (preferredId ? list.find((e) => e.id === preferredId) : undefined) ?? list[0] ?? null;
+        setElder(active);
+        setSelectedElderId(active?.id ?? null);
+        if (!active) {
+          setMedicines([]);
+          setAllCalls([]);
+          setAllOpenIssues([]);
+          return;
+        }
+        const [medRows, callRows, issueRows] = await Promise.all([
+          fetchMedicinesWithTimes(active.id),
+          fetchCalls(120, { sync: Boolean(options?.sync) }),
+          fetchOpenHealthIssues(),
+        ]);
+        setMedicines(medRows);
+        setAllCalls(callRows);
+        setAllOpenIssues(issueRows);
+      } catch (err) {
+        if (!options?.silent) {
+          setErrorMsg(err instanceof Error ? err.message : 'Could not load dashboard data.');
+        }
+      } finally {
+        if (!options?.silent) {
+          setLoading(false);
+        }
       }
-    }
-  }, []);
+    },
+    [selectedElderId]
+  );
+
+  const calls = useMemo(() => {
+    if (!elder) return [];
+    const matching = allCalls.filter(
+      (c) => c.elder_uuid === elder.id || c.elder_id === elder.id
+    );
+    return matching;
+  }, [allCalls, elder]);
+
+  const openIssues = useMemo(() => {
+    if (!elder) return [];
+    return allOpenIssues.filter((i) => i.elder_id === elder.id);
+  }, [allOpenIssues, elder]);
 
   useEffect(() => {
     void loadData();
@@ -267,7 +292,7 @@ export function DashboardPage() {
               : 'Test call started via your published YaadSe Samvaad agent.',
         });
         haptic.success();
-        void loadData();
+        void loadData({ elderId: elder.id });
       } else {
         setTestCallMessage({
           ok: false,
@@ -290,7 +315,7 @@ export function DashboardPage() {
     setResolvingId(issueId);
     try {
       await resolveHealthIssue(issueId);
-      setOpenIssues((prev) => prev.filter((i) => i.id !== issueId));
+      setAllOpenIssues((prev) => prev.filter((i) => i.id !== issueId));
       haptic.doseConfirmed();
     } finally {
       setResolvingId(null);
@@ -536,7 +561,40 @@ export function DashboardPage() {
 
           {!loading && !errorMsg && elder ? (
             <>
-              {/* Paused / stop_requested banner */}
+              {elders.length > 1 ? (
+                <div
+                  role="tablist"
+                  aria-label="Select parent"
+                  className="flex flex-wrap items-center gap-1.5"
+                >
+                  {elders.map((item) => {
+                    const active = item.id === elder.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => {
+                          if (item.id === elder.id) return;
+                          haptic.selection();
+                          setSelectedElderId(item.id);
+                          setTestCallMessage(null);
+                          void loadData({ elderId: item.id });
+                        }}
+                        className={`h-8 px-3.5 rounded-full text-[12px] font-medium transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[#141413] text-[#F3F1EB]'
+                            : 'bg-[#FFFFFF]/80 border border-[#141413]/12 text-[#141413] hover:bg-[#FFFFFF]'
+                        }`}
+                      >
+                        {item.display_name} · {item.preferred_language}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : null}
+
               <AnimatePresence initial={false}>
                 {elder.calls_paused ? (
                   <motion.section

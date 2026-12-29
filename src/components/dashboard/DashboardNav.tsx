@@ -177,7 +177,9 @@ export function DashboardLayout() {
   return (
     <div className="dashboard-theme min-h-screen flex flex-col lg:flex-row">
       <DashboardNav activeSection={activeSection} />
-      <Outlet />
+      <div className="flex-1 min-w-0 flex flex-col">
+        <Outlet />
+      </div>
     </div>
   );
 }

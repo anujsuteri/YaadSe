@@ -4,7 +4,7 @@
  */
 
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { BrowserRouter, Link, Route, Routes, Navigate, useLocation } from 'react-router-dom';
+import { BrowserRouter, Link, Route, Routes, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { MotionConfig, motion } from 'motion/react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { Call02Icon, PlayIcon, TelephoneIcon } from '@hugeicons/core-free-icons';
@@ -23,7 +23,7 @@ import { OfflineIndicator } from './components/OfflineIndicator';
 import { HapticsProvider } from './components/HapticsProvider';
 import { RouteSeo } from './components/RouteSeo';
 import { PageTransition, ParallaxFloat, ScrollReveal, YAADSE_EASE } from './components/Reveal';
-import { AuthProvider } from './context/AuthContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import { RequireAuth } from './components/auth/RequireAuth';
 
 const LiveDemoModal = lazy(() =>
@@ -134,9 +134,30 @@ function SupportedBySarvam() {
 
 function HomePage() {
   const [liveDemoOpen, setLiveDemoOpen] = useState(false);
+  const [demoLoading, setDemoLoading] = useState(false);
+  const [demoError, setDemoError] = useState('');
+  const { loginAsDemo, isAuthenticated } = useAuth();
+  const navigate = useNavigate();
 
   const openLiveDemo = () => setLiveDemoOpen(true);
   const closeLiveDemo = () => setLiveDemoOpen(false);
+
+  const handleOpenDemoDashboard = async () => {
+    if (isAuthenticated) {
+      navigate('/dashboard');
+      return;
+    }
+    setDemoLoading(true);
+    setDemoError('');
+    try {
+      await loginAsDemo();
+      navigate('/dashboard');
+    } catch (err) {
+      setDemoError(err instanceof Error ? err.message : 'Could not open demo workspace.');
+    } finally {
+      setDemoLoading(false);
+    }
+  };
 
   return (
     <div id="top" className="min-h-screen bg-[#F3F1EB] text-[#141413]">
@@ -228,7 +249,28 @@ function HomePage() {
                   <HugeiconsIcon icon={Call02Icon} size={14} strokeWidth={2} aria-hidden="true" />
                   <span>Get demo</span>
                 </motion.button>
+                <motion.button
+                  type="button"
+                  whileHover={{ y: -1 }}
+                  whileTap={{ scale: 0.97 }}
+                  disabled={demoLoading}
+                  onClick={() => void handleOpenDemoDashboard()}
+                  className="min-h-[38px] sm:min-h-[40px] px-5 sm:px-6 rounded-full yaadse-btn-soft border border-[#141413]/14 text-[12.5px] sm:text-[13px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap disabled:opacity-60"
+                >
+                  <span>
+                    {demoLoading
+                      ? 'Opening dashboard…'
+                      : isAuthenticated
+                        ? 'Open dashboard'
+                        : 'Try demo user'}
+                  </span>
+                </motion.button>
               </motion.div>
+              {demoError ? (
+                <p role="alert" className="mt-2 text-[12px] text-[#8E241E]">
+                  {demoError}
+                </p>
+              ) : null}
 
               <motion.div
                 initial={{ opacity: 0 }}

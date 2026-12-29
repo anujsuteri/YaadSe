@@ -5,6 +5,15 @@ export interface NavItem {
   href: string;
 }
 
+export type CallTurnEmotion =
+  | 'warm'
+  | 'gentle'
+  | 'caring'
+  | 'reassuring'
+  | 'happy'
+  | 'joyful'
+  | 'calm';
+
 export interface CallTurn {
   id: string;
   speaker: 'yaadse' | 'parent';
@@ -12,6 +21,15 @@ export interface CallTurn {
   text: string;
   delayMs: number;
   flipsStatus?: boolean;
+  speakerId: string;
+  emotion: CallTurnEmotion;
+  emotionLabel: string;
+  prosody: {
+    pace: number;
+    pitch: number;
+    loudness: number;
+    temperature: number;
+  };
 }
 
 export interface StepItem {
@@ -92,6 +110,10 @@ export const SAMPLE_CALL_SCRIPT: CallTurn[] = [
     label: 'YaadSe · Kavya',
     text: 'Good morning, Amma ji! Calling from YaadSe — have you had breakfast yet? Just a gentle reminder for your Amlodipine after eating.',
     delayMs: 1200,
+    speakerId: 'kavya_hi_conversational',
+    emotion: 'warm',
+    emotionLabel: 'Warm',
+    prosody: { pace: 0.96, pitch: 0.05, loudness: 1.05, temperature: 0.72 },
   },
   {
     id: 'turn-2',
@@ -100,6 +122,10 @@ export const SAMPLE_CALL_SCRIPT: CallTurn[] = [
     text: 'Yes beta, had poha and tea, and took it with warm water.',
     delayMs: 2600,
     flipsStatus: true,
+    speakerId: 'ishita_hi_devotional',
+    emotion: 'reassuring',
+    emotionLabel: 'Reassuring',
+    prosody: { pace: 0.9, pitch: -0.08, loudness: 1.0, temperature: 0.68 },
   },
   {
     id: 'turn-3',
@@ -107,6 +133,10 @@ export const SAMPLE_CALL_SCRIPT: CallTurn[] = [
     label: 'YaadSe · Kavya',
     text: 'Wonderful, Amma ji. How are you feeling today — did you sleep well?',
     delayMs: 4000,
+    speakerId: 'kavya_hi_conversational',
+    emotion: 'caring',
+    emotionLabel: 'Caring',
+    prosody: { pace: 0.94, pitch: 0.02, loudness: 1.0, temperature: 0.72 },
   },
   {
     id: 'turn-4',
@@ -114,6 +144,10 @@ export const SAMPLE_CALL_SCRIPT: CallTurn[] = [
     label: 'Amma',
     text: 'Slept well, knees feel much better today.',
     delayMs: 5400,
+    speakerId: 'ishita_hi_devotional',
+    emotion: 'happy',
+    emotionLabel: 'Happy',
+    prosody: { pace: 0.93, pitch: -0.04, loudness: 1.03, temperature: 0.78 },
   },
   {
     id: 'turn-5',
@@ -121,6 +155,10 @@ export const SAMPLE_CALL_SCRIPT: CallTurn[] = [
     label: 'YaadSe · Kavya',
     text: 'So glad to hear that! Rest well and have a peaceful morning.',
     delayMs: 6800,
+    speakerId: 'kavya_hi_conversational',
+    emotion: 'joyful',
+    emotionLabel: 'Warm closing',
+    prosody: { pace: 0.95, pitch: 0.06, loudness: 1.05, temperature: 0.78 },
   },
 ];
 

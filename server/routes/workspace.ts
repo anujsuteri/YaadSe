@@ -4,7 +4,9 @@ import {
   createFamilyMember,
   createMedicineWithTimes,
   deleteFamilyMember,
+  getElderById,
   getPrimaryElder,
+  listElders,
   listFamilyMembers,
   listHealthIssues,
   listMedicinesWithTimes,
@@ -36,9 +38,23 @@ export function createWorkspaceRouter(): Router {
   // ---------------------------------------------------------------------------
   // Elder CRUD
   // ---------------------------------------------------------------------------
-  router.get('/elder', async (req: AuthenticatedRequest, res) => {
+  router.get('/elders', async (req: AuthenticatedRequest, res) => {
     try {
-      const elder = await getPrimaryElder(req.authUser!.id);
+      const elders = await listElders(req.authUser!.id);
+      res.json({ ok: true, elders });
+    } catch (err) {
+      if (handleRouteDbError(res, err)) return;
+      res.status(500).json({ ok: false, error: 'Could not load elder profiles.' });
+    }
+  });
+
+  router.get('/elder', async (req: AuthenticatedRequest, res) => {
+    const requestedElderId = typeof req.query.elderId === 'string' ? req.query.elderId.trim() : '';
+    try {
+      const ownerId = req.authUser!.id;
+      const elder = requestedElderId
+        ? await getElderById(requestedElderId, ownerId)
+        : await getPrimaryElder(ownerId);
       res.json({ ok: true, elder });
     } catch (err) {
       if (handleRouteDbError(res, err)) return;
@@ -80,9 +96,13 @@ export function createWorkspaceRouter(): Router {
       return;
     }
 
+    const requestedElderId =
+      typeof body.elderId === 'string' && body.elderId.trim() ? body.elderId.trim() : undefined;
+
     try {
       const saved = await upsertPrimaryElder({
         ownerId: (req as AuthenticatedRequest).authUser!.id,
+        elderId: requestedElderId,
         displayName,
         fullName,
         childName,
@@ -125,9 +145,12 @@ export function createWorkspaceRouter(): Router {
   // Medicines & call times CRUD
   // ---------------------------------------------------------------------------
   router.get('/medicines', async (req: AuthenticatedRequest, res) => {
+    const requestedElderId = typeof req.query.elderId === 'string' ? req.query.elderId.trim() : '';
     try {
       const ownerId = req.authUser!.id;
-      const elder = await getPrimaryElder(ownerId);
+      const elder = requestedElderId
+        ? await getElderById(requestedElderId, ownerId)
+        : await getPrimaryElder(ownerId);
       const rows = elder ? await listMedicinesWithTimes(elder.id, ownerId) : [];
       res.json({ ok: true, medicines: rows });
     } catch (err) {
@@ -292,9 +315,12 @@ export function createWorkspaceRouter(): Router {
   // Family contacts CRUD
   // ---------------------------------------------------------------------------
   router.get('/family', async (req: AuthenticatedRequest, res) => {
+    const requestedElderId = typeof req.query.elderId === 'string' ? req.query.elderId.trim() : '';
     try {
       const ownerId = req.authUser!.id;
-      const elder = await getPrimaryElder(ownerId);
+      const elder = requestedElderId
+        ? await getElderById(requestedElderId, ownerId)
+        : await getPrimaryElder(ownerId);
       const members = elder ? await listFamilyMembers(elder.id, ownerId) : [];
       res.json({ ok: true, family: members });
     } catch (err) {
@@ -326,9 +352,13 @@ export function createWorkspaceRouter(): Router {
       return;
     }
 
+    const requestedElderId =
+      typeof body.elderId === 'string' && body.elderId.trim() ? body.elderId.trim() : undefined;
+
     try {
       const created = await createFamilyMember({
         ownerId: (req as AuthenticatedRequest).authUser!.id,
+        elderId: requestedElderId,
         fullName,
         relation,
         phoneE164,

@@ -266,6 +266,17 @@ export async function getPrimaryElder(ownerId = DEFAULT_OWNER_ID): Promise<Elder
   return (data as ElderRecord | null) ?? null;
 }
 
+export async function listElders(ownerId = DEFAULT_OWNER_ID): Promise<ElderRecord[]> {
+  const db = getSupabaseClient();
+  const { data, error } = await db
+    .from('elders')
+    .select('*')
+    .eq('owner_id', ownerId)
+    .order('created_at', { ascending: true });
+  if (error) throw toDatabaseError(error, 'loading elder profiles');
+  return (data ?? []) as ElderRecord[];
+}
+
 export async function getElderById(
   id: string,
   ownerId?: string
@@ -294,6 +305,7 @@ export async function getEldersByIds(ids: string[]): Promise<Map<string, ElderRe
 
 export async function upsertPrimaryElder(params: {
   ownerId?: string;
+  elderId?: string;
   displayName: string;
   fullName: string;
   childName: string;
@@ -307,7 +319,9 @@ export async function upsertPrimaryElder(params: {
 }): Promise<ElderRecord> {
   const ownerId = params.ownerId ?? DEFAULT_OWNER_ID;
   const db = getSupabaseClient();
-  const existing = await getPrimaryElder(ownerId);
+  const existing = params.elderId
+    ? await getElderById(params.elderId, ownerId)
+    : await getPrimaryElder(ownerId);
   const nowIso = new Date().toISOString();
 
   if (existing) {
@@ -1000,6 +1014,7 @@ export async function listFamilyMembers(
 
 export async function createFamilyMember(params: {
   ownerId?: string;
+  elderId?: string;
   fullName: string;
   relation: string;
   phoneE164: string;
@@ -1008,7 +1023,9 @@ export async function createFamilyMember(params: {
   preferredSummaryLanguage: string;
 }): Promise<FamilyRecord | null> {
   const ownerId = params.ownerId ?? DEFAULT_OWNER_ID;
-  const elder = await getPrimaryElder(ownerId);
+  const elder = params.elderId
+    ? await getElderById(params.elderId, ownerId)
+    : await getPrimaryElder(ownerId);
   if (!elder) return null;
 
   const db = getSupabaseClient();

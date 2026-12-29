@@ -35,8 +35,8 @@ import { ScrollReveal, YAADSE_EASE } from '@/components/Reveal';
 import {
   clearSchedule,
   deleteMedicine,
+  fetchElders,
   fetchMedicinesWithTimes,
-  fetchPrimaryElder,
   formatPhoneDisplay,
   getIstTodayParts,
   saveMedicineWithTimes,
@@ -60,6 +60,8 @@ const EMPTY_MED_FORM: MedicineFormState = {
 
 export function SchedulePage() {
   const [loading, setLoading] = useState(true);
+  const [elders, setElders] = useState<ElderRecord[]>([]);
+  const [selectedElderId, setSelectedElderId] = useState<string | null>(null);
   const [elder, setElder] = useState<ElderRecord | null>(null);
   const [elderName, setElderName] = useState('');
   const [childName, setChildName] = useState('');
@@ -102,39 +104,47 @@ export function SchedulePage() {
     return () => window.clearInterval(timer);
   }, []);
 
-  const loadSchedule = useCallback(async () => {
-    setLoading(true);
-    try {
-      const primary = await fetchPrimaryElder();
-      setElder(primary);
-      if (primary) {
-        setElderName(primary.full_name);
-        setChildName(primary.child_name || '');
-        setElderPhone(formatPhoneDisplay(primary.phone_e164));
-        setLanguage(primary.preferred_language);
-        setConsentGiven(primary.consent_given);
-        setConsentNote(primary.consent_note ?? '');
-        setCallsPaused(primary.calls_paused);
-        const meds = await fetchMedicinesWithTimes();
-        setMedicines(
-          meds.map((m) => ({
-            id: m.id,
-            elder_id: m.elder_id,
-            medicine_name: m.medicine_name,
-            call_times: m.call_times,
-            note: m.note,
-          }))
-        );
-      } else {
-        setMedicines([]);
+  const loadSchedule = useCallback(
+    async (overrideElderId?: string | null) => {
+      setLoading(true);
+      try {
+        const list = await fetchElders();
+        setElders(list);
+        const preferred = overrideElderId ?? selectedElderId;
+        const active =
+          (preferred ? list.find((e) => e.id === preferred) : undefined) ?? list[0] ?? null;
+        setElder(active);
+        setSelectedElderId(active?.id ?? null);
+        if (active) {
+          setElderName(active.full_name);
+          setChildName(active.child_name || '');
+          setElderPhone(formatPhoneDisplay(active.phone_e164));
+          setLanguage(active.preferred_language);
+          setConsentGiven(active.consent_given);
+          setConsentNote(active.consent_note ?? '');
+          setCallsPaused(active.calls_paused);
+          const meds = await fetchMedicinesWithTimes(active.id);
+          setMedicines(
+            meds.map((m) => ({
+              id: m.id,
+              elder_id: m.elder_id,
+              medicine_name: m.medicine_name,
+              call_times: m.call_times,
+              note: m.note,
+            }))
+          );
+        } else {
+          setMedicines([]);
+        }
+      } catch (err) {
+        setSaveStatus('error');
+        setSaveMessage(err instanceof Error ? err.message : 'Could not load schedule.');
+      } finally {
+        setLoading(false);
       }
-    } catch (err) {
-      setSaveStatus('error');
-      setSaveMessage(err instanceof Error ? err.message : 'Could not load schedule.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+    },
+    [selectedElderId]
+  );
 
   useEffect(() => {
     void loadSchedule();
@@ -490,6 +500,37 @@ export function SchedulePage() {
             <p className="text-[13px] text-[#5E5B54]">Loading schedule…</p>
           ) : (
             <>
+              {elders.length > 1 ? (
+                <div role="tablist" aria-label="Select parent" className="flex flex-wrap items-center gap-1.5">
+                  {elders.map((item) => {
+                    const active = item.id === elder?.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => {
+                          if (item.id === elder?.id) return;
+                          haptic.selection();
+                          setSelectedElderId(item.id);
+                          setSaveStatus('idle');
+                          setSaveMessage('');
+                          void loadSchedule(item.id);
+                        }}
+                        className={`h-8 px-3.5 rounded-full text-[12px] font-medium transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[#141413] text-[#F3F1EB]'
+                            : 'bg-[#FFFFFF]/80 border border-[#141413]/12 text-[#141413] hover:bg-[#FFFFFF]'
+                        }`}
+                      >
+                        {item.display_name} · {item.preferred_language}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : null}
+
               <ScrollReveal y={14}>
                 <section aria-live="polite" className="ref-frame-gradient rounded-2xl p-[4px] sm:p-[5px]">
                   <div className="rounded-[12px] yaadse-card px-3.5 py-3 sm:px-5 sm:py-4 flex items-center gap-2.5">

@@ -9,6 +9,7 @@ import {
   getSupabaseClient,
   getSupabaseConfig,
 } from './supabase.ts';
+import { isDemoEmail, isDemoUser } from './demoAccount.ts';
 
 export interface AuthUserProfile {
   id: string;
@@ -19,6 +20,7 @@ export interface AuthUserProfile {
   preferredLanguage: string;
   timezone: string;
   isAdmin: boolean;
+  isDemo: boolean;
   createdAt: string;
   lastSignInAt: string | null;
 }
@@ -61,12 +63,16 @@ export function createEphemeralAuthClient(): SupabaseClient {
 }
 
 export function isAdminEmail(email: string): boolean {
+  const normalized = email.trim().toLowerCase();
+  if (!normalized) return false;
+  // Demo/hackathon test account must never gain admin privileges even if misconfigured.
+  if (isDemoEmail(normalized)) return false;
   const adminList = cleanEnv('ADMIN_EMAIL')
     .split(',')
     .map((s) => s.trim().toLowerCase())
     .filter(Boolean);
   if (adminList.length === 0) return false;
-  return adminList.includes(email.trim().toLowerCase());
+  return adminList.includes(normalized);
 }
 
 export function toAuthUserProfile(user: User): AuthUserProfile {
@@ -85,6 +91,7 @@ export function toAuthUserProfile(user: User): AuthUserProfile {
       ? meta.timezone.trim().slice(0, 64)
       : 'Asia/Kolkata';
   const email = (user.email ?? '').trim().toLowerCase();
+  const demo = isDemoUser(user);
 
   return {
     id: user.id,
@@ -94,7 +101,8 @@ export function toAuthUserProfile(user: User): AuthUserProfile {
     phone,
     preferredLanguage,
     timezone,
-    isAdmin: email ? isAdminEmail(email) : false,
+    isAdmin: !demo && email ? isAdminEmail(email) : false,
+    isDemo: demo,
     createdAt: user.created_at,
     lastSignInAt: user.last_sign_in_at ?? null,
   };
@@ -246,6 +254,8 @@ export async function requireAuth(
   res: Response,
   next: NextFunction
 ): Promise<void> {
+  const token = extractBearerToken(req);
+
   const cfg = getSupabaseConfig();
   if (!cfg.configured) {
     res.status(503).json({
@@ -256,7 +266,6 @@ export async function requireAuth(
     return;
   }
 
-  const token = extractBearerToken(req);
   if (!token) {
     res.status(401).json({
       ok: false,

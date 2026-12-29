@@ -20,6 +20,7 @@ export interface UserProfile {
   preferredLanguage: string;
   timezone: string;
   isAdmin: boolean;
+  isDemo?: boolean;
   createdAt: string;
   lastSignInAt: string | null;
 }
@@ -34,6 +35,7 @@ interface AuthContextValue {
   loading: boolean;
   isAuthenticated: boolean;
   login: (email: string, password: string, rememberMe?: boolean) => Promise<UserProfile>;
+  loginAsDemo: () => Promise<UserProfile>;
   sendMagicLink: (email: string) => Promise<string>;
   resendVerification: (email: string) => Promise<string>;
   exchangeSessionFromLink: (params: {
@@ -152,6 +154,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     []
   );
+
+  const loginAsDemo = useCallback(async (): Promise<UserProfile> => {
+    const data = await apiRequestJson<{
+      ok: true;
+      accessToken: string;
+      user: UserProfile;
+    }>('/api/auth/demo', {
+      method: 'POST',
+    });
+    setAccessToken(data.accessToken);
+    setUser(data.user);
+    return data.user;
+  }, []);
 
   const sendMagicLink = useCallback(async (email: string): Promise<string> => {
     const data = await apiRequestJson<{ ok: true; message?: string }>('/api/auth/magic-link', {
@@ -299,6 +314,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading,
       isAuthenticated: Boolean(user),
       login,
+      loginAsDemo,
       sendMagicLink,
       resendVerification,
       exchangeSessionFromLink,
@@ -313,6 +329,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       loading,
       login,
+      loginAsDemo,
       sendMagicLink,
       resendVerification,
       exchangeSessionFromLink,

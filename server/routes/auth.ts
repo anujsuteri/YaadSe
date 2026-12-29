@@ -4,6 +4,7 @@ import {
   createEphemeralAuthClient,
   getPublicAppOrigin,
   getRefreshTokenFromCookie,
+  isAdminEmail,
   requireAuth,
   setRefreshCookie,
   toAuthUserProfile,
@@ -13,7 +14,8 @@ import {
 } from '../auth.ts';
 import { normalizeSupportedLanguageCode } from '../sarvam/languages.ts';
 import { deleteAccountData, normalizeE164India } from '../store.ts';
-import { getSupabaseClient, handleRouteDbError } from '../supabase.ts';
+import { getSupabaseClient, getSupabaseConfig, handleRouteDbError } from '../supabase.ts';
+import { getDemoUserEmail, getDemoUserName } from '../demoAccount.ts';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const MIN_PASSWORD_LENGTH = 8;
@@ -250,6 +252,165 @@ export function createAuthRouter(): Router {
     } catch (err) {
       if (handleRouteDbError(res, err)) return;
       res.status(500).json({ ok: false, error: 'Could not sign in right now.' });
+    }
+  });
+
+  let demoLoginQueue: Promise<void> = Promise.resolve();
+
+  function runSerializedDemoLogin<T>(fn: () => Promise<T>): Promise<T> {
+    const next = demoLoginQueue.then(fn, fn);
+    demoLoginQueue = next.then(
+      () => undefined,
+      () => undefined
+    );
+    return next;
+  }
+
+  router.post('/demo', async (req, res) => {
+    const supaCfg = getSupabaseConfig();
+    if (!supaCfg.configured) {
+      res.status(503).json({
+        ok: false,
+        code: 'database_not_configured',
+        error: `Real demo login requires Supabase. Missing: ${supaCfg.missing.join(', ')}.`,
+      });
+      return;
+    }
+
+    const demoEmail = getDemoUserEmail();
+    if (!EMAIL_PATTERN.test(demoEmail)) {
+      res.status(400).json({
+        ok: false,
+        code: 'demo_misconfigured',
+        error: 'Configured demo email address is invalid.',
+      });
+      return;
+    }
+
+    if (isAdminEmail(demoEmail)) {
+      res.status(403).json({
+        ok: false,
+        code: 'demo_misconfigured',
+        error: 'Demo account email must not match ADMIN_EMAIL.',
+      });
+      return;
+    }
+
+    try {
+      const result = await runSerializedDemoLogin(async () => {
+        const admin = getSupabaseClient();
+        const authClient = createEphemeralAuthClient();
+
+        // 1. Ensure the demo user exists and is already confirmed BEFORE calling generateLink.
+        // Calling updateUserById({ email_confirm: true }) after generateLink wipes the token in GoTrue.
+        const defaultMeta = {
+          full_name: getDemoUserName(),
+          preferred_language: 'Hindi',
+          timezone: 'Asia/Kolkata',
+          is_demo: true,
+          accepted_terms_at: new Date().toISOString(),
+        };
+        const { error: createErr } = await admin.auth.admin.createUser({
+          email: demoEmail,
+          email_confirm: true,
+          user_metadata: defaultMeta,
+        });
+        if (createErr && !/already registered|already been registered|already exists/i.test(createErr.message)) {
+          throw new Error(createErr.message);
+        }
+
+        // 2. Generate a fresh magiclink token, ensuring any metadata/confirmation fix runs
+        // strictly BEFORE generating the token we verify.
+        let linkData: Awaited<ReturnType<typeof admin.auth.admin.generateLink>>['data'] | null = null;
+        for (let attempt = 0; attempt < 2; attempt += 1) {
+          const { data, error: linkErr } = await admin.auth.admin.generateLink({
+            type: 'magiclink',
+            email: demoEmail,
+          });
+          if (linkErr || !data?.properties?.hashed_token || !data.user) {
+            throw new Error(linkErr?.message || 'Could not initialize demo sign-in.');
+          }
+
+          const meta = (data.user.user_metadata ?? {}) as Record<string, unknown>;
+          const needsFix = meta.is_demo !== true || !data.user.email_confirmed_at;
+          if (needsFix && attempt === 0) {
+            await admin.auth.admin.updateUserById(data.user.id, {
+              email_confirm: true,
+              user_metadata: {
+                ...meta,
+                full_name:
+                  typeof meta.full_name === 'string' && meta.full_name.trim()
+                    ? meta.full_name
+                    : getDemoUserName(),
+                preferred_language:
+                  typeof meta.preferred_language === 'string' && meta.preferred_language.trim()
+                    ? meta.preferred_language
+                    : 'Hindi',
+                timezone:
+                  typeof meta.timezone === 'string' && meta.timezone.trim()
+                    ? meta.timezone
+                    : 'Asia/Kolkata',
+                is_demo: true,
+                accepted_terms_at:
+                  typeof meta.accepted_terms_at === 'string'
+                    ? meta.accepted_terms_at
+                    : new Date().toISOString(),
+              },
+            });
+            // Always regenerate after updateUserById so the token is fresh and un-invalidated.
+            continue;
+          }
+
+          linkData = data;
+          break;
+        }
+
+        if (!linkData?.properties?.hashed_token) {
+          throw new Error('Could not generate a valid demo sign-in token.');
+        }
+
+        const verificationType =
+          linkData.properties.verification_type === 'signup' ? 'signup' : 'magiclink';
+
+        // 3. Exchange the freshly generated token immediately (no intervening user writes).
+        let otpRes = await authClient.auth.verifyOtp({
+          token_hash: linkData.properties.hashed_token,
+          type: verificationType,
+        });
+
+        // 4. Fallback to email_otp if token_hash check failed on this GoTrue version.
+        if (
+          (otpRes.error || !otpRes.data?.session || !otpRes.data.user) &&
+          linkData.properties.email_otp
+        ) {
+          otpRes = await authClient.auth.verifyOtp({
+            email: demoEmail,
+            token: linkData.properties.email_otp,
+            type: 'email',
+          });
+        }
+
+        return otpRes;
+      });
+
+      if (result.error || !result.data?.session || !result.data.user) {
+        res.status(401).json({
+          ok: false,
+          error: sanitizeAuthErrorMessage(result.error, 'Could not sign in to the demo account.'),
+        });
+        return;
+      }
+
+      const profile = toAuthUserProfile(result.data.user);
+      setRefreshCookie(req, res, result.data.session.refresh_token, { remember: true });
+      res.json({
+        ok: true,
+        accessToken: result.data.session.access_token,
+        user: { ...profile, isDemo: true, isAdmin: false },
+      });
+    } catch (err) {
+      if (handleRouteDbError(res, err)) return;
+      res.status(500).json({ ok: false, error: 'Could not sign in to the demo account right now.' });
     }
   });
 
@@ -612,6 +773,13 @@ export function createAuthRouter(): Router {
 
   router.post('/change-password', requireAuth, async (req: AuthenticatedRequest, res) => {
     const authUser = req.authUser!;
+    if (authUser.isDemo) {
+      res.status(403).json({
+        ok: false,
+        error: 'Password changes are disabled for the shared demo account.',
+      });
+      return;
+    }
     const body = (req.body ?? {}) as Record<string, unknown>;
     const currentPassword = typeof body.currentPassword === 'string' ? body.currentPassword : '';
     const newPassword = typeof body.newPassword === 'string' ? body.newPassword : '';
@@ -686,6 +854,13 @@ export function createAuthRouter(): Router {
 
   router.delete('/account', requireAuth, async (req: AuthenticatedRequest, res) => {
     const authUser = req.authUser!;
+    if (authUser.isDemo) {
+      res.status(403).json({
+        ok: false,
+        error: 'Account deletion is disabled for the shared demo account.',
+      });
+      return;
+    }
     const confirmText =
       typeof req.body?.confirmText === 'string' ? req.body.confirmText.trim() : '';
 

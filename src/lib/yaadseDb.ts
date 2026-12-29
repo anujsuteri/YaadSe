@@ -182,8 +182,14 @@ export async function clearSamvaadScope(): Promise<ServerStatusResponse> {
   });
 }
 
-export async function fetchPrimaryElder(): Promise<ElderRecord | null> {
-  const data = await apiRequestJson<{ ok: true; elder: ElderRecord | null }>('/api/elder');
+export async function fetchElders(): Promise<ElderRecord[]> {
+  const data = await apiRequestJson<{ ok: true; elders: ElderRecord[] }>('/api/elders');
+  return data.elders ?? [];
+}
+
+export async function fetchPrimaryElder(elderId?: string): Promise<ElderRecord | null> {
+  const qs = elderId ? `?elderId=${encodeURIComponent(elderId)}` : '';
+  const data = await apiRequestJson<{ ok: true; elder: ElderRecord | null }>(`/api/elder${qs}`);
   return data.elder ?? null;
 }
 
@@ -214,6 +220,7 @@ export async function upsertElder(params: {
   const data = await apiRequestJson<{ ok: true; elder: ElderRecord }>('/api/elder', {
     method: 'PUT',
     body: JSON.stringify({
+      ...(params.id ? { elderId: params.id } : {}),
       displayName,
       fullName,
       childName: (params.childName.trim() || 'Family').slice(0, 80),
@@ -261,7 +268,8 @@ function normalizeMedicineRow(raw: {
   };
 }
 
-export async function fetchMedicinesWithTimes(): Promise<MedicineWithTimes[]> {
+export async function fetchMedicinesWithTimes(elderId?: string): Promise<MedicineWithTimes[]> {
+  const qs = elderId ? `?elderId=${encodeURIComponent(elderId)}` : '';
   const data = await apiRequestJson<{
     ok: true;
     medicines: Array<{
@@ -272,7 +280,7 @@ export async function fetchMedicinesWithTimes(): Promise<MedicineWithTimes[]> {
       is_active: boolean;
       call_times: Array<string | { time_hhmm: string }>;
     }>;
-  }>('/api/medicines');
+  }>(`/api/medicines${qs}`);
   return (data.medicines ?? []).map(normalizeMedicineRow);
 }
 
@@ -404,13 +412,15 @@ export async function resolveHealthIssue(issueId: string): Promise<void> {
   });
 }
 
-export async function fetchFamilyMembers(): Promise<FamilyDbRecord[]> {
-  const data = await apiRequestJson<{ ok: true; family: FamilyDbRecord[] }>('/api/family');
+export async function fetchFamilyMembers(elderId?: string): Promise<FamilyDbRecord[]> {
+  const qs = elderId ? `?elderId=${encodeURIComponent(elderId)}` : '';
+  const data = await apiRequestJson<{ ok: true; family: FamilyDbRecord[] }>(`/api/family${qs}`);
   return data.family ?? [];
 }
 
 export async function saveFamilyMember(params: {
   id?: string | null;
+  elderId?: string;
   fullName: string;
   relation: string;
   phoneInput: string;
@@ -421,6 +431,7 @@ export async function saveFamilyMember(params: {
   if (!phoneE164) throw new Error('Enter a valid +91 10-digit Indian phone number.');
 
   const payload = {
+    ...(params.elderId ? { elderId: params.elderId } : {}),
     fullName: params.fullName.trim(),
     relation: params.relation.trim(),
     phone: phoneE164,

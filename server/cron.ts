@@ -3,7 +3,11 @@
 
 import cron, { type ScheduledTask } from 'node-cron';
 import { runDueCallsTick } from './dispatch.ts';
-import { isDatabaseConfigured } from './supabase.ts';
+import {
+  DatabaseNotConfiguredError,
+  DatabaseOperationError,
+  isDatabaseConfigured,
+} from './supabase.ts';
 
 let activeTask: ScheduledTask | null = null;
 let pollInterval: ReturnType<typeof setInterval> | null = null;
@@ -11,6 +15,8 @@ let startupTimer: ReturnType<typeof setTimeout> | null = null;
 let soonTimer: ReturnType<typeof setTimeout> | null = null;
 let tickRunning = false;
 let loggedMissingDb = false;
+let loggedMissingSchema = false;
+let schemaRetryAfterMs = 0;
 
 function runTickSafe(): void {
   if (tickRunning) return;
@@ -23,10 +29,37 @@ function runTickSafe(): void {
     }
     return;
   }
+  if (loggedMissingSchema && Date.now() < schemaRetryAfterMs) {
+    return;
+  }
   loggedMissingDb = false;
   tickRunning = true;
   void runDueCallsTick()
+    .then(() => {
+      if (loggedMissingSchema) {
+        loggedMissingSchema = false;
+        schemaRetryAfterMs = 0;
+        console.log('[yaadse] Database tables detected; due-calls scheduler resumed.');
+      }
+    })
     .catch((err) => {
+      if (err instanceof DatabaseNotConfiguredError) {
+        if (!loggedMissingDb) {
+          loggedMissingDb = true;
+          console.warn('[yaadse] Scheduler waiting:', err.message);
+        }
+        return;
+      }
+      if (err instanceof DatabaseOperationError && err.code === 'schema_missing') {
+        schemaRetryAfterMs = Date.now() + 60_000;
+        if (!loggedMissingSchema) {
+          loggedMissingSchema = true;
+          console.warn(
+            '[yaadse] Scheduler paused: database tables are missing. Run Supabase.sql in your Supabase SQL Editor to create them (rechecking every 60s).'
+          );
+        }
+        return;
+      }
       console.error('[yaadse] Due-calls cron tick failed:', err instanceof Error ? err.message : err);
     })
     .finally(() => {

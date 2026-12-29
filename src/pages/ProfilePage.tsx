@@ -370,136 +370,158 @@ export function ProfilePage() {
             <div>
               <h2 className="text-[17px] text-[#141413] font-medium">Password &amp; security</h2>
               <p className="mt-1 text-[13px] text-[#5E5B54]">
-                Update your password or sign out from all signed-in devices.
+                {user.isDemo
+                  ? 'Password changes are locked for the shared demo account.'
+                  : 'Update your password or sign out from all signed-in devices.'}
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => setShowPasswords((prev) => !prev)}
-              className="inline-flex items-center gap-1.5 text-[12px] text-[#5E5B54] hover:text-[#141413] cursor-pointer whitespace-nowrap"
-            >
-              <HugeiconsIcon
-                icon={showPasswords ? ViewOffIcon : ViewIcon}
-                size={14}
-                strokeWidth={1.8}
-                aria-hidden="true"
-              />
-              <span>{showPasswords ? 'Hide passwords' : 'Show passwords'}</span>
-            </button>
+            {!user.isDemo ? (
+              <button
+                type="button"
+                onClick={() => setShowPasswords((prev) => !prev)}
+                className="inline-flex items-center gap-1.5 text-[12px] text-[#5E5B54] hover:text-[#141413] cursor-pointer whitespace-nowrap"
+              >
+                <HugeiconsIcon
+                  icon={showPasswords ? ViewOffIcon : ViewIcon}
+                  size={14}
+                  strokeWidth={1.8}
+                  aria-hidden="true"
+                />
+                <span>{showPasswords ? 'Hide passwords' : 'Show passwords'}</span>
+              </button>
+            ) : null}
           </div>
 
-          <form onSubmit={handlePasswordChange} className="mt-5 space-y-4">
-            <div>
-              <label
-                htmlFor="current-password"
-                className="block text-[12.5px] font-medium text-[#141413] mb-1.5"
-              >
-                Current password
-              </label>
-              <input
-                id="current-password"
-                type={showPasswords ? 'text' : 'password'}
-                autoComplete="current-password"
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-                placeholder="Enter current password"
-                className="yaadse-input w-full h-10 rounded-xl border border-[#141413]/14 bg-[#FBFBF9] px-3.5 text-[13.5px] text-[#141413]"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label
-                  htmlFor="new-password"
-                  className="block text-[12.5px] font-medium text-[#141413] mb-1.5"
-                >
-                  New password
-                </label>
-                <input
-                  id="new-password"
-                  type={showPasswords ? 'text' : 'password'}
-                  autoComplete="new-password"
-                  minLength={8}
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="Min 8 characters"
-                  className="yaadse-input w-full h-10 rounded-xl border border-[#141413]/14 bg-[#FBFBF9] px-3.5 text-[13.5px] text-[#141413]"
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="confirm-new-password"
-                  className="block text-[12.5px] font-medium text-[#141413] mb-1.5"
-                >
-                  Confirm new password
-                </label>
-                <input
-                  id="confirm-new-password"
-                  type={showPasswords ? 'text' : 'password'}
-                  autoComplete="new-password"
-                  minLength={8}
-                  value={confirmNewPassword}
-                  onChange={(e) => setConfirmNewPassword(e.target.value)}
-                  placeholder="Re-enter new password"
-                  className="yaadse-input w-full h-10 rounded-xl border border-[#141413]/14 bg-[#FBFBF9] px-3.5 text-[13.5px] text-[#141413]"
-                />
-              </div>
-            </div>
-
-            {passwordNotice ? (
-              <div
-                role={passwordNotice.ok ? 'status' : 'alert'}
-                className={`rounded-xl px-3.5 py-2.5 text-[12.5px] ${
-                  passwordNotice.ok
-                    ? 'bg-[#E7F4EC] text-[#1D4F35] border border-[#2F6F4E]/20'
-                    : 'bg-[#FBEBE9] text-[#8E241E] border border-[#B4342D]/20'
-                }`}
-              >
-                {passwordNotice.text}
-              </div>
-            ) : null}
-
-            <div className="pt-1 flex flex-wrap items-center justify-between gap-3">
+          {user.isDemo ? (
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+              <p className="text-[12.5px] text-[#5E5B54]">
+                You can sign out safely when you finish exploring.
+              </p>
               <button
                 type="button"
                 disabled={signingOut}
-                onClick={() => handleSignOut(true)}
-                className="text-[12.5px] font-medium text-[#5E5B54] hover:text-[#141413] underline underline-offset-4 cursor-pointer disabled:opacity-60"
+                onClick={() => handleSignOut(false)}
+                className="yaadse-btn-soft h-9 px-4 rounded-full text-[12.5px] font-medium cursor-pointer disabled:opacity-60"
               >
-                Sign out of all devices
-              </button>
-              <button
-                type="submit"
-                disabled={savingPassword}
-                className="yaadse-btn-dark h-9 px-5 rounded-full text-[12.5px] font-medium cursor-pointer disabled:opacity-60"
-              >
-                {savingPassword ? 'Updating…' : 'Update password'}
+                Sign out
               </button>
             </div>
-          </form>
+          ) : (
+            <form onSubmit={handlePasswordChange} className="mt-5 space-y-4">
+              <div>
+                <label
+                  htmlFor="current-password"
+                  className="block text-[12.5px] font-medium text-[#141413] mb-1.5"
+                >
+                  Current password
+                </label>
+                <input
+                  id="current-password"
+                  type={showPasswords ? 'text' : 'password'}
+                  autoComplete="current-password"
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  placeholder="Enter current password"
+                  className="yaadse-input w-full h-10 rounded-xl border border-[#141413]/14 bg-[#FBFBF9] px-3.5 text-[13.5px] text-[#141413]"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label
+                    htmlFor="new-password"
+                    className="block text-[12.5px] font-medium text-[#141413] mb-1.5"
+                  >
+                    New password
+                  </label>
+                  <input
+                    id="new-password"
+                    type={showPasswords ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    minLength={8}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="Min 8 characters"
+                    className="yaadse-input w-full h-10 rounded-xl border border-[#141413]/14 bg-[#FBFBF9] px-3.5 text-[13.5px] text-[#141413]"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="confirm-new-password"
+                    className="block text-[12.5px] font-medium text-[#141413] mb-1.5"
+                  >
+                    Confirm new password
+                  </label>
+                  <input
+                    id="confirm-new-password"
+                    type={showPasswords ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    minLength={8}
+                    value={confirmNewPassword}
+                    onChange={(e) => setConfirmNewPassword(e.target.value)}
+                    placeholder="Re-enter new password"
+                    className="yaadse-input w-full h-10 rounded-xl border border-[#141413]/14 bg-[#FBFBF9] px-3.5 text-[13.5px] text-[#141413]"
+                  />
+                </div>
+              </div>
+
+              {passwordNotice ? (
+                <div
+                  role={passwordNotice.ok ? 'status' : 'alert'}
+                  className={`rounded-xl px-3.5 py-2.5 text-[12.5px] ${
+                    passwordNotice.ok
+                      ? 'bg-[#E7F4EC] text-[#1D4F35] border border-[#2F6F4E]/20'
+                      : 'bg-[#FBEBE9] text-[#8E241E] border border-[#B4342D]/20'
+                  }`}
+                >
+                  {passwordNotice.text}
+                </div>
+              ) : null}
+
+              <div className="pt-1 flex flex-wrap items-center justify-between gap-3">
+                <button
+                  type="button"
+                  disabled={signingOut}
+                  onClick={() => handleSignOut(true)}
+                  className="text-[12.5px] font-medium text-[#5E5B54] hover:text-[#141413] underline underline-offset-4 cursor-pointer disabled:opacity-60"
+                >
+                  Sign out of all devices
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingPassword}
+                  className="yaadse-btn-dark h-9 px-5 rounded-full text-[12.5px] font-medium cursor-pointer disabled:opacity-60"
+                >
+                  {savingPassword ? 'Updating…' : 'Update password'}
+                </button>
+              </div>
+            </form>
+          )}
         </section>
 
         {/* Danger Zone */}
-        <section className="yaadse-card rounded-[22px] p-5 sm:p-6 border-[#B4342D]/20">
-          <h2 className="text-[17px] text-[#8E241E] font-medium">Delete account</h2>
-          <p className="mt-1 text-[13px] text-[#5E5B54] leading-relaxed">
-            Permanently removes your account along with elder profiles, medicine schedules, call history, health issues, family contacts, and notification subscriptions. This cannot be undone.
-          </p>
-          <div className="mt-4">
-            <button
-              type="button"
-              onClick={() => {
-                setDeleteConfirmText('');
-                setDeleteError('');
-                setDeleteOpen(true);
-              }}
-              className="h-9 px-4 rounded-full border border-[#B4342D]/35 bg-[#FBEBE9] text-[#8E241E] text-[12.5px] font-medium hover:bg-[#F7DCDA] transition-colors cursor-pointer"
-            >
-              Delete my account
-            </button>
-          </div>
-        </section>
+        {!user.isDemo ? (
+          <section className="yaadse-card rounded-[22px] p-5 sm:p-6 border-[#B4342D]/20">
+            <h2 className="text-[17px] text-[#8E241E] font-medium">Delete account</h2>
+            <p className="mt-1 text-[13px] text-[#5E5B54] leading-relaxed">
+              Permanently removes your account along with elder profiles, medicine schedules, call history, health issues, family contacts, and notification subscriptions. This cannot be undone.
+            </p>
+            <div className="mt-4">
+              <button
+                type="button"
+                onClick={() => {
+                  setDeleteConfirmText('');
+                  setDeleteError('');
+                  setDeleteOpen(true);
+                }}
+                className="h-9 px-4 rounded-full border border-[#B4342D]/35 bg-[#FBEBE9] text-[#8E241E] text-[12.5px] font-medium hover:bg-[#F7DCDA] transition-colors cursor-pointer"
+              >
+                Delete my account
+              </button>
+            </div>
+          </section>
+        ) : null}
       </div>
 
       <AnimatePresence>

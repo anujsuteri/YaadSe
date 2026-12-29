@@ -87,10 +87,28 @@ export function createSarvamRouter(): Router {
   });
 
   router.post('/tts-preview', async (req, res) => {
-    const text = typeof req.body?.text === 'string' ? req.body.text : '';
-    const language = typeof req.body?.language === 'string' ? req.body.language : 'Hindi';
-    const speaker = typeof req.body?.speaker === 'string' ? req.body.speaker.trim() : undefined;
-    const result = await generateTtsPreview({ text, language, speaker });
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const text = typeof body.text === 'string' ? body.text : '';
+    const language = typeof body.language === 'string' ? body.language : 'Hindi';
+    const speaker = typeof body.speaker === 'string' ? body.speaker.trim() : undefined;
+    const model = typeof body.model === 'string' ? body.model.trim() : undefined;
+    const emotion = typeof body.emotion === 'string' ? body.emotion.trim() : undefined;
+    const pace = typeof body.pace === 'number' ? body.pace : undefined;
+    const pitch = typeof body.pitch === 'number' ? body.pitch : undefined;
+    const loudness = typeof body.loudness === 'number' ? body.loudness : undefined;
+    const temperature = typeof body.temperature === 'number' ? body.temperature : undefined;
+
+    const result = await generateTtsPreview({
+      text,
+      language,
+      speaker,
+      model,
+      emotion,
+      pace,
+      pitch,
+      loudness,
+      temperature,
+    });
     if (!result.ok) {
       res.status(result.status).json(result);
       return;

@@ -40,6 +40,13 @@ export function createCallsRouter(): Router {
   router.use(requireAuth);
 
   router.get('/calls', async (req: AuthenticatedRequest, res) => {
+    const rawLimit = Number(req.query.limit ?? 100);
+    const rawOffset = Number(req.query.offset ?? 0);
+    const limit = Number.isFinite(rawLimit)
+      ? Math.max(1, Math.min(500, Math.floor(rawLimit)))
+      : 100;
+    const offset = Number.isFinite(rawOffset) ? Math.max(0, Math.floor(rawOffset)) : 0;
+
     try {
       const ownerId = req.authUser!.id;
       const syncRequested = req.query.sync === 'true';
@@ -51,13 +58,6 @@ export function createCallsRouter(): Router {
       } else if (hasStaleDialing) {
         void reconcileStaleDialingCalls().catch(() => undefined);
       }
-
-      const rawLimit = Number(req.query.limit ?? 100);
-      const rawOffset = Number(req.query.offset ?? 0);
-      const limit = Number.isFinite(rawLimit)
-        ? Math.max(1, Math.min(500, Math.floor(rawLimit)))
-        : 100;
-      const offset = Number.isFinite(rawOffset) ? Math.max(0, Math.floor(rawOffset)) : 0;
 
       const { calls, total } = await listCalls({ ownerId, limit, offset });
       res.json({ ok: true, calls, total, limit, offset });
