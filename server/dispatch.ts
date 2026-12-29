@@ -242,16 +242,20 @@ export async function initiateYaadSeCall(input: StartCallInput): Promise<StartCa
         ? envSpeaker
         : DEFAULT_V4_SPEAKER;
 
+    const safeElderName = (elder.display_name || elder.full_name || 'Ji').trim();
+    const safeMedicineName = input.medicineName.trim() || 'Scheduled medicine';
+    const safeMedicineNote = input.medicineNote.trim() || 'as scheduled';
+
     // 7. Trigger instant outbound call via Samvaad
     const callResult = await placeSamvaadOutboundCall({
       config,
       toPhoneE164: elder.phone_e164,
       vars: {
-        elder_name: elder.display_name || elder.full_name,
+        elder_name: safeElderName,
         child_name: childName,
-        medicine_name: input.medicineName,
-        medicine_note: input.medicineNote,
-        preferred_language: elder.preferred_language,
+        medicine_name: safeMedicineName,
+        medicine_note: safeMedicineNote,
+        preferred_language: elder.preferred_language || 'Hindi',
         last_problem: lastProblem,
       },
       metadata: {

@@ -26,6 +26,7 @@ export { loadSamvaadConfig, type SamvaadConfig };
 export type SamvaadVarsTarget =
   | 'metadata_only'
   | 'initial_agent_variables'
+  | 'user_initial_agent_variables'
   | 'app_config'
   | 'user_config';
 
@@ -61,6 +62,7 @@ export interface SamvaadOutboundPayload {
   };
   user_config: {
     user_phone_number: string;
+    initial_agent_variables?: SamvaadCallVars;
     agent_variables?: SamvaadCallVars;
   };
   webhook_config?: {
@@ -102,7 +104,9 @@ export function buildSamvaadOutboundPayload(params: {
   const userConfig: SamvaadOutboundPayload['user_config'] = {
     user_phone_number: toPhoneE164,
   };
-  if (config.varsTarget === 'user_config') {
+  if (config.varsTarget === 'user_initial_agent_variables') {
+    userConfig.initial_agent_variables = vars;
+  } else if (config.varsTarget === 'user_config') {
     userConfig.agent_variables = vars;
   }
 
@@ -266,6 +270,7 @@ export async function placeSamvaadOutboundCall(params: {
   ) {
     const candidates: SamvaadVarsTarget[] = [
       'initial_agent_variables',
+      'user_initial_agent_variables',
       'user_config',
       'app_config',
       'metadata_only',

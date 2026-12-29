@@ -278,8 +278,8 @@ export function DashboardPage() {
       const firstMed = medicines[0];
       const result = await triggerStartCall({
         elderId: elder.id,
-        medicineName: firstMed?.medicine_name ?? 'Test reminder',
-        medicineNote: firstMed?.note ?? 'Quick check-in test',
+        medicineName: firstMed?.medicine_name?.trim() || 'Test reminder',
+        medicineNote: firstMed?.note?.trim() || 'Quick check-in test',
         childName: elder.child_name,
         preferredLanguage: elder.preferred_language,
         isTestData: true,

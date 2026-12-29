@@ -299,6 +299,7 @@ export function loadSamvaadConfig():
       : 1;
   const varsTarget: SamvaadVarsTarget =
     varsTargetRaw === 'metadata_only' ||
+    varsTargetRaw === 'user_initial_agent_variables' ||
     varsTargetRaw === 'app_config' ||
     varsTargetRaw === 'user_config'
       ? varsTargetRaw
