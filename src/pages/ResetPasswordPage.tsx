@@ -8,20 +8,39 @@ import { haptic } from '@/lib/haptics';
 
 const MIN_PASSWORD_LENGTH = 8;
 
-function extractRecoveryTokenFromUrl(): string | null {
-  if (typeof window === 'undefined') return null;
+interface RecoveryParams {
+  accessToken: string | null;
+  tokenHash: string | null;
+  errorMessage: string | null;
+}
+
+function extractRecoveryFromUrl(): RecoveryParams {
+  if (typeof window === 'undefined') {
+    return { accessToken: null, tokenHash: null, errorMessage: null };
+  }
   const hash = window.location.hash.startsWith('#') ? window.location.hash.slice(1) : '';
   const hashParams = new URLSearchParams(hash);
-  const accessToken = hashParams.get('access_token');
-  const type = hashParams.get('type');
-  if (accessToken && (!type || type === 'recovery')) {
-    return accessToken.trim();
-  }
-  return null;
+  const queryParams = new URLSearchParams(window.location.search);
+
+  const errorMessage =
+    hashParams.get('error_description')?.trim() ||
+    queryParams.get('error_description')?.trim() ||
+    null;
+  const accessToken = hashParams.get('access_token')?.trim() || null;
+  const hashType = hashParams.get('type');
+  const queryTokenHash = queryParams.get('token_hash')?.trim() || null;
+  const queryType = queryParams.get('type');
+
+  return {
+    accessToken: accessToken && (!hashType || hashType === 'recovery') ? accessToken : null,
+    tokenHash: queryTokenHash && (!queryType || queryType === 'recovery') ? queryTokenHash : null,
+    errorMessage,
+  };
 }
 
 export function ResetPasswordPage() {
   const [recoveryToken, setRecoveryToken] = useState<string | null>(null);
+  const [tokenHash, setTokenHash] = useState<string | null>(null);
   const [checkedToken, setCheckedToken] = useState(false);
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -31,25 +50,28 @@ export function ResetPasswordPage() {
   const [doneMsg, setDoneMsg] = useState('');
 
   useEffect(() => {
-    const token = extractRecoveryTokenFromUrl();
-    setRecoveryToken(token);
+    const parsed = extractRecoveryFromUrl();
+    setRecoveryToken(parsed.accessToken);
+    setTokenHash(parsed.tokenHash);
+    if (parsed.errorMessage) {
+      setErrorMsg(parsed.errorMessage);
+    }
     setCheckedToken(true);
-    // Remove token fragment immediately from browser URL bar & history.
-    if (token && window.history?.replaceState) {
+    // Remove sensitive token fragments/query params immediately from browser URL bar & history.
+    if ((parsed.accessToken || parsed.tokenHash || parsed.errorMessage) && window.history?.replaceState) {
       window.history.replaceState(null, '', window.location.pathname);
     }
   }, []);
 
-  const passwordsMatch =
-    confirmPassword.length > 0 && newPassword === confirmPassword;
-  const passwordsMismatch =
-    confirmPassword.length > 0 && newPassword !== confirmPassword;
+  const passwordsMatch = confirmPassword.length > 0 && newPassword === confirmPassword;
+  const passwordsMismatch = confirmPassword.length > 0 && newPassword !== confirmPassword;
+  const hasValidToken = Boolean(recoveryToken || tokenHash);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setErrorMsg('');
 
-    if (!recoveryToken) {
+    if (!hasValidToken) {
       setErrorMsg('This reset link is missing or expired. Request a new password reset email.');
       haptic.error();
       return;
@@ -71,10 +93,15 @@ export function ResetPasswordPage() {
         '/api/auth/reset-password',
         {
           method: 'POST',
-          body: JSON.stringify({ accessToken: recoveryToken, newPassword }),
+          body: JSON.stringify({
+            ...(recoveryToken ? { accessToken: recoveryToken } : {}),
+            ...(tokenHash ? { tokenHash } : {}),
+            newPassword,
+          }),
         }
       );
       setRecoveryToken(null);
+      setTokenHash(null);
       setDoneMsg(data.message || 'Password updated. You can now sign in with your new password.');
       haptic.success();
     } catch (err) {
@@ -111,10 +138,10 @@ export function ResetPasswordPage() {
             Sign in now
           </Link>
         </div>
-      ) : checkedToken && !recoveryToken ? (
+      ) : checkedToken && !hasValidToken ? (
         <div className="space-y-3.5">
           <AuthNotice tone="error" title="Reset link unavailable">
-            This password reset link is missing or has expired. Please request a fresh link.
+            {errorMsg || 'This password reset link is missing or has expired. Please request a fresh link.'}
           </AuthNotice>
           <Link
             to="/forgot-password"

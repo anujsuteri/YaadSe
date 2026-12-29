@@ -33,7 +33,14 @@ interface AuthContextValue {
   user: UserProfile | null;
   loading: boolean;
   isAuthenticated: boolean;
-  login: (email: string, password: string) => Promise<UserProfile>;
+  login: (email: string, password: string, rememberMe?: boolean) => Promise<UserProfile>;
+  sendMagicLink: (email: string) => Promise<string>;
+  resendVerification: (email: string) => Promise<string>;
+  exchangeSessionFromLink: (params: {
+    accessToken: string;
+    refreshToken?: string;
+    rememberMe?: boolean;
+  }) => Promise<UserProfile>;
   signup: (params: {
     fullName: string;
     email: string;
@@ -129,19 +136,68 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [refreshSession]);
 
-  const login = useCallback(async (email: string, password: string): Promise<UserProfile> => {
-    const data = await apiRequestJson<{
-      ok: true;
-      accessToken: string;
-      user: UserProfile;
-    }>('/api/auth/login', {
+  const login = useCallback(
+    async (email: string, password: string, rememberMe = true): Promise<UserProfile> => {
+      const data = await apiRequestJson<{
+        ok: true;
+        accessToken: string;
+        user: UserProfile;
+      }>('/api/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ email, password, rememberMe }),
+      });
+      setAccessToken(data.accessToken);
+      setUser(data.user);
+      return data.user;
+    },
+    []
+  );
+
+  const sendMagicLink = useCallback(async (email: string): Promise<string> => {
+    const data = await apiRequestJson<{ ok: true; message?: string }>('/api/auth/magic-link', {
       method: 'POST',
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email }),
     });
-    setAccessToken(data.accessToken);
-    setUser(data.user);
-    return data.user;
+    return (
+      data.message ||
+      'If an account exists for that email address, we sent a one-click sign-in link.'
+    );
   }, []);
+
+  const resendVerification = useCallback(async (email: string): Promise<string> => {
+    const data = await apiRequestJson<{ ok: true; message?: string }>(
+      '/api/auth/resend-verification',
+      {
+        method: 'POST',
+        body: JSON.stringify({ email }),
+      }
+    );
+    return (
+      data.message ||
+      'If your account is still awaiting confirmation, we sent a fresh verification email.'
+    );
+  }, []);
+
+  const exchangeSessionFromLink = useCallback(
+    async (params: {
+      accessToken: string;
+      refreshToken?: string;
+      rememberMe?: boolean;
+    }): Promise<UserProfile> => {
+      const data = await apiRequestJson<{
+        ok: true;
+        accessToken: string;
+        user: UserProfile;
+      }>('/api/auth/exchange-session', {
+        method: 'POST',
+        body: JSON.stringify(params),
+      });
+      setAccessToken(data.accessToken);
+      setUser(data.user);
+      return data.user;
+    },
+    []
+  );
 
   const signup = useCallback(
     async (params: {
@@ -243,6 +299,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading,
       isAuthenticated: Boolean(user),
       login,
+      sendMagicLink,
+      resendVerification,
+      exchangeSessionFromLink,
       signup,
       logout,
       refreshSession,
@@ -250,7 +309,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       changePassword,
       deleteAccount,
     }),
-    [user, loading, login, signup, logout, refreshSession, updateProfile, changePassword, deleteAccount]
+    [
+      user,
+      loading,
+      login,
+      sendMagicLink,
+      resendVerification,
+      exchangeSessionFromLink,
+      signup,
+      logout,
+      refreshSession,
+      updateProfile,
+      changePassword,
+      deleteAccount,
+    ]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

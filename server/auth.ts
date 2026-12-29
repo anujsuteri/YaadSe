@@ -133,13 +133,20 @@ export function isSecureRequest(req: Request): boolean {
   return proto === 'https';
 }
 
-export function setRefreshCookie(req: Request, res: Response, refreshToken: string): void {
+export function setRefreshCookie(
+  req: Request,
+  res: Response,
+  refreshToken: string,
+  options?: { remember?: boolean }
+): void {
   const parts = [
     `${REFRESH_COOKIE_NAME}=${encodeURIComponent(refreshToken)}`,
     'Path=/api/auth',
     'HttpOnly',
-    `Max-Age=${REFRESH_COOKIE_MAX_AGE_SEC}`,
   ];
+  if (options?.remember !== false) {
+    parts.push(`Max-Age=${REFRESH_COOKIE_MAX_AGE_SEC}`);
+  }
   if (isSecureRequest(req)) {
     // Required for cross-site iframe preview environments as well as HTTPS production.
     parts.push('Secure', 'SameSite=None', 'Partitioned');
@@ -165,33 +172,31 @@ export function clearRefreshCookie(req: Request, res: Response): void {
 }
 
 /**
- * Verifies Origin matches Host/X-Forwarded-Host (or a custom X-Requested-With header is present)
- * on cookie-authenticated POST/PUT/PATCH/DELETE calls to block cross-site request forgery.
+ * Verifies Origin matches Host/X-Forwarded-Host on cookie-authenticated mutations
+ * to block cross-site request forgery.
  */
 export function verifySameOriginForCookieMutation(req: Request): boolean {
   const method = req.method.toUpperCase();
   if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') return true;
 
-  if (typeof req.headers['x-requested-with'] === 'string' && req.headers['x-requested-with'].trim()) {
-    return true;
-  }
-
   const origin = typeof req.headers.origin === 'string' ? req.headers.origin.trim() : '';
-  if (!origin) return true;
-
-  try {
-    const parsedOrigin = new URL(origin);
-    const forwardedHost =
-      typeof req.headers['x-forwarded-host'] === 'string'
-        ? req.headers['x-forwarded-host'].split(',')[0].trim().toLowerCase()
-        : '';
-    const hostHeader = typeof req.headers.host === 'string' ? req.headers.host.trim().toLowerCase() : '';
-    const expectedHost = forwardedHost || hostHeader;
-    if (!expectedHost) return false;
-    return parsedOrigin.host.toLowerCase() === expectedHost;
-  } catch {
-    return false;
+  if (origin) {
+    try {
+      const parsedOrigin = new URL(origin);
+      const forwardedHost =
+        typeof req.headers['x-forwarded-host'] === 'string'
+          ? req.headers['x-forwarded-host'].split(',')[0].trim().toLowerCase()
+          : '';
+      const hostHeader = typeof req.headers.host === 'string' ? req.headers.host.trim().toLowerCase() : '';
+      const expectedHost = forwardedHost || hostHeader;
+      if (!expectedHost) return false;
+      return parsedOrigin.host.toLowerCase() === expectedHost;
+    } catch {
+      return false;
+    }
   }
+
+  return typeof req.headers['x-requested-with'] === 'string' && Boolean(req.headers['x-requested-with'].trim());
 }
 
 export function extractBearerToken(req: Request): string | null {
@@ -201,22 +206,25 @@ export function extractBearerToken(req: Request): string | null {
   return token.length > 10 ? token : null;
 }
 
+const VALID_HOST_PATTERN = /^[a-z0-9.-]+(?::\d{1,5})?$/i;
+
 export function getPublicAppOrigin(req: Request): string {
   const envOrigin = cleanEnv('APP_URL') || cleanEnv('PUBLIC_APP_URL');
   if (envOrigin) {
     try {
       return new URL(envOrigin).origin;
     } catch {
-      // fall through to request headers
+      // fall through to validated request headers
     }
   }
   const forwardedHost =
     typeof req.headers['x-forwarded-host'] === 'string'
       ? req.headers['x-forwarded-host'].split(',')[0].trim()
       : '';
-  const host = forwardedHost || req.headers.host || 'localhost:3000';
+  const rawHost = forwardedHost || (typeof req.headers.host === 'string' ? req.headers.host.trim() : '');
+  const safeHost = VALID_HOST_PATTERN.test(rawHost) ? rawHost : 'localhost:3000';
   const proto = isSecureRequest(req) ? 'https' : 'http';
-  return `${proto}://${host}`;
+  return `${proto}://${safeHost}`;
 }
 
 export async function verifyAccessToken(token: string): Promise<AuthUserProfile | null> {

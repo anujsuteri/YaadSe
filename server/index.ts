@@ -80,6 +80,9 @@ const authLimiter = createRateLimiter({
 });
 app.use('/api/auth/login', authLimiter);
 app.use('/api/auth/signup', authLimiter);
+app.use('/api/auth/magic-link', authLimiter);
+app.use('/api/auth/resend-verification', authLimiter);
+app.use('/api/auth/exchange-session', authLimiter);
 app.use('/api/auth/forgot-password', authLimiter);
 app.use('/api/auth/reset-password', authLimiter);
 app.use('/api/calls/start', outboundCallLimiter);

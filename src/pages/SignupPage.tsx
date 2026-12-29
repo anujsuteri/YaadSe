@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { ViewIcon, ViewOffIcon } from '@hugeicons/core-free-icons';
@@ -10,32 +10,68 @@ import { haptic } from '@/lib/haptics';
 const MIN_PASSWORD_LENGTH = 8;
 
 export function SignupPage() {
-  const { signup, isAuthenticated, loading } = useAuth();
+  const { signup, resendVerification, isAuthenticated, loading } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const redirectTo = getSafeRedirectPath(
-    (location.state as { from?: string } | null)?.from,
-    '/dashboard'
-  );
+  const navState = (location.state as { from?: string; email?: string } | null) ?? null;
+  const redirectTo = getSafeRedirectPath(navState?.from, '/dashboard');
 
   const [fullName, setFullName] = useState('');
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(navState?.email ?? '');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [capsLockOn, setCapsLockOn] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [verificationMsg, setVerificationMsg] = useState('');
+  const [resending, setResending] = useState(false);
+  const [resendCooldownSec, setResendCooldownSec] = useState(0);
+  const [resendNotice, setResendNotice] = useState('');
+
+  const nameInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    window.setTimeout(() => nameInputRef.current?.focus(), 60);
+  }, []);
+
+  useEffect(() => {
+    if (resendCooldownSec <= 0) return;
+    const id = window.setInterval(() => {
+      setResendCooldownSec((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [resendCooldownSec]);
 
   if (!loading && isAuthenticated) {
     return <Navigate to={redirectTo} replace />;
   }
 
-  const passwordsMatch =
-    confirmPassword.length > 0 && password === confirmPassword;
-  const passwordsMismatch =
-    confirmPassword.length > 0 && password !== confirmPassword;
+  const passwordsMatch = confirmPassword.length > 0 && password === confirmPassword;
+  const passwordsMismatch = confirmPassword.length > 0 && password !== confirmPassword;
+
+  const handleCapsLockCheck = (event: KeyboardEvent<HTMLInputElement>) => {
+    setCapsLockOn(event.getModifierState('CapsLock'));
+  };
+
+  const handleResend = async () => {
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || resending || resendCooldownSec > 0) return;
+    setResending(true);
+    setResendNotice('');
+    try {
+      const msg = await resendVerification(cleanEmail);
+      setResendNotice(msg);
+      setResendCooldownSec(30);
+      haptic.success();
+    } catch (err) {
+      setResendNotice(err instanceof Error ? err.message : 'Could not resend verification email.');
+      haptic.error();
+    } finally {
+      setResending(false);
+    }
+  };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -83,6 +119,7 @@ export function SignupPage() {
         setVerificationMsg(
           result.message || 'Check your email inbox to confirm your address before signing in.'
         );
+        setResendCooldownSec(30);
       } else {
         navigate(redirectTo, { replace: true });
       }
@@ -94,15 +131,18 @@ export function SignupPage() {
     }
   };
 
+  const preservedState = { from: redirectTo, email: email.trim().toLowerCase() || undefined };
+
   if (verificationMsg) {
     return (
       <AuthShell
         mode="recovery"
         title="Check your email"
-        subtitle="One quick confirmation before you start scheduling calls."
+        subtitle="Click the confirmation link to verify your account and sign straight in."
         footer={
           <Link
             to="/login"
+            state={preservedState}
             className="font-medium text-[#141413] underline underline-offset-4 hover:opacity-75 transition-opacity"
           >
             Go to sign in
@@ -116,12 +156,30 @@ export function SignupPage() {
           </p>
         </AuthNotice>
 
-        <Link
-          to="/login"
-          className="yaadse-btn-dark w-full h-10 rounded-full text-[13px] font-medium inline-flex items-center justify-center"
-        >
-          Continue to sign in
-        </Link>
+        {resendNotice ? <AuthNotice tone="success">{resendNotice}</AuthNotice> : null}
+
+        <div className="space-y-2.5">
+          <Link
+            to="/login"
+            state={preservedState}
+            className="yaadse-btn-dark w-full h-10 rounded-full text-[13px] font-medium inline-flex items-center justify-center"
+          >
+            Continue to sign in
+          </Link>
+
+          <button
+            type="button"
+            disabled={resending || resendCooldownSec > 0}
+            onClick={() => void handleResend()}
+            className="yaadse-btn-soft w-full h-10 rounded-full text-[12.5px] font-medium inline-flex items-center justify-center disabled:opacity-55 cursor-pointer"
+          >
+            {resending
+              ? 'Sending link…'
+              : resendCooldownSec > 0
+                ? `Resend email in ${resendCooldownSec}s`
+                : 'Resend verification email'}
+          </button>
+        </div>
       </AuthShell>
     );
   }
@@ -129,7 +187,7 @@ export function SignupPage() {
   return (
     <AuthShell
       mode="signup"
-      switchState={{ from: redirectTo }}
+      switchState={preservedState}
       title="Create your account"
       subtitle="Set up medicine reminder calls and summaries in minutes."
       footer={
@@ -137,7 +195,7 @@ export function SignupPage() {
           <span>Already have an account?</span>
           <Link
             to="/login"
-            state={{ from: redirectTo }}
+            state={preservedState}
             className="font-medium text-[#141413] underline underline-offset-4 hover:opacity-75 transition-opacity"
           >
             Sign in
@@ -153,12 +211,16 @@ export function SignupPage() {
             Full name
           </label>
           <input
+            ref={nameInputRef}
             id="signup-name"
             type="text"
             autoComplete="name"
             required
             value={fullName}
-            onChange={(e) => setFullName(e.target.value)}
+            onChange={(e) => {
+              setFullName(e.target.value);
+              if (errorMsg) setErrorMsg('');
+            }}
             placeholder="Your full name"
             className="yaadse-input w-full h-10 rounded-xl border border-[#141413]/12 bg-[#FAF9F6] px-3 text-[13.5px] text-[#141413] placeholder:text-[#8E8A81]"
           />
@@ -174,7 +236,10 @@ export function SignupPage() {
             autoComplete="email"
             required
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              if (errorMsg) setErrorMsg('');
+            }}
             placeholder="you@example.com"
             className="yaadse-input w-full h-10 rounded-xl border border-[#141413]/12 bg-[#FAF9F6] px-3 text-[13.5px] text-[#141413] placeholder:text-[#8E8A81]"
           />
@@ -193,7 +258,12 @@ export function SignupPage() {
                 required
                 minLength={MIN_PASSWORD_LENGTH}
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                onKeyUp={handleCapsLockCheck}
+                onKeyDown={handleCapsLockCheck}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  if (errorMsg) setErrorMsg('');
+                }}
                 placeholder="Min 8 chars"
                 className="yaadse-input w-full h-10 rounded-xl border border-[#141413]/12 bg-[#FAF9F6] pl-3 pr-9 text-[13.5px] text-[#141413] placeholder:text-[#8E8A81]"
               />
@@ -224,7 +294,12 @@ export function SignupPage() {
               required
               minLength={MIN_PASSWORD_LENGTH}
               value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
+              onKeyUp={handleCapsLockCheck}
+              onKeyDown={handleCapsLockCheck}
+              onChange={(e) => {
+                setConfirmPassword(e.target.value);
+                if (errorMsg) setErrorMsg('');
+              }}
               placeholder="Re-enter"
               className={`yaadse-input w-full h-10 rounded-xl border bg-[#FAF9F6] px-3 text-[13.5px] text-[#141413] placeholder:text-[#8E8A81] ${
                 passwordsMismatch
@@ -239,6 +314,9 @@ export function SignupPage() {
 
         <div className="-mt-1.5">
           <PasswordStrengthMeter password={password} />
+          {capsLockOn ? (
+            <p className="mt-1 text-[11.5px] text-[#7A5210]">Caps Lock is on.</p>
+          ) : null}
           {passwordsMismatch ? (
             <p className="mt-1 text-[11.5px] text-[#8E241E]">Passwords do not match yet.</p>
           ) : passwordsMatch ? (
@@ -250,7 +328,10 @@ export function SignupPage() {
           <input
             type="checkbox"
             checked={acceptedTerms}
-            onChange={(e) => setAcceptedTerms(e.target.checked)}
+            onChange={(e) => {
+              setAcceptedTerms(e.target.checked);
+              if (errorMsg) setErrorMsg('');
+            }}
             className="mt-0.5 h-3.5 w-3.5 rounded border-[#141413]/30 accent-[#141413] shrink-0"
           />
           <span>
