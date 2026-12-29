@@ -43,7 +43,7 @@ All Sarvam calls run server-side in `server/sarvam/`.
 | Product / Model | Purpose |
 | :--- | :--- |
 | **Sarvam Samvaad** | Outbound PSTN calls, transcripts, interactions, and webhooks |
-| **Sarvam 105B** (`sarvam-105b`) | Structured call summary extraction and Live Demo replies |
+| **Sarvam 105B** (`sarvam-105b`) | Structured call summary extraction |
 | **Sarvam Prism** (`sarvam-prism`) | Call urgency triage (`normal`, `follow-up`, `urgent`) |
 | **Saaras v4** (`saaras:v4`) | Speech-to-text for spoken medicine entry |
 | **Bulbul v4 Flash** (`bulbul:v4-flash`) | Regional voice previews across 10 speakers (default `ritu_hi_customer`) |
@@ -79,10 +79,11 @@ cp .env.example server/.env
 npm run dev
 ```
 
-Other useful commands:
+Other commands: `npm run lint` (`tsc --noEmit`), `npm run build` (production + serverless bundle), `npm start`.
 
-```bash
-npm run lint     # TypeScript check (tsc --noEmit)
-npm run build    # Production build (dist/ + serverless bundle)
-npm start        # Serve production build
-```
+---
+
+## Track & Solo Builder
+
+- **Track:** Open Initiative *(as suggested by [@VinayakGavariya](https://x.com/VinayakGavariya))*
+- **Solo builder:** Anuj Suteri — [X (@anujsuteri)](https://x.com/anujsuteri) · [GitHub (@anujsuteri)](https://github.com/anujsuteri)
