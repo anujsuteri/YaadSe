@@ -1,14 +1,20 @@
+import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { HugeiconsIcon } from '@hugeicons/react';
 import { Call02Icon, HeartCheckIcon } from '@hugeicons/core-free-icons';
 import { Sticker } from './Sticker';
 import { ParallaxFloat, ScrollReveal } from './Reveal';
 
 interface CtaSectionProps {
-  onOpenDemo: () => void;
+  isAuthenticated?: boolean;
+  demoLoading?: boolean;
+  onTryDemo: () => void;
 }
 
-export function CtaSection({ onOpenDemo }: CtaSectionProps) {
+export function CtaSection({
+  isAuthenticated = false,
+  demoLoading = false,
+  onTryDemo,
+}: CtaSectionProps) {
   return (
     <section
       aria-labelledby="cta-heading"
@@ -52,23 +58,38 @@ export function CtaSection({ onOpenDemo }: CtaSectionProps) {
               Set up a gentle medicine reminder and check-in — YaadSe never replaces your call, it tells you when and why to make one.
             </p>
 
-            <div className="mt-6 flex justify-center">
-              <motion.button
-                type="button"
-                whileHover={{ y: -1 }}
-                whileTap={{ scale: 0.97 }}
-                onClick={onOpenDemo}
-                className="group min-h-[38px] px-5 rounded-full yaadse-btn-dark text-[12.5px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
-              >
-                <HugeiconsIcon
-                  icon={Call02Icon}
-                  size={13}
-                  strokeWidth={2}
-                  aria-hidden="true"
-                  className="transition-transform duration-180 group-hover:-rotate-12 group-hover:scale-110"
-                />
-                <span>Get demo</span>
-              </motion.button>
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
+              {isAuthenticated ? (
+                <motion.div whileHover={{ y: -1 }} whileTap={{ scale: 0.97 }}>
+                  <Link
+                    to="/dashboard"
+                    className="min-h-[40px] px-6 rounded-full yaadse-btn-black-premium text-[12.5px] font-medium tracking-[-0.01em] inline-flex items-center justify-center whitespace-nowrap"
+                  >
+                    Open dashboard
+                  </Link>
+                </motion.div>
+              ) : (
+                <>
+                  <motion.div whileHover={{ y: -1 }} whileTap={{ scale: 0.97 }}>
+                    <Link
+                      to="/login"
+                      className="min-h-[40px] px-6 rounded-full yaadse-btn-black-premium text-[12.5px] font-medium tracking-[-0.01em] inline-flex items-center justify-center whitespace-nowrap"
+                    >
+                      Sign in
+                    </Link>
+                  </motion.div>
+                  <motion.button
+                    type="button"
+                    whileHover={{ y: -1 }}
+                    whileTap={{ scale: 0.97 }}
+                    disabled={demoLoading}
+                    onClick={onTryDemo}
+                    className="min-h-[40px] px-6 rounded-full yaadse-btn-black-premium text-[12.5px] font-medium tracking-[-0.01em] inline-flex items-center justify-center cursor-pointer whitespace-nowrap disabled:opacity-60"
+                  >
+                    <span>{demoLoading ? 'Opening demo…' : 'Try demo'}</span>
+                  </motion.button>
+                </>
+              )}
             </div>
           </div>
         </ScrollReveal>

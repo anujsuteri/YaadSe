@@ -137,6 +137,35 @@
   transform: scale(0.98);
 }
 
+.yaadse-btn-black-premium {
+  background: linear-gradient(180deg, #2b2a27 0%, #141413 55%, #0a0a09 100%);
+  color: #f7f5f0;
+  border: 1px solid #0b0b0a;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.45),
+    0 10px 22px -8px rgba(14, 14, 13, 0.48),
+    0 2px 6px -1px rgba(14, 14, 13, 0.22);
+  transition:
+    transform 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    background 180ms ease,
+    opacity 160ms ease;
+}
+
+.yaadse-btn-black-premium:hover {
+  background: linear-gradient(180deg, #353430 0%, #191917 55%, #0e0e0d 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.5),
+    0 14px 28px -8px rgba(14, 14, 13, 0.56),
+    0 3px 8px -1px rgba(14, 14, 13, 0.26);
+}
+
+.yaadse-btn-black-premium:not([style*="transform"]):active {
+  transform: scale(0.975);
+}
+
 .yaadse-btn-soft {
   background: linear-gradient(180deg, #ffffff 0%, #f5f3ee 100%);
   color: #141413;

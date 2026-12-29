@@ -7,7 +7,7 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { BrowserRouter, Link, Route, Routes, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { MotionConfig, motion } from 'motion/react';
 import { HugeiconsIcon } from '@hugeicons/react';
-import { Call02Icon, PlayIcon, TelephoneIcon } from '@hugeicons/core-free-icons';
+import { PlayIcon, TelephoneIcon } from '@hugeicons/core-free-icons';
 import { Navbar } from './components/Navbar';
 import { CallDemoCard } from './components/CallDemoCard';
 import { Sticker } from './components/Sticker';
@@ -26,9 +26,6 @@ import { PageTransition, ParallaxFloat, ScrollReveal, YAADSE_EASE } from './comp
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { RequireAuth } from './components/auth/RequireAuth';
 
-const LiveDemoModal = lazy(() =>
-  import('./components/LiveDemoModal').then((m) => ({ default: m.LiveDemoModal }))
-);
 const DashboardLayout = lazy(() =>
   import('./components/dashboard/DashboardNav').then((m) => ({ default: m.DashboardLayout }))
 );
@@ -133,14 +130,10 @@ function SupportedBySarvam() {
 }
 
 function HomePage() {
-  const [liveDemoOpen, setLiveDemoOpen] = useState(false);
   const [demoLoading, setDemoLoading] = useState(false);
   const [demoError, setDemoError] = useState('');
   const { loginAsDemo, isAuthenticated } = useAuth();
   const navigate = useNavigate();
-
-  const openLiveDemo = () => setLiveDemoOpen(true);
-  const closeLiveDemo = () => setLiveDemoOpen(false);
 
   const handleOpenDemoDashboard = async () => {
     if (isAuthenticated) {
@@ -237,34 +230,39 @@ function HomePage() {
                 initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.24, delay: 0.08, ease: YAADSE_EASE }}
-                className="mt-4 sm:mt-5 flex flex-wrap items-center justify-center gap-2 sm:gap-2.5"
+                className="mt-4 sm:mt-5 flex flex-wrap items-center justify-center gap-2.5 sm:gap-3"
               >
-                <motion.button
-                  type="button"
-                  whileHover={{ y: -1 }}
-                  whileTap={{ scale: 0.97 }}
-                  onClick={openLiveDemo}
-                  className="min-h-[38px] sm:min-h-[40px] px-5 sm:px-6 rounded-full yaadse-btn-dark text-[12.5px] sm:text-[13px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
-                >
-                  <HugeiconsIcon icon={Call02Icon} size={14} strokeWidth={2} aria-hidden="true" />
-                  <span>Get demo</span>
-                </motion.button>
-                <motion.button
-                  type="button"
-                  whileHover={{ y: -1 }}
-                  whileTap={{ scale: 0.97 }}
-                  disabled={demoLoading}
-                  onClick={() => void handleOpenDemoDashboard()}
-                  className="min-h-[38px] sm:min-h-[40px] px-5 sm:px-6 rounded-full yaadse-btn-soft border border-[#141413]/14 text-[12.5px] sm:text-[13px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap disabled:opacity-60"
-                >
-                  <span>
-                    {demoLoading
-                      ? 'Opening dashboard…'
-                      : isAuthenticated
-                        ? 'Open dashboard'
-                        : 'Try demo user'}
-                  </span>
-                </motion.button>
+                {isAuthenticated ? (
+                  <motion.div whileHover={{ y: -1 }} whileTap={{ scale: 0.97 }}>
+                    <Link
+                      to="/dashboard"
+                      className="min-h-[40px] sm:min-h-[42px] px-6 sm:px-7 rounded-full yaadse-btn-black-premium text-[12.5px] sm:text-[13px] font-medium tracking-[-0.01em] inline-flex items-center justify-center whitespace-nowrap"
+                    >
+                      Open dashboard
+                    </Link>
+                  </motion.div>
+                ) : (
+                  <>
+                    <motion.div whileHover={{ y: -1 }} whileTap={{ scale: 0.97 }}>
+                      <Link
+                        to="/login"
+                        className="min-h-[40px] sm:min-h-[42px] px-6 sm:px-7 rounded-full yaadse-btn-black-premium text-[12.5px] sm:text-[13px] font-medium tracking-[-0.01em] inline-flex items-center justify-center whitespace-nowrap"
+                      >
+                        Sign in
+                      </Link>
+                    </motion.div>
+                    <motion.button
+                      type="button"
+                      whileHover={{ y: -1 }}
+                      whileTap={{ scale: 0.97 }}
+                      disabled={demoLoading}
+                      onClick={() => void handleOpenDemoDashboard()}
+                      className="min-h-[40px] sm:min-h-[42px] px-6 sm:px-7 rounded-full yaadse-btn-black-premium text-[12.5px] sm:text-[13px] font-medium tracking-[-0.01em] inline-flex items-center justify-center cursor-pointer whitespace-nowrap disabled:opacity-60"
+                    >
+                      <span>{demoLoading ? 'Opening demo…' : 'Try demo'}</span>
+                    </motion.button>
+                  </>
+                )}
               </motion.div>
               {demoError ? (
                 <p role="alert" className="mt-2 text-[12px] text-[#8E241E]">
@@ -324,16 +322,14 @@ function HomePage() {
         <DashboardPreview />
         <LanguagesSection />
         <FaqAccordion />
-        <CtaSection onOpenDemo={openLiveDemo} />
+        <CtaSection
+          isAuthenticated={isAuthenticated}
+          demoLoading={demoLoading}
+          onTryDemo={() => void handleOpenDemoDashboard()}
+        />
       </main>
 
       <Footer />
-
-      {liveDemoOpen ? (
-        <Suspense fallback={null}>
-          <LiveDemoModal open={liveDemoOpen} onClose={closeLiveDemo} />
-        </Suspense>
-      ) : null}
     </div>
   );
 }

@@ -7,7 +7,8 @@ import { sarvamCoreJson } from './client.ts';
 import { normalizeSupportedLanguageCode } from './languages.ts';
 
 export const DEFAULT_TTS_MODEL = 'bulbul:v4-flash';
-export const DEFAULT_V4_SPEAKER = 'kavya_hi_conversational';
+export const DEFAULT_V4_SPEAKER = 'ritu_hi_customer';
+const FALLBACK_V4_SPEAKER = 'kavya_hi_conversational';
 const MAX_TEXT_CHARS = 500;
 const MAX_CACHE_ENTRIES = 40;
 
@@ -43,6 +44,7 @@ const ALLOWED_TTS_MODELS = new Set<string>([
 ]);
 
 export const ALLOWED_BULBUL_V4_SPEAKERS: readonly string[] = [
+  'ritu_hi_customer',
   'kavya_hi_conversational',
   'ishita_hi_devotional',
   'simran_en_customer',
@@ -130,7 +132,7 @@ export function isValidBulbulV4Speaker(value: string): boolean {
   const clean = value.trim();
   if (!clean) return false;
   if (ALLOWED_BULBUL_V4_SPEAKERS.includes(clean)) return true;
-  return /^[a-z0-9]+_[a-z0-9]+_[a-z0-9]+$/i.test(clean) && clean.length <= 64;
+  return /^[a-z0-9]+(?:_[a-z0-9]+){1,4}$/i.test(clean) && clean.length <= 64;
 }
 
 async function callSarvamTts(params: {
@@ -225,7 +227,7 @@ export async function generateTtsPreview(params: {
     ? candidateSpeaker && candidateSpeaker.includes('_')
       ? candidateSpeaker
       : DEFAULT_V4_SPEAKER
-    : candidateSpeaker || 'kavya';
+    : candidateSpeaker || 'ritu';
 
   const prosody = resolveProsody({
     emotion: params.emotion,
@@ -284,6 +286,29 @@ export async function generateTtsPreview(params: {
     });
   }
 
+  let resolvedSpeaker = effectiveSpeaker;
+
+  // Fallback gracefully if a custom/default speaker ID is rejected by the TTS gateway
+  if (
+    !res.ok &&
+    !res.unauthorized &&
+    !res.rateLimited &&
+    isV4 &&
+    effectiveSpeaker !== FALLBACK_V4_SPEAKER &&
+    (res.status === 400 || res.status === 422) &&
+    /speaker/i.test(res.error || '')
+  ) {
+    resolvedSpeaker = FALLBACK_V4_SPEAKER;
+    res = await callSarvamTts({
+      apiKey,
+      text,
+      languageCode,
+      model: activeModel,
+      speaker: resolvedSpeaker,
+      prosody: null,
+    });
+  }
+
   if (!res.ok) {
     if (res.unauthorized) {
       return {
@@ -321,7 +346,7 @@ export async function generateTtsPreview(params: {
     audio_base64: audioBase64,
     content_type: 'audio/wav',
     model: activeModel,
-    speaker: effectiveSpeaker ?? (activeModel.startsWith('bulbul:v4') ? DEFAULT_V4_SPEAKER : 'kavya'),
+    speaker: resolvedSpeaker ?? (activeModel.startsWith('bulbul:v4') ? DEFAULT_V4_SPEAKER : 'ritu'),
     language_code: languageCode,
   };
   setCachedTts(cacheKey, payload);

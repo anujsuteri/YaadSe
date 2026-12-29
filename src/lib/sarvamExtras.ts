@@ -73,7 +73,8 @@ export interface BulbulVoiceOption {
 }
 
 export const BULBUL_V4_VOICES: readonly BulbulVoiceOption[] = [
-  { id: 'kavya_hi_conversational', label: 'Kavya', hint: 'Female · Default, warm & conversational', gender: 'female' },
+  { id: 'ritu_hi_customer', label: 'Ritu', hint: 'Female · Default, Hindi & conversational', gender: 'female' },
+  { id: 'kavya_hi_conversational', label: 'Kavya', hint: 'Female · Warm & conversational', gender: 'female' },
   { id: 'ishita_hi_devotional', label: 'Ishita', hint: 'Female · Calm & gentle', gender: 'female' },
   { id: 'simran_en_customer', label: 'Simran', hint: 'Female · Friendly English', gender: 'female' },
   { id: 'aayan_hi_conversational', label: 'Aayan', hint: 'Male · Hindi conversational', gender: 'male' },
@@ -390,7 +391,7 @@ export async function requestTtsPreview(params: {
       audio_base64: data.audio_base64,
       content_type: typeof data.content_type === 'string' ? data.content_type : 'audio/wav',
       model: typeof data.model === 'string' ? data.model : 'bulbul:v4-flash',
-      speaker: typeof data.speaker === 'string' ? data.speaker : 'kavya_hi_conversational',
+      speaker: typeof data.speaker === 'string' ? data.speaker : BULBUL_V4_VOICES[0].id,
     };
   } catch (err) {
     if (err instanceof ApiRequestError && err.aborted) {

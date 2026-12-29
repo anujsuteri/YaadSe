@@ -53,6 +53,7 @@ export interface DemoSummaryResult {
 }
 
 const SPEAKER_META: Record<string, { label: string; hindiLabel: string; gender: 'female' | 'male' }> = {
+  ritu_hi_customer: { label: 'Ritu', hindiLabel: 'ऋतु', gender: 'female' },
   kavya_hi_conversational: { label: 'Kavya', hindiLabel: 'काव्या', gender: 'female' },
   ishita_hi_devotional: { label: 'Ishita', hindiLabel: 'इशिता', gender: 'female' },
   simran_en_customer: { label: 'Simran', hindiLabel: 'सिमरन', gender: 'female' },
@@ -73,9 +74,9 @@ function getSpeakerInfo(speakerId?: string): {
   const id = speakerId?.trim() || DEFAULT_V4_SPEAKER;
   const known = SPEAKER_META[id];
   if (known) return { id, ...known };
-  const rawName = id.split('_')[0] || 'Kavya';
+  const rawName = id.split('_')[0] || 'Ritu';
   const label = rawName.charAt(0).toUpperCase() + rawName.slice(1);
-  const isFemale = /^(kavya|ishita|simran|priya|neha|pooja|ananya|roopa|shreya|ritu)/i.test(id);
+  const isFemale = /^(ritu|kavya|ishita|simran|priya|neha|pooja|ananya|roopa|shreya|suhani|tanya|meera)/i.test(id);
   return { id, label, hindiLabel: label, gender: isFemale ? 'female' : 'male' };
 }
 
@@ -354,6 +355,7 @@ function prepareTextForTts(text: string, language: string): string {
     .replace(/\b(\d+)\s*mcg\b/gi, '$1 माइक्रोग्राम')
     .replace(/\b(\d+)\s*ml\b/gi, '$1 एमएल')
     .replace(/\bAmma\b/gi, 'अम्मा')
+    .replace(/\bRitu\b/gi, 'ऋतु')
     .replace(/\bKavya\b/gi, 'काव्या')
     .replace(/\bIshita\b/gi, 'इशिता')
     .replace(/\bSimran\b/gi, 'सिमरन')

@@ -82,7 +82,7 @@ const NEXT_DESTINATIONS: {
   },
   {
     title: 'Schedule & voice preview',
-    description: 'Pick from 12 languages, preview 9 Sarvam voices, or scan a medicine label.',
+    description: 'Pick from 12 languages, preview 10 Sarvam voices, or scan a medicine label.',
     to: '/dashboard/schedule',
     cta: 'Open Schedule',
     icon: 'calendar',

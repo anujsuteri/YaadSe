@@ -291,12 +291,13 @@ export function naturalizeMealNote(rawNote: string, language: string): string {
 }
 
 export function getSpeakerDisplayName(speakerId?: string): string {
-  const clean = (speakerId || 'kavya_hi_conversational').trim();
-  const raw = clean.split('_')[0] || 'kavya';
+  const clean = (speakerId || 'ritu_hi_customer').trim();
+  const raw = clean.split('_')[0] || 'ritu';
   return raw.charAt(0).toUpperCase() + raw.slice(1);
 }
 
 const HINDI_SPEAKER_MAP: Record<string, string> = {
+  Ritu: 'ऋतु',
   Kavya: 'काव्या',
   Ishita: 'इशिता',
   Simran: 'सिमरन',
@@ -450,7 +451,7 @@ export function getGreetingLine(params: {
   const hindiElder = getHindiElder(elder);
   const med = params.medicineName.trim() || 'Amlodipine 5 mg';
   const mealPhrase = naturalizeMealNote(params.note, params.language);
-  const caller = params.speakerName?.trim() || 'Kavya';
+  const caller = params.speakerName?.trim() || 'Ritu';
   const hindiCaller = HINDI_SPEAKER_MAP[caller] ?? caller;
   const isFemale = (params.voiceGender ?? 'female') === 'female';
   const isAfterMeal = /breakfast|lunch|dinner|food|नाश्ते|खाने|जेवण|खाओ|भोजन|உணவு/i.test(
