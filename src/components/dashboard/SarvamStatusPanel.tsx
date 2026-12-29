@@ -4,6 +4,7 @@ import { YAADSE_EASE } from '@/components/Reveal';
 import {
   clearSamvaadScope,
   fetchServerStatus,
+  peekServerStatus,
   saveSamvaadScope,
   verifySarvamConnection,
   type SarvamVerificationReport,
@@ -56,8 +57,9 @@ function StatusChip({
 export function SarvamStatusPanel() {
   const { user } = useAuth();
   const isAdmin = Boolean(user?.isAdmin);
-  const [status, setStatus] = useState<ServerStatusResponse | null>(null);
-  const [loadingStatus, setLoadingStatus] = useState(true);
+  const initialStatus = peekServerStatus();
+  const [status, setStatus] = useState<ServerStatusResponse | null>(() => initialStatus);
+  const [loadingStatus, setLoadingStatus] = useState(!initialStatus);
   const [verifying, setVerifying] = useState(false);
   const [report, setReport] = useState<SarvamVerificationReport | null>(null);
   const [verifyError, setVerifyError] = useState<string>('');

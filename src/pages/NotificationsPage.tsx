@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import {
+  ArrowLeft01Icon,
   CheckmarkBadge01Icon,
   RefreshIcon,
   Delete02Icon,
@@ -25,6 +26,9 @@ import {
   fetchCalls,
   fetchOpenHealthIssues,
   fetchPrimaryElder,
+  peekCalls,
+  peekOpenHealthIssues,
+  peekPrimaryElder,
   resolveHealthIssue,
   type CallDbRecord,
   type ElderRecord,
@@ -79,11 +83,16 @@ function getCategoryVisual(category: NotificationCategory): {
 }
 
 export function NotificationsPage() {
-  const [loading, setLoading] = useState(true);
+  const initialElder = peekPrimaryElder();
+  const initialCalls = peekCalls(80);
+  const initialIssues = peekOpenHealthIssues();
+  const hasWarmCache = Boolean(initialElder && initialCalls && initialIssues);
+
+  const [loading, setLoading] = useState(!hasWarmCache);
   const [errorMsg, setErrorMsg] = useState('');
-  const [elder, setElder] = useState<ElderRecord | null>(null);
-  const [calls, setCalls] = useState<CallDbRecord[]>([]);
-  const [openIssues, setOpenIssues] = useState<HealthIssueRecord[]>([]);
+  const [elder, setElder] = useState<ElderRecord | null>(() => initialElder);
+  const [calls, setCalls] = useState<CallDbRecord[]>(() => initialCalls ?? []);
+  const [openIssues, setOpenIssues] = useState<HealthIssueRecord[]>(() => initialIssues ?? []);
 
   const [filter, setFilter] = useState<NotificationFilter>('all');
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -92,24 +101,30 @@ export function NotificationsPage() {
   const [readIds, setReadIds] = useState<Set<string>>(() => getReadNotificationIds());
   const [dismissedIds, setDismissedIds] = useState<Set<string>>(() => getDismissedNotificationIds());
 
-  const loadNotifications = useCallback(async () => {
-    setLoading(true);
-    setErrorMsg('');
-    try {
-      const [primary, callRows, issueRows] = await Promise.all([
-        fetchPrimaryElder(),
-        fetchCalls(80),
-        fetchOpenHealthIssues(),
-      ]);
-      setElder(primary);
-      setCalls(callRows);
-      setOpenIssues(issueRows);
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Could not load notifications.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const loadNotifications = useCallback(
+    async (options?: { force?: boolean }) => {
+      const force = Boolean(options?.force);
+      if (!hasWarmCache) {
+        setLoading(true);
+      }
+      setErrorMsg('');
+      try {
+        const [primary, callRows, issueRows] = await Promise.all([
+          fetchPrimaryElder(undefined, { force }),
+          fetchCalls(80, { force }),
+          fetchOpenHealthIssues({ force }),
+        ]);
+        setElder(primary);
+        setCalls(callRows);
+        setOpenIssues(issueRows);
+      } catch (err) {
+        setErrorMsg(err instanceof Error ? err.message : 'Could not load notifications.');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [hasWarmCache]
+  );
 
   useEffect(() => {
     void loadNotifications();
@@ -394,11 +409,18 @@ export function NotificationsPage() {
     <div className="flex-1 min-w-0 flex flex-col relative overflow-x-clip">
         <header className="sticky top-0 z-30 bg-[#F3F1EB]/90 backdrop-blur-md border-b border-[#141413]/7">
           <div className="max-w-3xl mx-auto px-3 sm:px-6 h-13 sm:h-14 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 min-w-0">
+            <div className="flex items-center gap-2 min-w-0">
+              <Link
+                to="/dashboard"
+                aria-label="Back to Today"
+                className="w-8 h-8 -ml-1 rounded-full inline-flex items-center justify-center text-[#141413] hover:bg-[#E6E3DA] transition-colors shrink-0"
+              >
+                <HugeiconsIcon icon={ArrowLeft01Icon} size={16} strokeWidth={2} aria-hidden="true" />
+              </Link>
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <h1 className="text-[15.5px] sm:text-[17px] leading-tight text-[#141413] font-medium truncate">
-                    Notifications
+                    Alerts
                   </h1>
                   <AnimatePresence mode="wait">
                     {unreadCount > 0 ? (
@@ -427,7 +449,7 @@ export function NotificationsPage() {
                 whileTap={{ scale: 0.94 }}
                 disabled={unreadCount === 0}
                 onClick={handleMarkAllRead}
-                aria-label="Mark all notifications as read"
+                aria-label="Mark all alerts as read"
                 className="h-8 px-2.5 sm:px-3 rounded-full yaadse-btn-soft text-[11px] sm:text-[12px] font-medium inline-flex items-center gap-1 cursor-pointer disabled:opacity-45 whitespace-nowrap"
               >
                 <HugeiconsIcon icon={CheckmarkBadge01Icon} size={14} strokeWidth={2} aria-hidden="true" />
@@ -438,8 +460,8 @@ export function NotificationsPage() {
                 type="button"
                 whileTap={{ rotate: -120, scale: 0.92 }}
                 transition={{ duration: 0.24, ease: YAADSE_EASE }}
-                onClick={() => void loadNotifications()}
-                aria-label="Refresh notifications"
+                onClick={() => void loadNotifications({ force: true })}
+                aria-label="Refresh alerts"
                 className="w-8 h-8 rounded-full inline-flex items-center justify-center text-[#141413] hover:bg-[#E6E3DA] cursor-pointer"
               >
                 <HugeiconsIcon icon={RefreshIcon} size={15} strokeWidth={2} aria-hidden="true" />

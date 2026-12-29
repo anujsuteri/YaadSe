@@ -230,14 +230,33 @@ export async function processProviderCallOutcome(params: {
       'done'
     }`;
 
-  // Duplicate safety check
+  // Duplicate safety check: only skip if we already processed a full outcome for this event key,
+  // allowing a later webhook/poll WITH a transcript or outputs to upgrade a transcript-less record.
   const dup = await findCallByWebhookEventKey(eventKey);
-  if (dup) {
+  const incomingHasTranscript = Boolean(
+    normalizeTranscript(
+      payload.interaction_transcript ??
+        payload.transcript ??
+        payload.messages ??
+        payload.conversation_transcript ??
+        payload.turns ??
+        payload.conversation
+    )
+  );
+  if (
+    dup &&
+    (dup.outputs_source !== 'none' ||
+      Boolean(dup.transcript) ||
+      dup.call_status === 'no_answer' ||
+      dup.call_status === 'busy' ||
+      dup.call_status === 'failed' ||
+      !incomingHasTranscript)
+  ) {
     return { status: 200, body: { ok: true, duplicate: true, call_id: dup.id } };
   }
 
   // Locate existing call created by start-call / cron
-  let existingCall: CallRecord | undefined = params.existingCallOverride;
+  let existingCall: CallRecord | undefined = params.existingCallOverride ?? dup ?? undefined;
   if (!existingCall && yaadseCallId) {
     existingCall = (await getCallById(yaadseCallId)) ?? undefined;
   }
@@ -256,21 +275,84 @@ export async function processProviderCallOutcome(params: {
   const elderDisplayName = elder?.display_name || elder?.full_name || 'your parent';
   const ownerId = existingCall?.owner_id || elder?.owner_id || DEFAULT_OWNER_ID;
 
-  // Prefer connectivity_status so no_answer/busy always retry once even if completion_status="failed"
+  // Prefer completion_status / call_status / connectivity_status accurately
   const rawStatus =
     cleanStr(payload.connectivity_status, 60) ||
     cleanStr(payload.completion_status, 60) ||
     cleanStr(payload.call_status, 60) ||
+    cleanStr(payload.interaction_status, 60) ||
     cleanStr(payload.status, 60) ||
     'completed';
-  const mappedStatus = mapCallStatus(rawStatus);
 
   let transcript = normalizeTranscript(
     payload.interaction_transcript ??
       payload.transcript ??
       payload.messages ??
-      payload.conversation_transcript
+      payload.conversation_transcript ??
+      payload.turns ??
+      payload.conversation
   );
+
+  const durationSecondsRaw = payload.duration_seconds ?? payload.duration;
+  const parsedDuration =
+    typeof durationSecondsRaw === 'number'
+      ? durationSecondsRaw
+      : typeof durationSecondsRaw === 'string' && durationSecondsRaw.trim()
+        ? Number(durationSecondsRaw)
+        : NaN;
+  const durationSeconds =
+    Number.isFinite(parsedDuration) && parsedDuration >= 0 ? Math.round(parsedDuration) : null;
+
+  const rawOutputs = (
+    payload.final_agent_variables ||
+    payload.output_variables ||
+    payload.output_agent_variables ||
+    payload.extracted_variables ||
+    payload.agent_variables ||
+    payload.outputs ||
+    {}
+  ) as Record<string, unknown>;
+
+  const hasOutputsObject = Object.keys(rawOutputs).length > 0;
+  const hasEndedTimestamp = Boolean(
+    cleanStr(payload.end_datetime, 64) ||
+      cleanStr(payload.call_end_timestamp, 64) ||
+      cleanStr(payload.ended_at, 64)
+  );
+
+  // If webhook/poll only reports an intermediate dialing/ringing/in-progress event without transcript or end timestamp,
+  // update tracking IDs/status in place without finalizing the call or consuming a completion key.
+  if (
+    isProviderStatusInProgress(rawStatus) &&
+    !transcript &&
+    !hasEndedTimestamp &&
+    (durationSeconds === null || durationSeconds === 0) &&
+    !hasOutputsObject
+  ) {
+    const intermediateStatus = rawStatus.toLowerCase().includes('connect') ? 'connected' : 'dialing';
+    if (existingCall) {
+      await updateCallById(existingCall.id, {
+        call_status: intermediateStatus,
+        connectivity_status: rawStatus,
+        ...(attemptId ? { provider_attempt_id: attemptId } : {}),
+        ...(interactionId ? { provider_interaction_id: interactionId } : {}),
+        updated_at: new Date().toISOString(),
+      });
+    }
+    return {
+      status: 200,
+      body: {
+        ok: true,
+        in_progress: true,
+        verify_mode: verifyMode,
+        call_id: existingCall?.id ?? null,
+        call_status: intermediateStatus,
+      },
+    };
+  }
+
+  const mappedStatus = mapCallStatus(rawStatus);
+
   let transcriptSource: 'webhook' | 'analytics_api' | 'none' = transcript ? 'webhook' : 'none';
   let transcriptFetchError: string | null = null;
 
@@ -296,23 +378,6 @@ export async function processProviderCallOutcome(params: {
     }
   }
 
-  const durationSecondsRaw = payload.duration_seconds ?? payload.duration;
-  const durationSeconds =
-    typeof durationSecondsRaw === 'number' &&
-    Number.isFinite(durationSecondsRaw) &&
-    durationSecondsRaw >= 0
-      ? Math.round(durationSecondsRaw)
-      : null;
-
-  const rawOutputs = (
-    payload.final_agent_variables ||
-    payload.output_variables ||
-    payload.extracted_variables ||
-    payload.agent_variables ||
-    payload.outputs ||
-    {}
-  ) as Record<string, unknown>;
-
   let medicineTaken = parseMedicineTaken(rawOutputs.medicine_taken);
   let summary = cleanStr(rawOutputs.summary, 400);
   let mood = cleanStr(rawOutputs.mood, 160);
@@ -331,11 +396,15 @@ export async function processProviderCallOutcome(params: {
 
   const outputsComplete = medicineTaken !== null && summary !== null && urgent !== null;
 
-  const failureReason =
+  const rawFailureReason =
     cleanStr(payload.error_message, 260) ||
     cleanStr(payload.failure_reason, 260) ||
     cleanStr(payload.disconnect_reason, 260) ||
     cleanStr(payload.reason, 260);
+  const failureReason =
+    rawFailureReason && rawFailureReason.toUpperCase() !== 'NO_FAILURE_REASON'
+      ? rawFailureReason
+      : null;
 
   if (mappedStatus === 'no_answer' || mappedStatus === 'busy' || mappedStatus === 'failed') {
     outputsSource = 'none';

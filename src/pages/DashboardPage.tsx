@@ -4,7 +4,6 @@ import { HugeiconsIcon } from '@hugeicons/react';
 import {
   RefreshIcon,
   PlusSignIcon,
-  Cancel01Icon,
 } from '@hugeicons/core-free-icons';
 import type { DoseLogRow, TodayDoseStatus, WeeklyAdherenceRow } from '@/data/dashboard';
 import { formatTime12Hour } from '@/data/schedule';
@@ -18,13 +17,13 @@ import { resolveCallTriageLevel } from '@/lib/sarvamExtras';
 import {
   buildNotificationItems,
   countUnreadNotifications,
-  getReadNotificationIds,
 } from '@/lib/notifications';
 import { haptic } from '@/lib/haptics';
 import { AnimatePresence, motion } from 'motion/react';
 import { ScrollReveal, SPRING_SNAPPY, YAADSE_EASE } from '@/components/Reveal';
 import { mapCallRecordToLatestSummary } from '@/lib/callsApi';
 import { useAuth } from '@/context/AuthContext';
+import { preloadDashboardRoute } from '@/lib/routePreload';
 import {
   fetchCalls,
   fetchElders,
@@ -32,6 +31,12 @@ import {
   fetchOpenHealthIssues,
   formatPhoneDisplay,
   getIstTodayParts,
+  peekCalls,
+  peekElders,
+  peekMedicinesWithTimes,
+  peekOpenHealthIssues,
+  peekPrimaryElder,
+  prefetchSectionData,
   resolveHealthIssue,
   resumeElderCalls,
   triggerStartCall,
@@ -76,52 +81,64 @@ function buildWeeklyAdherence(calls: CallDbRecord[]): WeeklyAdherenceRow[] {
 
 export function DashboardPage() {
   const { user } = useAuth();
-  const [notifOpen, setNotifOpen] = useState(false);
-  const [loading, setLoading] = useState(true);
+
+  const initialElders = peekElders();
+  const initialElder = peekPrimaryElder();
+  const initialMeds = peekMedicinesWithTimes(initialElder?.id);
+  const initialCalls = peekCalls(120);
+  const initialIssues = peekOpenHealthIssues();
+  const hasWarmCache = Boolean(initialElders && initialCalls && initialIssues && (!initialElder || initialMeds));
+
+  const [loading, setLoading] = useState(!hasWarmCache);
   const [errorMsg, setErrorMsg] = useState('');
-  const [elders, setElders] = useState<ElderRecord[]>([]);
-  const [selectedElderId, setSelectedElderId] = useState<string | null>(null);
-  const [elder, setElder] = useState<ElderRecord | null>(null);
-  const [medicines, setMedicines] = useState<MedicineWithTimes[]>([]);
-  const [allCalls, setAllCalls] = useState<CallDbRecord[]>([]);
-  const [allOpenIssues, setAllOpenIssues] = useState<HealthIssueRecord[]>([]);
+  const [elders, setElders] = useState<ElderRecord[]>(() => initialElders ?? []);
+  const [selectedElderId, setSelectedElderId] = useState<string | null>(() => initialElder?.id ?? null);
+  const [elder, setElder] = useState<ElderRecord | null>(() => initialElder);
+  const [medicines, setMedicines] = useState<MedicineWithTimes[]>(() => initialMeds ?? []);
+  const [allCalls, setAllCalls] = useState<CallDbRecord[]>(() => initialCalls ?? []);
+  const [allOpenIssues, setAllOpenIssues] = useState<HealthIssueRecord[]>(() => initialIssues ?? []);
 
   const [testCallBusy, setTestCallBusy] = useState(false);
   const [testCallMessage, setTestCallMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [resolvingId, setResolvingId] = useState<string | null>(null);
   const [resuming, setResuming] = useState(false);
 
-  const bellRef = useRef<HTMLButtonElement>(null);
-  const popoverRef = useRef<HTMLDivElement>(null);
-
   const loadData = useCallback(
-    async (options?: { silent?: boolean; sync?: boolean; elderId?: string | null }) => {
-      if (!options?.silent) {
+    async (options?: { silent?: boolean; sync?: boolean; force?: boolean; elderId?: string | null }) => {
+      const force = Boolean(options?.force);
+      if (!options?.silent && !hasWarmCache) {
         setLoading(true);
         setErrorMsg('');
       }
       try {
-        const list = await fetchElders();
-        setElders(list);
         const preferredId = options?.elderId ?? selectedElderId;
+        const eagerElderId = preferredId ?? peekPrimaryElder()?.id;
+
+        const [list, callRows, issueRows, eagerMeds] = await Promise.all([
+          fetchElders({ force }),
+          fetchCalls(120, { sync: Boolean(options?.sync), force }),
+          fetchOpenHealthIssues({ force }),
+          fetchMedicinesWithTimes(eagerElderId, { force }),
+        ]);
+
+        setElders(list);
         const active =
           (preferredId ? list.find((e) => e.id === preferredId) : undefined) ?? list[0] ?? null;
         setElder(active);
         setSelectedElderId(active?.id ?? null);
-        if (!active) {
-          setMedicines([]);
-          setAllCalls([]);
-          setAllOpenIssues([]);
-          return;
-        }
-        const [medRows, callRows, issueRows] = await Promise.all([
-          fetchMedicinesWithTimes(active.id),
-          fetchCalls(120, { sync: Boolean(options?.sync) }),
-          fetchOpenHealthIssues(),
-        ]);
-        setMedicines(medRows);
         setAllCalls(callRows);
         setAllOpenIssues(issueRows);
+
+        if (!active) {
+          setMedicines([]);
+          return;
+        }
+
+        const medRows =
+          active.id === eagerElderId || (!eagerElderId && active.id === list[0]?.id)
+            ? eagerMeds
+            : await fetchMedicinesWithTimes(active.id, { force });
+        setMedicines(medRows);
       } catch (err) {
         if (!options?.silent) {
           setErrorMsg(err instanceof Error ? err.message : 'Could not load dashboard data.');
@@ -132,7 +149,7 @@ export function DashboardPage() {
         }
       }
     },
-    [selectedElderId]
+    [selectedElderId, hasWarmCache]
   );
 
   const calls = useMemo(() => {
@@ -148,8 +165,21 @@ export function DashboardPage() {
     return allOpenIssues.filter((i) => i.elder_id === elder.id);
   }, [allOpenIssues, elder]);
 
+  const hadInitialActiveCallRef = useRef(
+    Boolean(
+      initialCalls?.some(
+        (c) =>
+          c.call_status === 'dialing' ||
+          c.call_status === 'connected' ||
+          c.call_status === 'queued'
+      )
+    )
+  );
+
   useEffect(() => {
-    void loadData();
+    void loadData({
+      sync: hadInitialActiveCallRef.current,
+    });
   }, [loadData]);
 
   const hasActiveCall = useMemo(
@@ -166,37 +196,10 @@ export function DashboardPage() {
   useEffect(() => {
     if (!hasActiveCall) return;
     const timer = window.setInterval(() => {
-      void loadData({ silent: true, sync: true });
-    }, 6000);
+      void loadData({ silent: true, sync: true, force: true });
+    }, 4500);
     return () => window.clearInterval(timer);
   }, [hasActiveCall, loadData]);
-
-  useEffect(() => {
-    if (!notifOpen) return;
-    const handleKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setNotifOpen(false);
-        bellRef.current?.focus();
-      }
-    };
-    const handleClickOutside = (event: MouseEvent) => {
-      const target = event.target as Node;
-      if (
-        popoverRef.current &&
-        !popoverRef.current.contains(target) &&
-        bellRef.current &&
-        !bellRef.current.contains(target)
-      ) {
-        setNotifOpen(false);
-      }
-    };
-    window.addEventListener('keydown', handleKey);
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => {
-      window.removeEventListener('keydown', handleKey);
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
-  }, [notifOpen]);
 
   const istToday = useMemo(() => getIstTodayParts(), []);
 
@@ -252,8 +255,6 @@ export function DashboardPage() {
     () => countUnreadNotifications(notifItems),
     [notifItems]
   );
-  const readNotifIds = useMemo(() => getReadNotificationIds(), [notifItems]);
-  const popoverNotifications = useMemo(() => notifItems.slice(0, 5), [notifItems]);
 
   const takenCount = doses.filter((d) => d.status === 'taken').length;
   const dueCount = doses.filter((d) => d.status !== 'upcoming').length;
@@ -292,7 +293,7 @@ export function DashboardPage() {
               : 'Test call started via your published YaadSe Samvaad agent.',
         });
         haptic.success();
-        void loadData({ elderId: elder.id });
+        void loadData({ elderId: elder.id, force: true });
       } else {
         setTestCallMessage({
           ok: false,
@@ -369,54 +370,40 @@ export function DashboardPage() {
               </div>
             </div>
 
-            <div className="relative shrink-0 flex items-center gap-1 sm:gap-1.5">
+            <div className="relative shrink-0 flex items-center gap-1.5">
               <motion.button
                 type="button"
                 whileTap={{ rotate: -120, scale: 0.94 }}
                 transition={{ duration: 0.25, ease: YAADSE_EASE }}
-                onClick={() => void loadData()}
+                onClick={() => void loadData({ force: true, sync: true })}
                 aria-label="Refresh dashboard"
                 className="w-8.5 h-8.5 sm:w-9 sm:h-9 rounded-full text-[#141413] inline-flex items-center justify-center hover:bg-[#E6E3DA]/70 transition-colors cursor-pointer"
               >
                 <HugeiconsIcon icon={RefreshIcon} size={16} strokeWidth={2} aria-hidden="true" />
               </motion.button>
 
-              {/* Mobile: Android-style dedicated notifications inbox route */}
+              {/* Top-right Alerts button linking directly to Alerts page */}
               <Link
                 to="/dashboard/notifications"
+                onMouseEnter={() => {
+                  preloadDashboardRoute('notifications');
+                  prefetchSectionData('notifications');
+                }}
+                onFocus={() => {
+                  preloadDashboardRoute('notifications');
+                  prefetchSectionData('notifications');
+                }}
+                onTouchStart={() => {
+                  preloadDashboardRoute('notifications');
+                  prefetchSectionData('notifications');
+                }}
                 onClick={() => haptic.selection()}
                 aria-label={
                   unreadNotifCount > 0
-                    ? `Notifications, ${unreadNotifCount} unread`
-                    : 'Notifications'
+                    ? `Alerts, ${unreadNotifCount} unread`
+                    : 'Alerts'
                 }
-                className="lg:hidden relative w-8.5 h-8.5 rounded-full text-[#141413] inline-flex items-center justify-center hover:bg-[#E6E3DA]/70 transition-colors"
-              >
-                <FilledIcon name="bell" size={18} className="text-[#141413]" />
-                {unreadNotifCount > 0 ? (
-                  <span
-                    aria-hidden="true"
-                    className="absolute top-0.5 right-0.5 min-w-[15px] h-[15px] px-1 rounded-full bg-[#FF7850] text-[#141413] border border-[#F3F1EB] text-[10px] font-medium inline-flex items-center justify-center tabular-nums leading-none"
-                  >
-                    {unreadNotifCount > 9 ? '9+' : unreadNotifCount}
-                  </span>
-                ) : null}
-              </Link>
-
-              {/* Desktop: Quick preview popover with link to full inbox */}
-              <motion.button
-                ref={bellRef}
-                type="button"
-                whileTap={{ scale: 0.94 }}
-                onClick={() => setNotifOpen((prev) => !prev)}
-                aria-expanded={notifOpen}
-                aria-controls="notifications-panel"
-                aria-label={
-                  unreadNotifCount > 0
-                    ? `Notifications, ${unreadNotifCount} unread`
-                    : 'Notifications'
-                }
-                className="hidden lg:inline-flex bell-hover relative w-9 h-9 rounded-full text-[#141413] items-center justify-center hover:bg-[#E6E3DA]/70 transition-colors cursor-pointer"
+                className="bell-hover relative w-8.5 h-8.5 sm:w-9 sm:h-9 rounded-full text-[#141413] inline-flex items-center justify-center hover:bg-[#E6E3DA]/70 transition-colors"
               >
                 <span className="bell-icon inline-flex">
                   <FilledIcon name="bell" size={18} className="text-[#141413]" />
@@ -436,86 +423,7 @@ export function DashboardPage() {
                     </motion.span>
                   ) : null}
                 </AnimatePresence>
-              </motion.button>
-
-              <AnimatePresence>
-                {notifOpen ? (
-                  <motion.div
-                    ref={popoverRef}
-                    id="notifications-panel"
-                    role="region"
-                    aria-label="Recent updates"
-                    initial={{ opacity: 0, y: -6, scale: 0.96 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: -6, scale: 0.96 }}
-                    transition={{ duration: 0.18, ease: YAADSE_EASE }}
-                    className="hidden lg:block absolute right-0 top-11 w-[310px] max-w-[calc(100vw-2rem)] rounded-2xl yaadse-card-elevated overflow-hidden z-50 origin-top-right"
-                  >
-                    <div className="px-3.5 py-2.5 border-b border-[#141413]/8 flex items-center justify-between gap-2">
-                      <p className="text-[13px] font-medium text-[#141413]">
-                        Notifications{unreadNotifCount > 0 ? ` (${unreadNotifCount})` : ''}
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => setNotifOpen(false)}
-                        aria-label="Close notifications"
-                        className="w-7 h-7 rounded-full inline-flex items-center justify-center text-[#141413] hover:bg-[#E8E5DC] transition-colors cursor-pointer"
-                      >
-                        <HugeiconsIcon icon={Cancel01Icon} size={14} strokeWidth={2} aria-hidden="true" />
-                      </button>
-                    </div>
-                    {popoverNotifications.length === 0 ? (
-                      <p className="p-3.5 text-[12.5px] text-[#5E5B54]">No notifications yet.</p>
-                    ) : (
-                      <ul className="divide-y divide-[#141413]/7">
-                        {popoverNotifications.map((item) => {
-                          const isUnread = !readNotifIds.has(item.id);
-                          return (
-                            <li
-                              key={item.id}
-                              className={`px-3.5 py-2.5 flex items-start gap-2.5 transition-colors duration-150 hover:bg-[#F7F5EF] ${
-                                isUnread ? 'bg-[#FFFDF8]' : ''
-                              }`}
-                            >
-                              <FilledIcon
-                                name={item.isAlert ? 'alert' : 'checkCircle'}
-                                size={14}
-                                className={`mt-0.5 shrink-0 ${item.isAlert ? 'text-[#C93B17]' : 'text-[#1E5C99]'}`}
-                              />
-                              <div className="min-w-0 flex-1">
-                                <p className={`text-[12.5px] text-[#141413] leading-snug line-clamp-2 ${isUnread ? 'font-medium' : ''}`}>
-                                  {item.title}
-                                </p>
-                                <p className="text-[11px] text-[#5E5B54] tabular-nums mt-0.5">
-                                  {item.timeLabel}
-                                </p>
-                              </div>
-                              {isUnread ? (
-                                <span aria-hidden="true" className="w-2 h-2 rounded-full bg-[#FF7850] mt-1.5 shrink-0" />
-                              ) : null}
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    )}
-                    <div className="px-3.5 py-2.5 border-t border-[#141413]/8 bg-[#FAF9F5]">
-                      <Link
-                        to="/dashboard/notifications"
-                        onClick={() => {
-                          haptic.selection();
-                          setNotifOpen(false);
-                        }}
-                        className="text-[12px] font-medium text-[#141413] hover:underline inline-flex items-center justify-between w-full"
-                      >
-                        <span>View all notifications</span>
-                        <span className="text-[#5E5B54] tabular-nums">
-                          {notifItems.length} total
-                        </span>
-                      </Link>
-                    </div>
-                  </motion.div>
-                ) : null}
-              </AnimatePresence>
+              </Link>
             </div>
           </div>
         </header>
@@ -779,11 +687,19 @@ export function DashboardPage() {
                               ? openIssues[0].summary
                               : latestCall
                                 ? latestCall.call_status === 'dialing' ||
+                                  latestCall.call_status === 'connected' ||
                                   latestCall.call_status === 'queued' ||
                                   latestCall.call_status === 'failed' ||
                                   latestCall.call_status === 'no_answer' ||
                                   latestCall.call_status === 'busy'
-                                  ? `Latest attempt (${latestCall.called_at_label}): ${latestCall.summary ?? latestCall.call_status}`
+                                  ? `Latest attempt (${latestCall.called_at_label}): ${
+                                      latestCall.summary ??
+                                      (latestCall.call_status === 'connected'
+                                        ? 'In conversation — waiting for summary…'
+                                        : latestCall.call_status === 'dialing'
+                                          ? 'Dialing via Samvaad…'
+                                          : latestCall.call_status)
+                                    }`
                                   : `From latest check-in (${latestCall.called_at_label}): ${latestCall.mood}. Food: ${latestCall.food}.`
                                 : `No call summary recorded yet for ${elder.display_name}.`}
                       </p>
@@ -948,7 +864,8 @@ export function DashboardPage() {
                       <div className="flex flex-col gap-3">
                         {latestCall.call_status === 'failed' ||
                         latestCall.call_status === 'queued' ||
-                        latestCall.call_status === 'dialing' ? (
+                        latestCall.call_status === 'dialing' ||
+                        latestCall.call_status === 'connected' ? (
                           <div
                             className={`rounded-xl px-3 py-2.5 text-[12px] border ${
                               latestCall.call_status === 'failed'
@@ -958,11 +875,13 @@ export function DashboardPage() {
                           >
                             <p className="font-medium">
                               {latestCall.summary ??
-                                (latestCall.call_status === 'dialing'
-                                  ? 'Dialing now via Samvaad…'
-                                  : latestCall.call_status === 'queued'
-                                    ? 'Queued — waiting for the active call line to finish.'
-                                    : 'Call attempt failed before connecting.')}
+                                (latestCall.call_status === 'connected'
+                                  ? 'Connected — reminder call in progress. Updates automatically when finished.'
+                                  : latestCall.call_status === 'dialing'
+                                    ? 'Dialing now via Samvaad… Checking automatically for completion.'
+                                    : latestCall.call_status === 'queued'
+                                      ? 'Queued — waiting for the active call line to finish.'
+                                      : 'Call attempt failed before connecting.')}
                             </p>
                             {latestCall.raw_model_error ? (
                               <p className="mt-1 text-[11px] text-[#5E5B54]">
@@ -1000,6 +919,25 @@ export function DashboardPage() {
                             `Medicine: ${latestCall.medicine}. Mood: ${latestCall.mood}. Food: ${latestCall.food}. Problem: ${latestCall.problem ?? 'None reported'}.`
                           }
                         />
+
+                        {latestCall.transcript ? (
+                          <div className="rounded-xl bg-[#FFFFFF]/80 border border-[#141413]/10 p-3 flex flex-col gap-1.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[11px] font-medium text-[#5E5B54]">
+                                Transcript
+                              </span>
+                              <Link
+                                to="/dashboard/history"
+                                className="text-[11px] font-medium text-[#141413] hover:underline"
+                              >
+                                Full history →
+                              </Link>
+                            </div>
+                            <p className="text-[11.5px] text-[#141413] whitespace-pre-line line-clamp-4 leading-relaxed">
+                              {latestCall.transcript}
+                            </p>
+                          </div>
+                        ) : null}
                       </div>
                     ) : (
                       <p className="text-[12.5px] text-[#5E5B54]">

@@ -218,7 +218,12 @@ export function appendWebhookToken(url: string, token: string): string {
 }
 
 export function resolveFallbackWebhookUrl(): string | null {
-  const rawOrigin = cleanEnv('APP_URL') || cleanEnv('PUBLIC_APP_URL');
+  const vercelHost =
+    cleanEnv('VERCEL_PROJECT_PRODUCTION_URL') || cleanEnv('VERCEL_URL');
+  const rawOrigin =
+    cleanEnv('APP_URL') ||
+    cleanEnv('PUBLIC_APP_URL') ||
+    (vercelHost ? (vercelHost.startsWith('http') ? vercelHost : `https://${vercelHost}`) : '');
   if (!rawOrigin || !isPublicHttpsUrl(rawOrigin)) return null;
   try {
     return `${new URL(rawOrigin).origin}/api/webhooks/samvaad`;
@@ -247,7 +252,7 @@ export function loadSamvaadConfig():
     webhookUrl = appendWebhookToken(webhookUrl, webhookSecretToken);
   }
 
-  const varsTargetRaw = cleanEnv('SARVAM_VARS_TARGET') || 'metadata_only';
+  const varsTargetRaw = cleanEnv('SARVAM_VARS_TARGET') || 'initial_agent_variables';
   const maxConcurrentRaw = Number(cleanEnv('SARVAM_MAX_CONCURRENT_CALLS') || '1');
   const allowedTestPhone = cleanEnv('ALLOWED_TEST_PHONE_NUMBER').replace(/\s+/g, '') || null;
   const allowAllPhones = cleanEnv('ALLOW_ALL_PHONE_NUMBERS').toLowerCase() === 'true';
@@ -293,11 +298,11 @@ export function loadSamvaadConfig():
       ? Math.min(maxConcurrentRaw, 20)
       : 1;
   const varsTarget: SamvaadVarsTarget =
-    varsTargetRaw === 'initial_agent_variables' ||
+    varsTargetRaw === 'metadata_only' ||
     varsTargetRaw === 'app_config' ||
     varsTargetRaw === 'user_config'
       ? varsTargetRaw
-      : 'metadata_only';
+      : 'initial_agent_variables';
 
   return {
     ok: true,

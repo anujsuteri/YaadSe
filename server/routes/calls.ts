@@ -50,7 +50,9 @@ export function createCallsRouter(): Router {
     try {
       const ownerId = req.authUser!.id;
       const syncRequested = req.query.sync === 'true';
-      const cutoffIso = new Date(Date.now() - MIN_AGE_FOR_POLL_MS).toISOString();
+      const cutoffIso = new Date(
+        Date.now() - (syncRequested ? 4_000 : MIN_AGE_FOR_POLL_MS)
+      ).toISOString();
       const hasStaleDialing = await hasStaleDialingCallsForOwner(ownerId, cutoffIso);
 
       if (syncRequested && hasStaleDialing) {

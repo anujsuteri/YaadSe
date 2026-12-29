@@ -19,6 +19,10 @@ import {
   fetchFamilyMembers,
   fetchServerStatus,
   formatPhoneDisplay,
+  peekElders,
+  peekFamilyMembers,
+  peekPrimaryElder,
+  peekServerStatus,
   saveFamilyMember,
   toggleFamilyAlertField,
   triggerTestPush,
@@ -121,17 +125,36 @@ function AlertToggle({
 }
 
 export function FamilyPage() {
-  const [elders, setElders] = useState<ElderRecord[]>([]);
-  const [selectedElderId, setSelectedElderId] = useState<string | null>(null);
-  const [elder, setElder] = useState<ElderRecord | null>(null);
-  const [members, setMembers] = useState<FamilyMemberRow[]>([]);
-  const [loading, setLoading] = useState(true);
+  const initialElders = peekElders();
+  const initialElder = peekPrimaryElder();
+  const initialStatus = peekServerStatus();
+  const initialMembers = peekFamilyMembers(initialElder?.id);
+  const hasWarmCache = Boolean(initialElders && (!initialElder || initialMembers));
+
+  const [elders, setElders] = useState<ElderRecord[]>(() => initialElders ?? []);
+  const [selectedElderId, setSelectedElderId] = useState<string | null>(() => initialElder?.id ?? null);
+  const [elder, setElder] = useState<ElderRecord | null>(() => initialElder);
+  const [members, setMembers] = useState<FamilyMemberRow[]>(() =>
+    (initialMembers ?? []).map((r) => ({
+      id: r.id,
+      elder_id: r.elder_id,
+      full_name: r.full_name,
+      relation: r.relation,
+      phone_raw: formatPhoneDisplay(r.phone_e164),
+      notification_status: r.notification_status,
+      problem_alerts_enabled: r.problem_alerts_enabled,
+      no_answer_alerts_enabled: r.no_answer_alerts_enabled,
+    }))
+  );
+  const [loading, setLoading] = useState(!hasWarmCache);
   const [hapticsOn, setHapticsOn] = useState<boolean>(() => isHapticsEnabled());
   const [errorMsg, setErrorMsg] = useState('');
   const [filter, setFilter] = useState<FamilyFilter>('all');
 
   const [deviceState, setDeviceState] = useState<DeviceNotificationState>(() => getDevicePushState());
-  const [vapidPublicKey, setVapidPublicKey] = useState<string | null>(null);
+  const [vapidPublicKey, setVapidPublicKey] = useState<string | null>(() =>
+    initialStatus?.vapidConfigured ? initialStatus.vapidPublicKey : null
+  );
   const [pushBusy, setPushBusy] = useState(false);
   const [pushMessage, setPushMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -143,12 +166,19 @@ export function FamilyPage() {
 
   const loadFamily = useCallback(
     async (overrideElderId?: string | null) => {
-      setLoading(true);
+      const preferred = overrideElderId ?? selectedElderId;
+      const eagerElderId = preferred ?? peekPrimaryElder()?.id;
+      if (!overrideElderId && !hasWarmCache) {
+        setLoading(true);
+      }
       setErrorMsg('');
       try {
-        const [elderList, status] = await Promise.all([fetchElders(), fetchServerStatus()]);
+        const [elderList, status, eagerRows] = await Promise.all([
+          fetchElders(),
+          fetchServerStatus(),
+          fetchFamilyMembers(eagerElderId),
+        ]);
         setElders(elderList);
-        const preferred = overrideElderId ?? selectedElderId;
         const active =
           (preferred ? elderList.find((e) => e.id === preferred) : undefined) ??
           elderList[0] ??
@@ -156,7 +186,11 @@ export function FamilyPage() {
         setElder(active);
         setSelectedElderId(active?.id ?? null);
         setVapidPublicKey(status?.vapidConfigured ? status.vapidPublicKey : null);
-        const rows = active ? await fetchFamilyMembers(active.id) : [];
+        const rows = !active
+          ? []
+          : active.id === eagerElderId || (!eagerElderId && active.id === elderList[0]?.id)
+            ? eagerRows
+            : await fetchFamilyMembers(active.id);
         setMembers(
           rows.map((r) => ({
             id: r.id,
@@ -175,7 +209,7 @@ export function FamilyPage() {
         setLoading(false);
       }
     },
-    [selectedElderId]
+    [selectedElderId, hasWarmCache]
   );
 
   useEffect(() => {

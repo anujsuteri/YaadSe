@@ -5,6 +5,7 @@
 //
 // Endpoints implemented:
 //   POST /api/outbounds/v1/orgs/{org_id}/workspaces/{workspace_id}/outbounds
+//   GET  /api/analytics/v1/{org_id}/{workspace_id}/{app_id}/attempts
 //   GET  /api/analytics/v1/{org_id}/{workspace_id}/{app_id}/transcripts/{interaction_id}
 //   GET  /api/analytics/v1/{org_id}/{workspace_id}/{app_id}/interactions
 //   GET  /api/app-authoring/v1/orgs/{org_id}/workspaces/{workspace_id}/deployments
@@ -181,33 +182,34 @@ export async function placeSamvaadOutboundCall(params: {
     config.orgId
   )}/workspaces/${encodeURIComponent(config.workspaceId)}/outbounds`;
 
-  let body = buildSamvaadOutboundPayload({ config, toPhoneE164, vars, metadata });
+  let activeConfig: SamvaadConfig = { ...config };
+  let body = buildSamvaadOutboundPayload({ config: activeConfig, toPhoneE164, vars, metadata });
 
   let res = await samvaadAppsJson<Record<string, unknown>>({
     path: endpointPath,
     method: 'POST',
     body: body as unknown as Record<string, unknown>,
-    apiKey: config.apiKey,
+    apiKey: activeConfig.apiKey,
     timeoutMs: 15000,
   });
 
   // Live Instant Outbound schema requires `webhook_config.url` whenever `webhook_config` is sent.
   // If Sarvam returns 422 requiring `webhook_config.url`, resolve an HTTPS URL from:
-  // (1) configured webhookUrl, (2) stored webhook lookup, (3) APP_URL/PUBLIC_APP_URL,
+  // (1) configured webhookUrl, (2) stored webhook lookup, (3) APP_URL/PUBLIC_APP_URL/VERCEL_URL,
   // or retry once without webhook_config so the call can still proceed (Analytics reconciles outcome).
   if (!res.ok && res.status === 422 && /webhook_config\.url/i.test(res.error)) {
-    let resolvedUrl = config.webhookUrl?.trim() || '';
+    let resolvedUrl = activeConfig.webhookUrl?.trim() || '';
     const token = process.env.WEBHOOK_SECRET_TOKEN?.trim().replace(/^['"]|['"]$/g, '') || '';
 
-    if (!resolvedUrl && config.webhookId) {
+    if (!resolvedUrl && activeConfig.webhookId) {
       const whLookup = await listSamvaadWebhooks({
-        orgId: config.orgId,
-        workspaceId: config.workspaceId,
-        apiKey: config.apiKey,
+        orgId: activeConfig.orgId,
+        workspaceId: activeConfig.workspaceId,
+        apiKey: activeConfig.apiKey,
       });
       if (whLookup.ok) {
         const matched = whLookup.webhooks.find(
-          (w) => w.webhook_id === config.webhookId || w.id === config.webhookId
+          (w) => w.webhook_id === activeConfig.webhookId || w.id === activeConfig.webhookId
         );
         resolvedUrl = extractWebhookHttpsUrl(matched);
       }
@@ -222,8 +224,9 @@ export async function placeSamvaadOutboundCall(params: {
     }
 
     if (resolvedUrl && resolvedUrl !== body.webhook_config?.url) {
+      activeConfig = { ...activeConfig, webhookId: null, webhookUrl: resolvedUrl };
       body = buildSamvaadOutboundPayload({
-        config: { ...config, webhookId: null, webhookUrl: resolvedUrl },
+        config: activeConfig,
         toPhoneE164,
         vars,
         metadata,
@@ -232,10 +235,11 @@ export async function placeSamvaadOutboundCall(params: {
         path: endpointPath,
         method: 'POST',
         body: body as unknown as Record<string, unknown>,
-        apiKey: config.apiKey,
+        apiKey: activeConfig.apiKey,
         timeoutMs: 15000,
       });
     } else if (body.webhook_config) {
+      activeConfig = { ...activeConfig, webhookId: null, webhookUrl: null };
       const withoutWebhook: SamvaadOutboundPayload = {
         app_config: body.app_config,
         user_config: body.user_config,
@@ -247,9 +251,45 @@ export async function placeSamvaadOutboundCall(params: {
         path: endpointPath,
         method: 'POST',
         body: withoutWebhook as unknown as Record<string, unknown>,
-        apiKey: config.apiKey,
+        apiKey: activeConfig.apiKey,
         timeoutMs: 15000,
       });
+    }
+  }
+
+  // If Sarvam rejects variable placement (422 mentioning initial_agent_variables / agent_variables / extra inputs),
+  // gracefully try alternative variable targets before falling back to metadata_only.
+  if (
+    !res.ok &&
+    res.status === 422 &&
+    /(initial_agent_variables|agent_variables|extra_forbidden|extra inputs)/i.test(res.error)
+  ) {
+    const candidates: SamvaadVarsTarget[] = [
+      'initial_agent_variables',
+      'user_config',
+      'app_config',
+      'metadata_only',
+    ].filter((t): t is SamvaadVarsTarget => t !== activeConfig.varsTarget);
+
+    for (const nextTarget of candidates) {
+      console.warn(
+        `[yaadse] Samvaad 422 on varsTarget=${activeConfig.varsTarget} (${res.error.slice(0, 180)}); retrying with varsTarget=${nextTarget}.`
+      );
+      activeConfig = { ...activeConfig, varsTarget: nextTarget };
+      const retryBody = buildSamvaadOutboundPayload({
+        config: activeConfig,
+        toPhoneE164,
+        vars,
+        metadata,
+      });
+      res = await samvaadAppsJson<Record<string, unknown>>({
+        path: endpointPath,
+        method: 'POST',
+        body: retryBody as unknown as Record<string, unknown>,
+        apiKey: activeConfig.apiKey,
+        timeoutMs: 15000,
+      });
+      if (res.ok || res.status !== 422) break;
     }
   }
 
@@ -392,6 +432,64 @@ export async function listSamvaadInteractions(params?: {
         ? res.data.data
         : [];
   return { ok: true, interactions: list as Record<string, unknown>[] };
+}
+
+export async function listSamvaadAttempts(params?: {
+  limit?: number;
+  appIdOverride?: string | null;
+  startDatetime?: string;
+  endDatetime?: string;
+}): Promise<{ ok: true; attempts: Record<string, unknown>[] } | { ok: false; status: number; error: string }> {
+  const apiKey = getSamvaadApiKey();
+  const scope = getEffectiveSamvaadScope();
+  const appId = params?.appIdOverride?.trim() || scope.appId;
+
+  if (!apiKey || !scope.orgId || !scope.workspaceId || !appId) {
+    return {
+      ok: false,
+      status: 400,
+      error:
+        'Missing SARVAM_SAMVAAD_API_KEY / SARVAM_ORG_ID / SARVAM_WORKSPACE_ID / SARVAM_AGENT_APP_ID.',
+    };
+  }
+
+  const now = new Date();
+  const startDt = params?.startDatetime || new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();
+  const endDt = params?.endDatetime || new Date(now.getTime() + 5 * 60 * 1000).toISOString();
+
+  const qs = new URLSearchParams();
+  qs.set('start_datetime', startDt);
+  qs.set('end_datetime', endDt);
+  if (params?.limit && Number.isInteger(params.limit) && params.limit > 0) {
+    qs.set('limit', String(Math.min(params.limit, 100)));
+  }
+  const suffix = `?${qs.toString()}`;
+
+  const res = await samvaadAppsJson<{
+    attempts?: unknown[];
+    items?: unknown[];
+    data?: unknown[];
+  }>({
+    path: `/api/analytics/v1/${encodeURIComponent(scope.orgId)}/${encodeURIComponent(
+      scope.workspaceId
+    )}/${encodeURIComponent(appId)}/attempts${suffix}`,
+    method: 'GET',
+    apiKey,
+    timeoutMs: 10000,
+  });
+
+  if (!res.ok) {
+    return { ok: false, status: res.status, error: res.error };
+  }
+
+  const list = Array.isArray(res.data?.attempts)
+    ? res.data.attempts
+    : Array.isArray(res.data?.items)
+      ? res.data.items
+      : Array.isArray(res.data?.data)
+        ? res.data.data
+        : [];
+  return { ok: true, attempts: list as Record<string, unknown>[] };
 }
 
 export async function listSamvaadWebhooks(params: {

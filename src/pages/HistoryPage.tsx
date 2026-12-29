@@ -25,6 +25,8 @@ import { haptic } from '@/lib/haptics';
 import {
   fetchCalls,
   fetchProblemRecurrence,
+  peekCalls,
+  peekProblemRecurrence,
   searchCallsSemantic,
   type ProblemRecurrenceEntry,
   type SemanticSearchMatch,
@@ -212,16 +214,22 @@ function matchesHistoryFilter(row: CallHistoryRow, filter: HistoryFilter): boole
 }
 
 export function HistoryPage() {
+  const initialCallsRaw = peekCalls(100);
+  const initialRecurrence = peekProblemRecurrence();
+  const hasWarmCache = Boolean(initialCallsRaw);
+
   const [filter, setFilter] = useState<HistoryFilter>('all');
   const [visibleCount, setVisibleCount] = useState<number>(INITIAL_PAGE_SIZE);
   const [selectedCallId, setSelectedCallId] = useState<string | null>(null);
-  const [calls, setCalls] = useState<CallHistoryRow[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [calls, setCalls] = useState<CallHistoryRow[]>(() =>
+    initialCallsRaw ? initialCallsRaw.map(mapCallRecordToHistoryRow) : []
+  );
+  const [loading, setLoading] = useState(!hasWarmCache);
   const [errorMsg, setErrorMsg] = useState('');
 
   const [recurrenceByCallId, setRecurrenceByCallId] = useState<
     Record<string, ProblemRecurrenceEntry>
-  >({});
+  >(() => initialRecurrence?.recurrence_by_call_id ?? {});
 
   const [searchInput, setSearchInput] = useState('');
   const [searching, setSearching] = useState(false);
@@ -234,35 +242,80 @@ export function HistoryPage() {
   const mobileCloseRef = useRef<HTMLButtonElement>(null);
   const lastTriggerRef = useRef<HTMLButtonElement | null>(null);
 
-  const loadHistory = useCallback(async () => {
-    setLoading(true);
-    setErrorMsg('');
-    try {
-      const rows = await fetchCalls(100);
-      const mapped = rows.map(mapCallRecordToHistoryRow);
-      setCalls(mapped);
-
-      if (mapped.some((c) => Boolean(c.problem))) {
-        fetchProblemRecurrence()
-          .then((res) => {
-            setRecurrenceByCallId(res.recurrence_by_call_id ?? {});
-          })
-          .catch(() => {
-            // Keep history usable if embeddings API is unavailable
-          });
-      } else {
-        setRecurrenceByCallId({});
+  const loadHistory = useCallback(
+    async (options?: { force?: boolean; sync?: boolean; silent?: boolean }) => {
+      const force = Boolean(options?.force);
+      const sync = Boolean(options?.sync);
+      if (!options?.silent && !hasWarmCache) {
+        setLoading(true);
       }
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Could not load call history.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+      if (!options?.silent) {
+        setErrorMsg('');
+      }
+      try {
+        const rows = await fetchCalls(100, { sync, force });
+        const mapped = rows.map(mapCallRecordToHistoryRow);
+        setCalls(mapped);
+
+        if (mapped.some((c) => Boolean(c.problem))) {
+          fetchProblemRecurrence({ force })
+            .then((res) => {
+              setRecurrenceByCallId(res.recurrence_by_call_id ?? {});
+            })
+            .catch(() => {
+              // Keep history usable if embeddings API is unavailable
+            });
+        } else {
+          setRecurrenceByCallId({});
+        }
+      } catch (err) {
+        if (!options?.silent) {
+          setErrorMsg(err instanceof Error ? err.message : 'Could not load call history.');
+        }
+      } finally {
+        if (!options?.silent) {
+          setLoading(false);
+        }
+      }
+    },
+    [hasWarmCache]
+  );
+
+  const hasActiveCall = useMemo(
+    () =>
+      calls.some(
+        (c) =>
+          c.call_status === 'dialing' ||
+          c.call_status === 'connected' ||
+          c.call_status === 'queued'
+      ),
+    [calls]
+  );
+
+  const hadInitialActiveCallRef = useRef(
+    Boolean(
+      initialCallsRaw?.some(
+        (c) =>
+          c.call_status === 'dialing' ||
+          c.call_status === 'connected' ||
+          c.call_status === 'queued'
+      )
+    )
+  );
 
   useEffect(() => {
-    void loadHistory();
+    void loadHistory({
+      sync: hadInitialActiveCallRef.current,
+    });
   }, [loadHistory]);
+
+  useEffect(() => {
+    if (!hasActiveCall) return;
+    const timer = window.setInterval(() => {
+      void loadHistory({ silent: true, sync: true, force: true });
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [hasActiveCall, loadHistory]);
 
   const callsById = useMemo(() => {
     const map = new Map<string, CallHistoryRow>();
@@ -480,7 +533,7 @@ export function HistoryPage() {
                 transition={{ duration: 0.25, ease: YAADSE_EASE }}
                 onClick={() => {
                   haptic.light();
-                  void loadHistory();
+                  void loadHistory({ force: true, sync: true });
                 }}
                 aria-label="Refresh history"
                 className="w-8 h-8 rounded-full inline-flex items-center justify-center hover:bg-[#E6E3DA] transition-colors cursor-pointer"

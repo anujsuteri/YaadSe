@@ -13,7 +13,9 @@ export function createWebhookRouter(): Router {
         ? req.body.toString('utf8')
         : typeof req.body === 'string'
           ? req.body
-          : '';
+          : req.body && typeof req.body === 'object'
+            ? JSON.stringify(req.body)
+            : '';
 
       const queryToken = typeof req.query.token === 'string' ? req.query.token : null;
       const headerToken =
@@ -25,11 +27,15 @@ export function createWebhookRouter(): Router {
       const signatureHeader =
         typeof req.headers['sarvam-signature'] === 'string'
           ? req.headers['sarvam-signature']
-          : null;
+          : typeof req.headers['x-sarvam-signature'] === 'string'
+            ? req.headers['x-sarvam-signature']
+            : null;
       const timestampHeader =
         typeof req.headers['sarvam-timestamp'] === 'string'
           ? req.headers['sarvam-timestamp']
-          : null;
+          : typeof req.headers['x-sarvam-timestamp'] === 'string'
+            ? req.headers['x-sarvam-timestamp']
+            : null;
 
       const result = await handleSamvaadWebhook({
         rawBody,

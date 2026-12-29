@@ -25,6 +25,8 @@ import {
   fetchVoicePreference,
   getSavedTtsSpeaker,
   hasSavedTtsSpeaker,
+  peekAgentVoice,
+  peekVoicePreference,
   saveTtsSpeaker,
   saveVoicePreference,
   type AgentVoiceInfo,
@@ -39,6 +41,9 @@ import {
   fetchMedicinesWithTimes,
   formatPhoneDisplay,
   getIstTodayParts,
+  peekElders,
+  peekMedicinesWithTimes,
+  peekPrimaryElder,
   saveMedicineWithTimes,
   upsertElder,
   type ElderRecord,
@@ -59,20 +64,39 @@ const EMPTY_MED_FORM: MedicineFormState = {
 };
 
 export function SchedulePage() {
-  const [loading, setLoading] = useState(true);
-  const [elders, setElders] = useState<ElderRecord[]>([]);
-  const [selectedElderId, setSelectedElderId] = useState<string | null>(null);
-  const [elder, setElder] = useState<ElderRecord | null>(null);
-  const [elderName, setElderName] = useState('');
-  const [childName, setChildName] = useState('');
-  const [elderPhone, setElderPhone] = useState('');
-  const [language, setLanguage] = useState('Hindi');
-  const [speaker, setSpeaker] = useState<string>(() => getSavedTtsSpeaker());
-  const [agentVoice, setAgentVoice] = useState<AgentVoiceInfo | null>(null);
-  const [consentGiven, setConsentGiven] = useState(false);
-  const [consentNote, setConsentNote] = useState('');
-  const [callsPaused, setCallsPaused] = useState(false);
-  const [medicines, setMedicines] = useState<MedicineScheduleRow[]>([]);
+  const initialElders = peekElders();
+  const initialElder = peekPrimaryElder();
+  const initialMeds = peekMedicinesWithTimes(initialElder?.id);
+  const initialAgentVoice = peekAgentVoice();
+  const initialVoicePref = peekVoicePreference();
+  const hasWarmCache = Boolean(initialElders && (!initialElder || initialMeds));
+
+  const [loading, setLoading] = useState(!hasWarmCache);
+  const [elders, setElders] = useState<ElderRecord[]>(() => initialElders ?? []);
+  const [selectedElderId, setSelectedElderId] = useState<string | null>(() => initialElder?.id ?? null);
+  const [elder, setElder] = useState<ElderRecord | null>(() => initialElder);
+  const [elderName, setElderName] = useState(() => initialElder?.full_name ?? '');
+  const [childName, setChildName] = useState(() => initialElder?.child_name || '');
+  const [elderPhone, setElderPhone] = useState(() =>
+    initialElder ? formatPhoneDisplay(initialElder.phone_e164) : ''
+  );
+  const [language, setLanguage] = useState(() => initialElder?.preferred_language ?? 'Hindi');
+  const [speaker, setSpeaker] = useState<string>(
+    () => initialVoicePref || getSavedTtsSpeaker()
+  );
+  const [agentVoice, setAgentVoice] = useState<AgentVoiceInfo | null>(() => initialAgentVoice);
+  const [consentGiven, setConsentGiven] = useState(() => Boolean(initialElder?.consent_given));
+  const [consentNote, setConsentNote] = useState(() => initialElder?.consent_note ?? '');
+  const [callsPaused, setCallsPaused] = useState(() => Boolean(initialElder?.calls_paused));
+  const [medicines, setMedicines] = useState<MedicineScheduleRow[]>(() =>
+    (initialMeds ?? []).map((m) => ({
+      id: m.id,
+      elder_id: m.elder_id,
+      medicine_name: m.medicine_name,
+      call_times: m.call_times,
+      note: m.note,
+    }))
+  );
 
   const [elderErrors, setElderErrors] = useState<{ name?: string; phone?: string }>({});
 
@@ -106,11 +130,17 @@ export function SchedulePage() {
 
   const loadSchedule = useCallback(
     async (overrideElderId?: string | null) => {
-      setLoading(true);
+      const preferred = overrideElderId ?? selectedElderId;
+      const eagerElderId = preferred ?? peekPrimaryElder()?.id;
+      if (!overrideElderId && !hasWarmCache) {
+        setLoading(true);
+      }
       try {
-        const list = await fetchElders();
+        const [list, eagerMeds] = await Promise.all([
+          fetchElders(),
+          fetchMedicinesWithTimes(eagerElderId),
+        ]);
         setElders(list);
-        const preferred = overrideElderId ?? selectedElderId;
         const active =
           (preferred ? list.find((e) => e.id === preferred) : undefined) ?? list[0] ?? null;
         setElder(active);
@@ -123,7 +153,10 @@ export function SchedulePage() {
           setConsentGiven(active.consent_given);
           setConsentNote(active.consent_note ?? '');
           setCallsPaused(active.calls_paused);
-          const meds = await fetchMedicinesWithTimes(active.id);
+          const meds =
+            active.id === eagerElderId || (!eagerElderId && active.id === list[0]?.id)
+              ? eagerMeds
+              : await fetchMedicinesWithTimes(active.id);
           setMedicines(
             meds.map((m) => ({
               id: m.id,
@@ -143,7 +176,7 @@ export function SchedulePage() {
         setLoading(false);
       }
     },
-    [selectedElderId]
+    [selectedElderId, hasWarmCache]
   );
 
   useEffect(() => {

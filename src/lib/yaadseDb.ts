@@ -1,5 +1,11 @@
 import { validateIndiaPhone } from '@/data/schedule';
 import { ApiRequestError, apiRequestJson } from './apiClient';
+import {
+  cachedFetch,
+  invalidateCache,
+  peekCached,
+  setCached,
+} from './dashboardCache';
 
 export const DEFAULT_OWNER_ID = 'default-family';
 
@@ -151,11 +157,35 @@ export function toE164India(input: string): string | null {
   return formatted.replace(/\s+/g, '');
 }
 
-export async function fetchServerStatus(): Promise<ServerStatusResponse | null> {
+const CALLS_CACHE_KEY = 'calls:list';
+const ELDERS_CACHE_KEY = 'elders:list';
+const ISSUES_CACHE_KEY = 'health-issues:open';
+const STATUS_CACHE_KEY = 'server:status';
+const RECURRENCE_CACHE_KEY = 'calls:recurrence';
+
+function medicinesCacheKey(elderId?: string): string {
+  return `medicines:${elderId || 'primary'}`;
+}
+
+function familyCacheKey(elderId?: string): string {
+  return `family:${elderId || 'primary'}`;
+}
+
+export function peekServerStatus(): ServerStatusResponse | null {
+  return peekCached<ServerStatusResponse>(STATUS_CACHE_KEY);
+}
+
+export async function fetchServerStatus(options?: {
+  force?: boolean;
+}): Promise<ServerStatusResponse | null> {
   try {
-    return await apiRequestJson<ServerStatusResponse>('/api/status');
+    return await cachedFetch(
+      STATUS_CACHE_KEY,
+      () => apiRequestJson<ServerStatusResponse>('/api/status'),
+      { maxAgeMs: 60_000, force: options?.force }
+    );
   } catch {
-    return null;
+    return peekServerStatus();
   }
 }
 
@@ -170,25 +200,63 @@ export async function saveSamvaadScope(params: {
   workspaceId: string;
   appId?: string;
 }): Promise<ServerStatusResponse> {
-  return apiRequestJson<ServerStatusResponse>('/api/sarvam/scope', {
+  const res = await apiRequestJson<ServerStatusResponse>('/api/sarvam/scope', {
     method: 'PUT',
     body: JSON.stringify(params),
   });
+  setCached(STATUS_CACHE_KEY, res);
+  return res;
 }
 
 export async function clearSamvaadScope(): Promise<ServerStatusResponse> {
-  return apiRequestJson<ServerStatusResponse>('/api/sarvam/scope', {
+  const res = await apiRequestJson<ServerStatusResponse>('/api/sarvam/scope', {
     method: 'DELETE',
   });
+  setCached(STATUS_CACHE_KEY, res);
+  return res;
 }
 
-export async function fetchElders(): Promise<ElderRecord[]> {
-  const data = await apiRequestJson<{ ok: true; elders: ElderRecord[] }>('/api/elders');
-  return data.elders ?? [];
+export function peekElders(): ElderRecord[] | null {
+  return peekCached<ElderRecord[]>(ELDERS_CACHE_KEY);
 }
 
-export async function fetchPrimaryElder(elderId?: string): Promise<ElderRecord | null> {
-  const qs = elderId ? `?elderId=${encodeURIComponent(elderId)}` : '';
+export async function fetchElders(options?: { force?: boolean }): Promise<ElderRecord[]> {
+  return cachedFetch(
+    ELDERS_CACHE_KEY,
+    async () => {
+      const data = await apiRequestJson<{ ok: true; elders: ElderRecord[] }>('/api/elders');
+      return data.elders ?? [];
+    },
+    { maxAgeMs: 30_000, force: options?.force }
+  );
+}
+
+export function peekPrimaryElder(elderId?: string): ElderRecord | null {
+  const list = peekElders();
+  if (!list || list.length === 0) return null;
+  if (elderId) return list.find((e) => e.id === elderId) ?? null;
+  return list[0] ?? null;
+}
+
+export async function fetchPrimaryElder(
+  elderId?: string,
+  options?: { force?: boolean }
+): Promise<ElderRecord | null> {
+  if (!options?.force) {
+    const cached = peekElders();
+    if (cached) {
+      return elderId ? cached.find((e) => e.id === elderId) ?? null : cached[0] ?? null;
+    }
+  }
+  const list = await fetchElders(options);
+  if (elderId) {
+    const found = list.find((e) => e.id === elderId);
+    if (found) return found;
+  }
+  if (!elderId) {
+    return list[0] ?? null;
+  }
+  const qs = `?elderId=${encodeURIComponent(elderId)}`;
   const data = await apiRequestJson<{ ok: true; elder: ElderRecord | null }>(`/api/elder${qs}`);
   return data.elder ?? null;
 }
@@ -234,6 +302,19 @@ export async function upsertElder(params: {
         : {}),
     }),
   });
+  const cached = peekElders();
+  if (cached) {
+    const idx = cached.findIndex((e) => e.id === data.elder.id);
+    if (idx >= 0) {
+      const next = [...cached];
+      next[idx] = data.elder;
+      setCached(ELDERS_CACHE_KEY, next);
+    } else {
+      setCached(ELDERS_CACHE_KEY, [...cached, data.elder]);
+    }
+  } else {
+    invalidateCache(ELDERS_CACHE_KEY);
+  }
   return data.elder;
 }
 
@@ -242,6 +323,15 @@ export async function resumeElderCalls(elderId: string): Promise<void> {
     method: 'POST',
     body: JSON.stringify({ elderId }),
   });
+  const cached = peekElders();
+  if (cached) {
+    setCached(
+      ELDERS_CACHE_KEY,
+      cached.map((e) =>
+        e.id === elderId ? { ...e, calls_paused: false, paused_reason: null, paused_at: null } : e
+      )
+    );
+  }
 }
 
 function normalizeMedicineRow(raw: {
@@ -268,20 +358,40 @@ function normalizeMedicineRow(raw: {
   };
 }
 
-export async function fetchMedicinesWithTimes(elderId?: string): Promise<MedicineWithTimes[]> {
-  const qs = elderId ? `?elderId=${encodeURIComponent(elderId)}` : '';
-  const data = await apiRequestJson<{
-    ok: true;
-    medicines: Array<{
-      id: string;
-      elder_id: string;
-      medicine_name: string;
-      note: string;
-      is_active: boolean;
-      call_times: Array<string | { time_hhmm: string }>;
-    }>;
-  }>(`/api/medicines${qs}`);
-  return (data.medicines ?? []).map(normalizeMedicineRow);
+export function peekMedicinesWithTimes(elderId?: string): MedicineWithTimes[] | null {
+  return (
+    peekCached<MedicineWithTimes[]>(medicinesCacheKey(elderId)) ??
+    (elderId ? peekCached<MedicineWithTimes[]>(medicinesCacheKey(undefined)) : null)
+  );
+}
+
+export async function fetchMedicinesWithTimes(
+  elderId?: string,
+  options?: { force?: boolean }
+): Promise<MedicineWithTimes[]> {
+  return cachedFetch(
+    medicinesCacheKey(elderId),
+    async () => {
+      const qs = elderId ? `?elderId=${encodeURIComponent(elderId)}` : '';
+      const data = await apiRequestJson<{
+        ok: true;
+        medicines: Array<{
+          id: string;
+          elder_id: string;
+          medicine_name: string;
+          note: string;
+          is_active: boolean;
+          call_times: Array<string | { time_hhmm: string }>;
+        }>;
+      }>(`/api/medicines${qs}`);
+      const list = (data.medicines ?? []).map(normalizeMedicineRow);
+      if (!elderId && list[0]?.elder_id) {
+        setCached(medicinesCacheKey(list[0].elder_id), list);
+      }
+      return list;
+    },
+    { maxAgeMs: 25_000, force: options?.force }
+  );
 }
 
 export async function saveMedicineWithTimes(params: {
@@ -319,13 +429,16 @@ export async function saveMedicineWithTimes(params: {
         body: JSON.stringify(payload),
       });
 
-  return normalizeMedicineRow(data.medicine);
+  const normalized = normalizeMedicineRow(data.medicine);
+  invalidateCache('medicines:');
+  return normalized;
 }
 
 export async function deleteMedicine(medicineId: string): Promise<void> {
   await apiRequestJson(`/api/medicines/${encodeURIComponent(medicineId)}`, {
     method: 'DELETE',
   });
+  invalidateCache('medicines:');
 }
 
 export async function clearSchedule(options?: {
@@ -340,19 +453,35 @@ export async function clearSchedule(options?: {
     method: 'DELETE',
     body: JSON.stringify({ clearElder }),
   });
+  invalidateCache('medicines:');
+  if (clearElder) invalidateCache(ELDERS_CACHE_KEY);
   return {
     removedMedicines: data.removedMedicines ?? 0,
     clearedElder: Boolean(data.clearedElder),
   };
 }
 
+export function peekCalls(limit = 120): CallDbRecord[] | null {
+  const cached = peekCached<CallDbRecord[]>(CALLS_CACHE_KEY);
+  return cached ? cached.slice(0, limit) : null;
+}
+
 export async function fetchCalls(
   limit = 60,
-  options?: { sync?: boolean }
+  options?: { sync?: boolean; force?: boolean }
 ): Promise<CallDbRecord[]> {
-  const qs = options?.sync ? '?sync=true' : '';
-  const data = await apiRequestJson<{ ok: true; calls: CallDbRecord[] }>(`/api/calls${qs}`);
-  return (data.calls ?? []).slice(0, limit);
+  const sync = Boolean(options?.sync);
+  const force = Boolean(options?.force) || sync;
+  const all = await cachedFetch(
+    CALLS_CACHE_KEY,
+    async () => {
+      const qs = sync ? '?sync=true' : '';
+      const data = await apiRequestJson<{ ok: true; calls: CallDbRecord[] }>(`/api/calls${qs}`);
+      return data.calls ?? [];
+    },
+    { maxAgeMs: 20_000, force }
+  );
+  return all.slice(0, limit);
 }
 
 export interface SemanticSearchMatch {
@@ -393,29 +522,81 @@ export interface ProblemRecurrenceResponse {
   recurrence_by_call_id: Record<string, ProblemRecurrenceEntry>;
 }
 
-export async function fetchProblemRecurrence(): Promise<ProblemRecurrenceResponse> {
-  return apiRequestJson<ProblemRecurrenceResponse>(
-    '/api/calls/recurrence',
-    undefined,
-    'Could not load recurring problem counts.'
+export function peekProblemRecurrence(): ProblemRecurrenceResponse | null {
+  return peekCached<ProblemRecurrenceResponse>(RECURRENCE_CACHE_KEY);
+}
+
+export async function fetchProblemRecurrence(options?: {
+  force?: boolean;
+}): Promise<ProblemRecurrenceResponse> {
+  return cachedFetch(
+    RECURRENCE_CACHE_KEY,
+    () =>
+      apiRequestJson<ProblemRecurrenceResponse>(
+        '/api/calls/recurrence',
+        undefined,
+        'Could not load recurring problem counts.'
+      ),
+    { maxAgeMs: 60_000, force: options?.force }
   );
 }
 
-export async function fetchOpenHealthIssues(): Promise<HealthIssueRecord[]> {
-  const data = await apiRequestJson<{ ok: true; issues: HealthIssueRecord[] }>('/api/health-issues');
-  return (data.issues ?? []).filter((i) => i.status === 'open');
+export function peekOpenHealthIssues(): HealthIssueRecord[] | null {
+  return peekCached<HealthIssueRecord[]>(ISSUES_CACHE_KEY);
+}
+
+export async function fetchOpenHealthIssues(options?: {
+  force?: boolean;
+}): Promise<HealthIssueRecord[]> {
+  return cachedFetch(
+    ISSUES_CACHE_KEY,
+    async () => {
+      const data = await apiRequestJson<{ ok: true; issues: HealthIssueRecord[] }>(
+        '/api/health-issues'
+      );
+      return (data.issues ?? []).filter((i) => i.status === 'open');
+    },
+    { maxAgeMs: 20_000, force: options?.force }
+  );
 }
 
 export async function resolveHealthIssue(issueId: string): Promise<void> {
   await apiRequestJson(`/api/health-issues/${encodeURIComponent(issueId)}/resolve`, {
     method: 'POST',
   });
+  const cached = peekOpenHealthIssues();
+  if (cached) {
+    setCached(
+      ISSUES_CACHE_KEY,
+      cached.filter((i) => i.id !== issueId)
+    );
+  }
 }
 
-export async function fetchFamilyMembers(elderId?: string): Promise<FamilyDbRecord[]> {
-  const qs = elderId ? `?elderId=${encodeURIComponent(elderId)}` : '';
-  const data = await apiRequestJson<{ ok: true; family: FamilyDbRecord[] }>(`/api/family${qs}`);
-  return data.family ?? [];
+export function peekFamilyMembers(elderId?: string): FamilyDbRecord[] | null {
+  return (
+    peekCached<FamilyDbRecord[]>(familyCacheKey(elderId)) ??
+    (elderId ? peekCached<FamilyDbRecord[]>(familyCacheKey(undefined)) : null)
+  );
+}
+
+export async function fetchFamilyMembers(
+  elderId?: string,
+  options?: { force?: boolean }
+): Promise<FamilyDbRecord[]> {
+  return cachedFetch(
+    familyCacheKey(elderId),
+    async () => {
+      const qs = elderId ? `?elderId=${encodeURIComponent(elderId)}` : '';
+      const data = await apiRequestJson<{ ok: true; family: FamilyDbRecord[] }>(`/api/family${qs}`);
+      const list = data.family ?? [];
+      if (!elderId && list[0]?.elder_id) {
+        setCached(familyCacheKey(list[0].elder_id), list);
+      }
+      return list;
+    },
+    { maxAgeMs: 25_000, force: options?.force }
+  );
 }
 
 export async function saveFamilyMember(params: {
@@ -452,11 +633,13 @@ export async function saveFamilyMember(params: {
         body: JSON.stringify(payload),
       });
 
+  invalidateCache('family:');
   return data.member;
 }
 
 export async function deleteFamilyMember(id: string): Promise<void> {
   await apiRequestJson(`/api/family/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  invalidateCache('family:');
 }
 
 export async function toggleFamilyAlertField(
@@ -468,6 +651,40 @@ export async function toggleFamilyAlertField(
     method: 'PATCH',
     body: JSON.stringify({ field, value: nextValue }),
   });
+  invalidateCache('family:');
+}
+
+export function prefetchSectionData(
+  section: 'today' | 'schedule' | 'history' | 'family' | 'notifications' | 'profile'
+): void {
+  const primaryElderId = peekPrimaryElder()?.id;
+  if (section === 'today') {
+    void fetchElders();
+    void fetchCalls(120);
+    void fetchOpenHealthIssues();
+    void fetchMedicinesWithTimes(primaryElderId);
+    return;
+  }
+  if (section === 'schedule') {
+    void fetchElders();
+    void fetchMedicinesWithTimes(primaryElderId);
+    return;
+  }
+  if (section === 'history') {
+    void fetchCalls(100);
+    return;
+  }
+  if (section === 'family') {
+    void fetchElders();
+    void fetchServerStatus();
+    void fetchFamilyMembers(primaryElderId);
+    return;
+  }
+  if (section === 'notifications') {
+    void fetchElders();
+    void fetchCalls(80);
+    void fetchOpenHealthIssues();
+  }
 }
 
 export async function triggerStartCall(params: {
@@ -506,6 +723,10 @@ export async function triggerStartCall(params: {
       },
       'Could not reach the YaadSe server. Please try again in a moment.'
     );
+    if (data.ok === true) {
+      invalidateCache(CALLS_CACHE_KEY);
+      invalidateCache(RECURRENCE_CACHE_KEY);
+    }
     return {
       ok: data.ok === true,
       status: data.status,

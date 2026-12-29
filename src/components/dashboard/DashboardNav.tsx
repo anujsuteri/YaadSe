@@ -1,16 +1,19 @@
+import { Suspense, useEffect } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { Logout01Icon } from '@hugeicons/core-free-icons';
 import { FilledIcon, type FilledIconName } from './FilledIcon';
+import { DashboardSkeleton } from './DashboardSkeleton';
 import { YaadSeLogo } from '../YaadSeLogo';
 import { PWAInstallButton } from '../PWAInstallButton';
 import { useAuth } from '@/context/AuthContext';
+import { prefetchSectionData } from '@/lib/yaadseDb';
+import { preloadAllDashboardRoutes, preloadDashboardRoute } from '@/lib/routePreload';
 
 export type DashboardSectionId =
   | 'today'
   | 'schedule'
   | 'history'
-  | 'notifications'
   | 'family'
   | 'profile';
 
@@ -29,7 +32,6 @@ const NAV_ENTRIES: {
   { id: 'today', label: 'Today', mobileLabel: 'Today', to: '/dashboard', icon: 'home' },
   { id: 'schedule', label: 'Schedule', mobileLabel: 'Schedule', to: '/dashboard/schedule', icon: 'calendar' },
   { id: 'history', label: 'History', mobileLabel: 'History', to: '/dashboard/history', icon: 'history' },
-  { id: 'notifications', label: 'Notifications', mobileLabel: 'Alerts', to: '/dashboard/notifications', icon: 'bell' },
   { id: 'family', label: 'Family', mobileLabel: 'Family', to: '/dashboard/family', icon: 'family' },
   { id: 'profile', label: 'Profile', mobileLabel: 'Profile', to: '/dashboard/profile', icon: 'user' },
 ];
@@ -40,10 +42,14 @@ const SIDEBAR_ROW_PITCH_PX = 42;
 function getSectionFromPath(pathname: string): DashboardSectionId {
   if (pathname.startsWith('/dashboard/schedule')) return 'schedule';
   if (pathname.startsWith('/dashboard/history')) return 'history';
-  if (pathname.startsWith('/dashboard/notifications')) return 'notifications';
   if (pathname.startsWith('/dashboard/family')) return 'family';
   if (pathname.startsWith('/dashboard/profile')) return 'profile';
   return 'today';
+}
+
+function handleNavIntent(section: DashboardSectionId): void {
+  preloadDashboardRoute(section);
+  prefetchSectionData(section);
 }
 
 export function DashboardNav({ activeSection, onSelectSection }: DashboardNavProps) {
@@ -86,6 +92,9 @@ export function DashboardNav({ activeSection, onSelectSection }: DashboardNavPro
                 <Link
                   key={entry.id}
                   to={entry.to}
+                  onMouseEnter={() => handleNavIntent(entry.id)}
+                  onFocus={() => handleNavIntent(entry.id)}
+                  onTouchStart={() => handleNavIntent(entry.id)}
                   onClick={() => onSelectSection?.(entry.id)}
                   aria-current={isActive ? 'page' : undefined}
                   className={`relative z-10 h-[38px] px-3 rounded-xl flex items-center gap-2.5 text-[12.5px] whitespace-nowrap transition-colors duration-150 ${
@@ -110,6 +119,8 @@ export function DashboardNav({ activeSection, onSelectSection }: DashboardNavPro
           {user ? (
             <Link
               to="/dashboard/profile"
+              onMouseEnter={() => handleNavIntent('profile')}
+              onFocus={() => handleNavIntent('profile')}
               className="px-2.5 py-2 rounded-lg hover:bg-[#E2DED4]/75 transition-colors block min-w-0"
             >
               <p className="text-[12.5px] font-medium text-[#141413] truncate">{user.fullName}</p>
@@ -133,13 +144,14 @@ export function DashboardNav({ activeSection, onSelectSection }: DashboardNavPro
         aria-label="Mobile dashboard navigation"
         className="lg:hidden fixed inset-x-2 bottom-[calc(0.6rem+env(safe-area-inset-bottom))] z-40 pointer-events-none flex justify-center"
       >
-        <div className="pointer-events-auto w-full max-w-[420px] rounded-full bg-[#F3F1EB]/80 backdrop-blur-xl backdrop-saturate-150 border border-white/65 ring-1 ring-[#141413]/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.9),0_10px_28px_-10px_rgba(20,20,19,0.24)] px-1.5 py-1 grid grid-cols-6 gap-0.5">
+        <div className="pointer-events-auto w-full max-w-[380px] rounded-full bg-[#F3F1EB]/80 backdrop-blur-xl backdrop-saturate-150 border border-white/65 ring-1 ring-[#141413]/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.9),0_10px_28px_-10px_rgba(20,20,19,0.24)] px-1.5 py-1 grid grid-cols-5 gap-0.5">
           {NAV_ENTRIES.map((entry) => {
             const isActive = activeSection === entry.id;
             return (
               <Link
                 key={entry.id}
                 to={entry.to}
+                onTouchStart={() => handleNavIntent(entry.id)}
                 onClick={() => onSelectSection?.(entry.id)}
                 aria-current={isActive ? 'page' : undefined}
                 aria-label={entry.label}
@@ -166,6 +178,14 @@ export function DashboardNav({ activeSection, onSelectSection }: DashboardNavPro
   );
 }
 
+function DashboardOutletFallback() {
+  return (
+    <div className="flex-1 max-w-4xl w-full mx-auto px-3 sm:px-6 pt-16 pb-24 lg:pt-20">
+      <DashboardSkeleton />
+    </div>
+  );
+}
+
 /**
  * Persistent dashboard shell so the desktop sidebar and mobile bottom bar never
  * unmount or re-measure layout when switching between dashboard routes.
@@ -174,12 +194,22 @@ export function DashboardLayout() {
   const { pathname } = useLocation();
   const activeSection = getSectionFromPath(pathname);
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      preloadAllDashboardRoutes();
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   return (
     <div className="dashboard-theme min-h-screen flex flex-col lg:flex-row">
       <DashboardNav activeSection={activeSection} />
       <div className="flex-1 min-w-0 flex flex-col">
-        <Outlet />
+        <Suspense fallback={<DashboardOutletFallback />}>
+          <Outlet />
+        </Suspense>
       </div>
     </div>
   );
 }
+

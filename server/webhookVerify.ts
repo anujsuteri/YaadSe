@@ -60,12 +60,13 @@ export function verifySarvamWebhookSignature(params: {
   }
 
   const tsNum = Number(tsRaw);
+  const tsSeconds = tsNum > 1e12 ? Math.floor(tsNum / 1000) : tsNum;
   const nowSec = params.nowSeconds ?? Math.floor(Date.now() / 1000);
-  if (!Number.isFinite(tsNum) || Math.abs(nowSec - tsNum) > MAX_TIMESTAMP_DRIFT_SECONDS) {
+  if (!Number.isFinite(tsSeconds) || Math.abs(nowSec - tsSeconds) > MAX_TIMESTAMP_DRIFT_SECONDS) {
     return { ok: false, reason: 'Webhook timestamp expired or invalid.' };
   }
 
-  const providedHex = sigRaw.replace(/^sha256=/i, '').trim().toLowerCase();
+  const providedHex = sigRaw.replace(/^(?:sha256|v1)=/i, '').trim().toLowerCase();
   if (!/^[0-9a-f]{64}$/.test(providedHex)) {
     return { ok: false, reason: 'Invalid Sarvam-Signature format.' };
   }

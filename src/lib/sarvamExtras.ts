@@ -2,6 +2,7 @@
 // All API calls go to the local Express server (/api/sarvam/*) — zero secrets in the browser.
 
 import { ApiRequestError, apiRequestForm, apiRequestJson } from './apiClient';
+import { cachedFetch, peekCached, setCached } from './dashboardCache';
 import { naturalizeMealNote } from '@/data/liveDemoScript';
 
 export const SUPPORTED_LANGUAGE_MAP = {
@@ -127,17 +128,30 @@ export function saveTtsSpeaker(speakerId: string): void {
   }
 }
 
+const VOICE_PREF_CACHE_KEY = 'sarvam:voice-pref';
+const AGENT_VOICE_CACHE_KEY = 'sarvam:agent-voice';
+
+export function peekVoicePreference(): string | null {
+  return peekCached<string | null>(VOICE_PREF_CACHE_KEY);
+}
+
 export async function fetchVoicePreference(): Promise<string | null> {
   try {
-    const data = await apiRequestJson<{ ok?: boolean; speaker?: string | null }>(
-      '/api/voice-preference'
+    return await cachedFetch(
+      VOICE_PREF_CACHE_KEY,
+      async () => {
+        const data = await apiRequestJson<{ ok?: boolean; speaker?: string | null }>(
+          '/api/voice-preference'
+        );
+        if (data.ok === true && typeof data.speaker === 'string' && data.speaker.trim()) {
+          return data.speaker.trim();
+        }
+        return null;
+      },
+      { maxAgeMs: 120_000 }
     );
-    if (data.ok === true && typeof data.speaker === 'string' && data.speaker.trim()) {
-      return data.speaker.trim();
-    }
-    return null;
   } catch {
-    return null;
+    return peekVoicePreference();
   }
 }
 
@@ -154,6 +168,7 @@ export async function saveVoicePreference(
       'Could not save voice preference right now.'
     );
     if (data.ok === true && typeof data.speaker === 'string') {
+      setCached(VOICE_PREF_CACHE_KEY, data.speaker);
       return { ok: true, speaker: data.speaker };
     }
     return { ok: false, error: data.error || 'Could not save voice preference right now.' };
@@ -173,31 +188,41 @@ export interface AgentVoiceInfo {
   syncedFromAgent: boolean;
 }
 
+export function peekAgentVoice(): AgentVoiceInfo | null {
+  return peekCached<AgentVoiceInfo | null>(AGENT_VOICE_CACHE_KEY);
+}
+
 export async function fetchAgentVoice(): Promise<AgentVoiceInfo | null> {
   try {
-    const data = await apiRequestJson<{
-      ok?: boolean;
-      source?: string;
-      speaker?: string;
-      model?: string;
-      perLanguageVoices?: Record<string, string>;
-      syncedFromAgent?: boolean;
-    }>('/api/sarvam/agent-voice');
-    if (data.ok !== true || typeof data.speaker !== 'string') return null;
-    const source: AgentVoiceInfo['source'] =
-      data.source === 'samvaad' || data.source === 'env' ? data.source : 'default';
-    return {
-      source,
-      speaker: data.speaker,
-      model: typeof data.model === 'string' ? data.model : 'bulbul:v4-flash',
-      perLanguageVoices:
-        data.perLanguageVoices && typeof data.perLanguageVoices === 'object'
-          ? data.perLanguageVoices
-          : {},
-      syncedFromAgent: data.syncedFromAgent === true,
-    };
+    return await cachedFetch(
+      AGENT_VOICE_CACHE_KEY,
+      async () => {
+        const data = await apiRequestJson<{
+          ok?: boolean;
+          source?: string;
+          speaker?: string;
+          model?: string;
+          perLanguageVoices?: Record<string, string>;
+          syncedFromAgent?: boolean;
+        }>('/api/sarvam/agent-voice');
+        if (data.ok !== true || typeof data.speaker !== 'string') return null;
+        const source: AgentVoiceInfo['source'] =
+          data.source === 'samvaad' || data.source === 'env' ? data.source : 'default';
+        return {
+          source,
+          speaker: data.speaker,
+          model: typeof data.model === 'string' ? data.model : 'bulbul:v4-flash',
+          perLanguageVoices:
+            data.perLanguageVoices && typeof data.perLanguageVoices === 'object'
+              ? data.perLanguageVoices
+              : {},
+          syncedFromAgent: data.syncedFromAgent === true,
+        };
+      },
+      { maxAgeMs: 120_000 }
+    );
   } catch {
-    return null;
+    return peekAgentVoice();
   }
 }
 

@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { apiRequestJson } from '@/lib/apiClient';
 import { registerRefreshHandler, setAccessToken } from '@/lib/authToken';
+import { clearAllDashboardCache } from '@/lib/dashboardCache';
 
 export interface UserProfile {
   id: string;
@@ -64,6 +65,7 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 async function clearRuntimeApiCache(): Promise<void> {
+  clearAllDashboardCache();
   try {
     if (typeof window !== 'undefined' && 'caches' in window) {
       await window.caches.delete('yaadse-api-read-cache');
@@ -148,6 +150,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         method: 'POST',
         body: JSON.stringify({ email, password, rememberMe }),
       });
+      clearAllDashboardCache();
       setAccessToken(data.accessToken);
       setUser(data.user);
       return data.user;
@@ -163,6 +166,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }>('/api/auth/demo', {
       method: 'POST',
     });
+    clearAllDashboardCache();
     setAccessToken(data.accessToken);
     setUser(data.user);
     return data.user;
