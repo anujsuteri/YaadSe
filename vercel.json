@@ -1,5 +1,13 @@
 {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
   "trailingSlash": false,
+  "functions": {
+    "api/index.mjs": {
+      "maxDuration": 30
+    }
+  },
   "redirects": [
     {
       "source": "/tos",
@@ -25,6 +33,36 @@
     },
     {
       "source": "/dashboard/(.*)",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" }
+      ]
+    },
+    {
+      "source": "/login",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" }
+      ]
+    },
+    {
+      "source": "/signup",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" }
+      ]
+    },
+    {
+      "source": "/forgot-password",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" }
+      ]
+    },
+    {
+      "source": "/reset-password",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" }
+      ]
+    },
+    {
+      "source": "/api",
       "headers": [
         { "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" }
       ]
@@ -120,17 +158,24 @@
     }
   ],
   "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api/index?__yaadse_api_path=/api/$1" },
+    { "source": "/api", "destination": "/api/index?__yaadse_api_path=/api" },
     { "source": "/features", "destination": "/features/index.html" },
     { "source": "/how-it-works", "destination": "/how-it-works/index.html" },
     { "source": "/languages", "destination": "/languages/index.html" },
     { "source": "/demo", "destination": "/demo/index.html" },
     { "source": "/privacy", "destination": "/privacy/index.html" },
     { "source": "/terms", "destination": "/terms/index.html" },
+    { "source": "/login", "destination": "/login/index.html" },
+    { "source": "/signup", "destination": "/signup/index.html" },
+    { "source": "/forgot-password", "destination": "/forgot-password/index.html" },
+    { "source": "/reset-password", "destination": "/reset-password/index.html" },
     { "source": "/dashboard", "destination": "/dashboard/index.html" },
     { "source": "/dashboard/schedule", "destination": "/dashboard/schedule/index.html" },
     { "source": "/dashboard/history", "destination": "/dashboard/history/index.html" },
     { "source": "/dashboard/notifications", "destination": "/dashboard/notifications/index.html" },
     { "source": "/dashboard/family", "destination": "/dashboard/family/index.html" },
-    { "source": "/((?!api/|assets/|\\.well-known/|robots\\.txt$|sitemap\\.xml$|llms\\.txt$|llms-full\\.txt$|site-index\\.json$|humans\\.txt$|browserconfig\\.xml$|og-image\\.jpg$|manifest\\.webmanifest$|sw\\.js$|google[a-z0-9]+\\.html$).*)", "destination": "/index.html" }
+    { "source": "/dashboard/profile", "destination": "/dashboard/profile/index.html" },
+    { "source": "/((?!api(?:/|$)|assets/|\\.well-known/|robots\\.txt$|sitemap\\.xml$|llms\\.txt$|llms-full\\.txt$|site-index\\.json$|humans\\.txt$|browserconfig\\.xml$|og-image\\.jpg$|manifest\\.webmanifest$|sw\\.js$|google[a-z0-9]+\\.html$).*)", "destination": "/index.html" }
   ]
 }
