@@ -953,6 +953,12 @@ export function DashboardPage() {
                   <DashboardWeeklyChart data={weeklyData} />
                 </section>
               </ScrollReveal>
+
+              {user?.isDemo ? (
+                <p className="pt-1 text-center text-[9.5px] leading-tight text-[#5E5B54]/50">
+                  Demo mode uses a shared sample workspace and cannot keep your personal details.
+                </p>
+              ) : null}
             </>
           ) : null}
       </main>
